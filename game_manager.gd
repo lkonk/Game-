@@ -1,7 +1,7 @@
 extends Node3D
 
-const Arte := preload("res://scripts/jogador.gd")
-const Relevo := preload("res://scripts/terreno_voxel.gd")
+const Arte := preload("res://jogador.gd")
+const Relevo := preload("res://terreno_voxel.gd")
 const VISTA := Vector3(0, 4.2, 7.5)
 const SOL := [Color("#ffe0a0"), Color("#a9caff"), Color("#ff967e"), Color("#fb6967")]
 const CEU := [Color("#8c9c9e"), Color("#0b1d2e"), Color("#713844"), Color("#551e30")]
