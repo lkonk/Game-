@@ -49,25 +49,34 @@ func _ajustar_camera() -> void:
 
 func _entrar(nova: Fase) -> void:
 	fase = nova
-	match fase:
-		Fase.DIA: duracao = segundos_dia
-		Fase.NOITE: duracao = segundos_noite
-		Fase.PREPARO: duracao = preparo_lua
-		Fase.LUA: duracao = segundos_noite * 2.0
-	restante = duracao
 	for alvo in inimigos:
 		alvo.queue_free()
 	inimigos.clear()
-	if fase == Fase.NOITE:
-		for i in range(mini(2 + dia, 12)):
-			_invocar("Errante", i * TAU / mini(2 + dia, 12), 2 + dia / 5)
-	elif fase == Fase.LUA:
-		_invocar("Ceifador", PI, 9)
-		_invocar("Matriarca", 0, 8)
-	elif fase == Fase.DIA:
-		vida = minf(100.0, vida + 15.0)
-	print("Oakhaven · ", NOMES[fase], " · ", dia)
+
+	match nova:
+		Fase.DIA:
+			duracao = segundos_dia
+			vida = minf(100.0, vida + 15.0)
+		Fase.NOITE:
+			duracao = segundos_noite
+			_criar_onda()
+		Fase.PREPARO:
+			duracao = preparo_lua
+		Fase.LUA:
+			duracao = segundos_noite * 2.0
+			_invocar("Ceifador", PI, 9)
+			_invocar("Matriarca", 0.0, 8)
+
+	restante = duracao
+	print("Oakhaven · ", NOMES[nova], " · ", dia)
 	_atualizar_hud()
+
+func _criar_onda() -> void:
+	var quantidade := mini(2 + dia, 12)
+	var resistencia := 2 + floori(float(dia) / 5.0)
+	for indice in range(quantidade):
+		var angulo := TAU * indice / quantidade
+		_invocar("Errante", angulo, resistencia)
 
 func _invocar(tipo: String, angulo: float, resistencia: int) -> void:
 	var alvo: Node3D = $Modelos.get_node(tipo).duplicate()
@@ -92,7 +101,9 @@ func _aparencia(peso: float) -> void:
 	# Fog exponencial do Mobile. A névoa se adensa ao sair da clareira,
 	# acompanhando a borda mais próxima, inclusive durante a Lua de Sangue.
 	var mata := smoothstep(8.0, 18.0, Vector2(jogador.position.x, jogador.position.z).length())
-	var densidade := lerpf(0.007, 0.027, mata) if fase == Fase.DIA else lerpf(0.017, 0.045, mata)
+	var densidade := lerpf(0.017, 0.045, mata)
+	if fase == Fase.DIA:
+		densidade = lerpf(0.007, 0.027, mata)
 	ambiente.fog_density = lerpf(ambiente.fog_density, densidade, peso)
 
 func _physics_process(delta: float) -> void:
@@ -119,14 +130,19 @@ func _physics_process(delta: float) -> void:
 			alvo.set_meta("passo", ponto)
 			trecho = Vector2(ponto.x-alvo.position.x, ponto.z-alvo.position.z)
 		if distancia > 0.95 and trecho.length_squared() > 0.00001:
-			var passo := 1.15 + dia*0.04 if tipo == "Errante" else 1.05
+			var passo := 1.05
+			if tipo == "Errante":
+				passo = 1.15 + dia * 0.04
 			var avanco := trecho.limit_length(passo*delta)
 			alvo.position.x += avanco.x
 			alvo.position.z += avanco.y
 			alvo.position.y = terreno.altura_em(alvo.position)
 			alvo.rotation.y = atan2(trecho.x, trecho.y)
 		if distancia < 1.5 and invulneravel <= 0.0:
-			vida -= 6 if tipo == "Errante" else 12
+			var dano := 12
+			if tipo == "Errante":
+				dano = 6
+			vida -= dano
 			invulneravel = 1.0
 			if vida <= 0:
 				_terminar("O Vigia caiu")
