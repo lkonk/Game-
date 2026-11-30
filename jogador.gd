@@ -4,17 +4,14 @@ signal golpe(origem: Vector3, frente: Vector3)
 signal defesa_solicitada(acao: StringName)
 
 @export var velocidade := 5.4
-@onready var modelo: Node3D = get_node_or_null("Corpo")
 var vigia: Sprite3D
 var direcao_golpe := Vector3.BACK
 static var atlas: Dictionary = {}
-@onready var base: Control = get_node_or_null("../Interface/HUD/Analogico")
-@onready var alavanca: Polygon2D = get_node_or_null("../Interface/HUD/Analogico/Alavanca")
-@onready var botao: Control = get_node_or_null("../Interface/HUD/Ataque")
-
 const Relevo := preload("res://scripts/terreno_voxel.gd")
-@onready var terreno := get_node_or_null("../Terreno") as Relevo
-@onready var lanterna := get_node_or_null("Corpo/Lanterna") as OmniLight3D
+var terreno: Relevo
+var base: Control
+var alavanca: Polygon2D
+var botao: Control
 var corte := MeshInstance3D.new()
 var indicador := MeshInstance3D.new()
 const LIVRE := -1
@@ -25,17 +22,34 @@ var eixo := Vector2.ZERO
 var recarga := 0.0
 var animacao := 0.0
 var passada := 0.0
-var ativo := true
+var ativo := false
 
 func _ready() -> void:
-	# Conserva a cápsula de colisão e a lanterna da cena anterior.
-	if not terreno or not modelo or not base or not alavanca or not botao:
-		push_error("Jogador precisa de Terreno, Corpo e controles em Interface/HUD.")
-		set_physics_process(false)
-		set_process_input(false)
-		return
-	position = Vector3(1.5,0,13.0)
-	position.y = terreno.altura_em(position) + 0.08
+	# O terreno e a interface são ligados pelo gerenciador depois do ready dos filhos.
+	for antigo in find_children("*","MeshInstance3D",true,false):
+		antigo.hide()
+	var tem_forma := false
+	for filho in get_children():
+		if filho is CollisionShape3D and filho.shape and not filho.disabled:
+			tem_forma = true
+	if not tem_forma:
+		var forma := CollisionShape3D.new()
+		var capsula := CapsuleShape3D.new()
+		capsula.radius = 0.32
+		capsula.height = 1.76
+		forma.shape = capsula
+		forma.position.y = 0.88
+		add_child(forma)
+	var lanterna := find_child("Lanterna",true,false) as OmniLight3D
+	if not lanterna:
+		var luzes := find_children("*","OmniLight3D",true,false)
+		if luzes.size()>0:
+			lanterna = luzes[0]
+		else:
+			lanterna = OmniLight3D.new()
+			lanterna.name = "Lanterna"
+			lanterna.position = Vector3(-0.4,1.0,0.13)
+			add_child(lanterna)
 	for tipo in ["Vigia","VigiaGolpe","Aldeao","Errante","Ceifador","Matriarca"]:
 		var normal := _imagem(tipo)
 		if tipo in ["Errante","Ceifador","Matriarca"] and not atlas.has(tipo+"Luz"):
@@ -50,10 +64,17 @@ func _ready() -> void:
 		lanterna.shadow_enabled = false
 		lanterna.light_color = Color("#ffaa33")
 	_criar_efeitos()
-	for antigo in modelo.find_children("*", "MeshInstance3D", true, false):
-		antigo.hide()
 	vigia = criar_sprite("Vigia")
 	add_child(vigia)
+
+func configurar(mapa: Relevo, analogico: Control, cursor: Polygon2D, ataque: Control) -> void:
+	terreno = mapa
+	base = analogico
+	alavanca = cursor
+	botao = ataque
+	position = Vector3(1.5,0,13)
+	position.y = terreno.altura_em(position)+0.08
+	limpar_entrada()
 
 func _input(evento: InputEvent) -> void:
 	if not ativo or not is_node_ready():
@@ -93,7 +114,7 @@ func _contato(id: int, ponto: Vector2, pressionado: bool) -> void:
 			dedo_ataque = LIVRE
 
 func _mover_analogico(ponto: Vector2) -> void:
-	var raio := base.size.x * 0.34
+	var raio := maxf(base.size.x * 0.34,1.0)
 	eixo = ((ponto - base.get_global_rect().get_center()) / raio).limit_length()
 	alavanca.position = base.size * 0.5 + eixo * raio
 

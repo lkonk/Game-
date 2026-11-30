@@ -38,15 +38,15 @@ class Invasor extends Node3D:
 	var animacao := 0.0
 	var flash := 0.0
 
-@onready var terreno := get_node_or_null("Terreno") as Relevo
-@onready var jogador := get_node_or_null("Jogador") as Arte
-@onready var camera := get_node_or_null("Camera3D") as Camera3D
-@onready var sol := get_node_or_null("Sol") as DirectionalLight3D
-@onready var mundo := get_node_or_null("WorldEnvironment") as WorldEnvironment
-@onready var hud := get_node_or_null("Interface/HUD/Estado") as Label
-@onready var tempo := get_node_or_null("Interface/HUD/Tempo") as ProgressBar
-@onready var reiniciar := get_node_or_null("Interface/HUD/Reiniciar") as Button
-@onready var painel := get_node_or_null("Interface/HUD") as Control
+var terreno: Relevo
+var jogador: Arte
+var camera: Camera3D
+var sol: DirectionalLight3D
+var mundo: WorldEnvironment
+var hud: Label
+var tempo: ProgressBar
+var reiniciar: Button
+var painel: Control
 var ambiente: Environment
 var ceus: Array[Sky] = []
 var reserva: Array[Invasor] = []
@@ -69,7 +69,7 @@ var ate_interface := 0.0
 var frente_seguinte := 0
 const INTERVALO := 2.5
 const MAX_INVASORES := 74 # 18 levas de quatro, mais os dois chefes.
-var fase := Fase.DIA
+var fase := Fase.MENU
 var dia := 1
 var vida := 100
 var madeira := 10
@@ -87,11 +87,12 @@ var segundos_aviso := 0.0
 var reparar := Button.new()
 
 func _ready() -> void:
-	if not terreno or not jogador or not camera or not sol or not mundo or not hud or not tempo or not reiniciar or not painel:
-		push_error("Confira Terreno, Jogador, Camera3D, Sol, WorldEnvironment e Interface/HUD na cena principal.")
-		set_physics_process(false)
-		set_process_input(false)
-		return
+	var raiz: Node = self
+	while raiz.get_parent() and not raiz.get_parent() is Viewport:
+		raiz = raiz.get_parent()
+	if raiz != self and not raiz.is_node_ready():
+		await raiz.ready
+	_preparar_cena(raiz)
 	Engine.max_fps = 60
 	if OS.has_feature("mobile") or OS.get_name() == "iOS":
 		get_viewport().scaling_3d_scale = 0.82
@@ -124,6 +125,179 @@ func _ready() -> void:
 	_aparencia(1.0)
 	fase = Fase.MENU
 	_mostrar_tela("A Cinza de Oakhaven","Proteja a Cidadela até a 12ª noite. Cada refugiado abastece a defesa.","Começar")
+
+# Prioriza o nome e valida o tipo. A segunda busca encontra objetos renomeados.
+func _buscar(raiz: Node, nome: String, tipo: String) -> Node:
+	var exato := raiz.find_child(nome,true,false)
+	if exato and exato.is_class(tipo):
+		return exato
+	var candidatos := raiz.find_children("*",tipo,true,false)
+	if not candidatos.is_empty():
+		return candidatos[0]
+	return null
+
+func _ator(raiz: Node, nome: String, tipo: String, script_ator: Script) -> Node3D:
+	var exato := raiz.find_child(nome,true,false) as Node3D
+	if exato and is_instance_of(exato,script_ator):
+		return exato
+	for candidato in raiz.find_children("*",tipo,true,false):
+		if is_instance_of(candidato,script_ator):
+			return candidato
+	if exato and exato.is_class(tipo) and not exato.get_script():
+		exato.set_script(script_ator)
+		# O nó sem script já recebeu ready antes de ganhar seu comportamento.
+		exato.call("_ready")
+		if script_ator == Arte:
+			exato.set_physics_process(true)
+			exato.set_process_input(true)
+		return exato
+	var novo: Node3D = script_ator.new()
+	novo.name = nome
+	add_child(novo,true)
+	return novo
+
+func _preparar_cena(raiz: Node) -> void:
+	terreno = _ator(raiz,"Terreno","Node3D",Relevo) as Relevo
+	jogador = _ator(raiz,"Jogador","CharacterBody3D",Arte) as Arte
+	camera = _buscar(raiz,"Camera3D","Camera3D") as Camera3D
+	if not camera:
+		camera = Camera3D.new()
+		camera.name = "Camera3D"
+		add_child(camera,true)
+	# Os cálculos de terreno, combate e câmera compartilham o espaço do gerenciador.
+	for espacial: Node3D in [terreno,jogador,camera]:
+		if espacial.get_parent()!=self and not espacial.is_ancestor_of(self):
+			espacial.reparent(self,false)
+	camera.make_current()
+	sol = _buscar(raiz,"Sol","DirectionalLight3D") as DirectionalLight3D
+	if not sol:
+		sol = DirectionalLight3D.new()
+		sol.name = "Sol"
+		sol.rotation_degrees = Vector3(-49,-35,0)
+		add_child(sol,true)
+	mundo = _buscar(raiz,"WorldEnvironment","WorldEnvironment") as WorldEnvironment
+	if not mundo:
+		mundo = WorldEnvironment.new()
+		mundo.name = "WorldEnvironment"
+		add_child(mundo,true)
+	var camada := _buscar(raiz,"Interface","CanvasLayer") as CanvasLayer
+	var existente := raiz.find_child("HUD",true,false)
+	if existente is CanvasLayer:
+		camada = existente
+	if not camada:
+		camada = CanvasLayer.new()
+		camada.name = "Interface"
+		add_child(camada,true)
+	painel = existente as Control
+	if not painel:
+		for filho in camada.get_children():
+			if filho is Control and filho.get_class()=="Control":
+				painel = filho
+				break
+	if not painel:
+		painel = Control.new()
+		painel.name = "HUD"
+		camada.add_child(painel,true)
+		painel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud = painel.find_child("Estado",true,false) as Label
+	if not hud:
+		for filho in painel.get_children():
+			if filho is Label and filho.text=="Oakhaven":
+				hud=filho
+				break
+	if not hud:
+		hud = Label.new()
+		hud.name = "Estado"
+		hud.position = Vector2(28,22)
+		hud.add_theme_constant_override("outline_size",4)
+		painel.add_child(hud,true)
+	tempo = _buscar(painel,"Tempo","ProgressBar") as ProgressBar
+	if not tempo:
+		tempo = ProgressBar.new()
+		tempo.name = "Tempo"
+		tempo.position = Vector2(28,57)
+		tempo.size = Vector2(238,10)
+		tempo.show_percentage = false
+		painel.add_child(tempo,true)
+	reiniciar = painel.find_child("Reiniciar",true,false) as Button
+	if not reiniciar:
+		for candidato in painel.find_children("*","Button",true,false):
+			if candidato.text=="Jogar novamente":
+				reiniciar=candidato
+				break
+	if not reiniciar:
+		reiniciar = Button.new()
+		reiniciar.name = "Reiniciar"
+		painel.add_child(reiniciar,true)
+	elif reiniciar.get_parent()!=painel:
+		reiniciar.reparent(painel)
+	var base := _controle_toque("Analogico",false)
+	var cursor := base.find_child("Alavanca",true,false) as Polygon2D
+	if not cursor:
+		var discos := base.find_children("*","Polygon2D",true,false)
+		if discos.size()==2:
+			cursor=discos[1]
+	if not cursor:
+		cursor = _disco(base,21,Color("#d7bd89"))
+		cursor.name = "Alavanca"
+	var ataque := _controle_toque("Ataque",true)
+	jogador.configurar(terreno,base,cursor,ataque)
+
+func _controle_toque(nome: String, direita: bool) -> Control:
+	var controle := painel.find_child(nome,true,false) as Control
+	if not controle:
+		for item in painel.find_children("*","Control",true,false):
+			if item.get_class()!="Control":
+				continue
+			var formas:=0
+			var ataque:=false
+			for filho in item.get_children():
+				if filho is Polygon2D:
+					formas+=1
+				if filho is Label and filho.text=="Atacar":
+					ataque=true
+			if (direita and ataque) or (not direita and formas==2):
+				controle=item
+				break
+	if not controle:
+		controle = Control.new()
+		controle.name = nome
+		painel.add_child(controle,true)
+	if controle.size.x < 44 or controle.size.y < 44:
+		var esquerda := 36
+		var ancora := Control.PRESET_BOTTOM_LEFT
+		if direita:
+			esquerda = -148
+			ancora = Control.PRESET_BOTTOM_RIGHT
+		controle.set_anchors_and_offsets_preset(ancora)
+		controle.offset_left = esquerda
+		controle.offset_right = esquerda+112
+		controle.offset_top = -144
+		controle.offset_bottom = -32
+	controle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if controle.find_children("*","Polygon2D",true,false).is_empty():
+		_disco(controle,49,Color("#443e33db"))
+	if direita and controle.find_children("*","Label",true,false).is_empty():
+		var texto := Label.new()
+		texto.text = "Atacar"
+		controle.add_child(texto)
+		texto.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		texto.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		texto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return controle
+
+func _disco(pai: Control, raio: float, cor: Color) -> Polygon2D:
+	var disco := Polygon2D.new()
+	var pontos := PackedVector2Array()
+	for i in 28:
+		pontos.append(Vector2.RIGHT.rotated(i*TAU/28.0)*raio)
+	disco.polygon = pontos
+	disco.color = cor
+	disco.position = pai.size*0.5
+	pai.add_child(disco)
+	return disco
 
 func _montar_interface() -> void:
 	painel.add_child(aviso)
