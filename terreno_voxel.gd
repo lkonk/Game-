@@ -3,34 +3,38 @@ extends Node3D
 ## Uma célula mede um metro. A semente controla relevo, cores e vegetação.
 @export var semente: int = 1349
 
-const LADO := 40
-const MEIO := 20.0
+const LADO := 54
+const MEIO := 27.0
 const DEGRAU := 0.25
 const FUNDO := -1.4
-const DIRECOES := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
-const CABANAS := [Vector2(-5.5, 3.5), Vector2(5.5, 4.5), Vector2(-5.5, -4.5), Vector2(5.5, -4.5)]
-const TOCHAS := [Vector2(-2.5, 2.5), Vector2(2.5, -2.5)]
-const SEM_CELULA := Vector2i(-1, -1)
-
-const MURO_HP := 12
-const FRENTES := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
-var muros: Dictionary = {}
+const CABANAS := [Vector2(-14,8),Vector2(14,8),Vector2(-13,-7),Vector2(13,-7),Vector2(-7,14),Vector2(7,14),Vector2(-7,-14),Vector2(7,-14),Vector2(-7,-7),Vector2(7,-7)]
+const TOCHAS := [Vector2(-3,15),Vector2(3,8)]
+const RAIOS := [17.5,10.5,4.5]
+const NOMES := ["Externa","Praça","Cidadela"]
+const FRENTES := [Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.LEFT]
+const PEDREIRAS := [Vector2(-5.5,22.5),Vector2(5.5,-19.5),Vector2(19.5,5.5),Vector2(-19.5,-5.5)]
+var setor := 0
+var integridade := PackedInt32Array([110,145,185])
+var maxima := PackedInt32Array([110,145,185])
+var reforcos := PackedInt32Array([0,0,0])
+var portoes: Array[Dictionary] = []
+var pedreiras: Dictionary = {}
+var ruas := AStarGrid2D.new()
+const SEM_CELULA := Vector2i(-1,-1)
 var arvores: Dictionary = {}
 var multis: Dictionary = {}
 var pecas_do_grupo: Array = []
 var registrando := false
-var madeira_casa: StandardMaterial3D
 var nevoa := ShaderMaterial.new()
 
 var niveis := PackedInt32Array()
 var bloqueio := PackedByteArray()
-var distancias := PackedInt32Array()
-var destino := SEM_CELULA
 var ruido := FastNoiseLite.new()
 var sorte := RandomNumberGenerator.new()
 var corpo := StaticBody3D.new()
 var malhas: Dictionary = {}
 var lotes: Dictionary = {}
+var texturas: Dictionary = {}
 var luzes: Array[OmniLight3D] = []
 
 func _ready() -> void:
@@ -41,7 +45,6 @@ func _ready() -> void:
 	ruido.fractal_octaves = 3
 	niveis.resize(LADO * LADO)
 	bloqueio.resize(LADO * LADO)
-	distancias.resize(LADO * LADO)
 	corpo.name = "ColisaoDoTerreno"
 	add_child(corpo)
 	_preparar_malhas()
@@ -49,12 +52,18 @@ func _ready() -> void:
 		for x in LADO:
 			_gerar_celula(Vector2i(x,z))
 	_criar_tochas()
-	_enviar_lotes()
+	_criar_casas()
+	_decorar_distritos()
 	_colisao()
 	_erguer_muros()
-	_texturizar_casas()
+	_enviar_lotes()
+	for g in portoes:
+		for ref in g.barricada:
+			_esconder(ref)
+		for ref in g.cintas:
+			_esconder(ref)
+	_iniciar_ruas()
 	_nevoa_da_mata()
-	atualizar_rotas(Vector3.ZERO)
 
 func _material(cor: Color, cores_por_instancia := true) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -68,18 +77,15 @@ func _preparar_malhas() -> void:
 	var cubo := BoxMesh.new()
 	cubo.material = _material(Color.WHITE)
 	malhas["cubo"] = cubo
-	for tipo in ["grama", "pedra", "madeira"]:
+	for tipo in ["grama", "pedra", "madeira", "agua", "tecido"]:
+		texturas[tipo] = _textura(tipo)
+	for tipo in ["grama", "pedra", "madeira", "tecido"]:
 		var bloco := BoxMesh.new()
 		var mat := _material(Color.WHITE)
-		mat.albedo_texture = _textura(tipo)
+		mat.albedo_texture = texturas[tipo]
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		bloco.material = mat
 		malhas[tipo] = bloco
-		if tipo == "madeira":
-			madeira_casa = mat.duplicate()
-			madeira_casa.vertex_color_use_as_albedo = false
-			madeira_casa.albedo_color = Color("#997556")
-			madeira_casa.uv1_scale = Vector3(3, 2, 1)
 	var cone := CylinderMesh.new()
 	cone.radial_segments = 7
 	cone.rings = 1
@@ -98,21 +104,28 @@ func _preparar_malhas() -> void:
 	# Água só na superfície: o fundo desenhado sob ela continua visível.
 	var agua := PlaneMesh.new()
 	agua.size = Vector2.ONE
-	var reflexo := _material(Color(0.055,0.14,0.17,0.77), false)
-	reflexo.albedo_texture = _textura("agua")
+	var reflexo := _material(Color("#1d6f5fd9"), false)
+	reflexo.albedo_texture = texturas["agua"]
 	reflexo.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	reflexo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	reflexo.roughness = 0.19
 	reflexo.metallic_specular = 0.88
 	agua.material = reflexo
 	malhas["agua"] = agua
+	var vidro := BoxMesh.new()
+	var ambar := _material(Color("#ffaa33"), false)
+	ambar.emission_enabled = true
+	ambar.emission = Color("#ffaa33")
+	ambar.emission_energy_multiplier = 1.15
+	vidro.material = ambar
+	malhas["vidro"] = vidro
 
-func _instancia(tipo: String, pos: Vector3, tamanho: Vector3, cor: Color, giro := 0.0) -> void:
+func _instancia(tipo: String, pos: Vector3, tamanho: Vector3, cor: Color, giro := 0.0, inclinacao := 0.0) -> void:
 	# Quatro setores permitem descartar grupos fora da câmera isométrica.
 	var chave := "%s_%d_%d" % [tipo, int(pos.x >= 0), int(pos.z >= 0)]
 	if not lotes.has(chave):
 		lotes[chave] = {"tipo":tipo, "poses":[], "cores":[]}
-	var base := Basis(Vector3.UP, giro) * Basis.from_scale(tamanho)
+	var base := Basis(Vector3.UP, giro) * Basis(Vector3.RIGHT, inclinacao) * Basis.from_scale(tamanho)
 	if registrando:
 		pecas_do_grupo.append([chave, lotes[chave].poses.size(), Transform3D(base,pos)])
 	lotes[chave].poses.append(Transform3D(base,pos))
@@ -152,72 +165,57 @@ func _xz(c: Vector2i) -> Vector2:
 
 func _gerar_celula(c: Vector2i) -> void:
 	var p := _xz(c)
-	var raio := p.length()
 	var borda := maxf(absf(p.x),absf(p.y))
 	var n := ruido.get_noise_2d(p.x,p.y)
 	var nivel := 2
-	if raio >= 10.0:
-		var margem := smoothstep(15.0,19.5,borda)
-		nivel = roundi(2.0 + n*3.0 + margem*(3.0+2.0*n))
-		# Duas bacias garantem água visível mesmo em sementes mais planas.
-		var bacia := minf(p.distance_to(Vector2(-12,5)),p.distance_to(Vector2(11,-9)))
-		if bacia < 2.7+n:
-			nivel = -1
-		elif bacia < 3.5+n:
-			nivel = mini(nivel,1)
-	# Os acessos aos quatro portões e a fundação dos muros ficam nivelados.
-	var acesso := minf(absf(p.x), absf(p.y)) <= 3.5 and borda <= 18.5
-	var fundacao := borda >= 9.5 and borda <= 11.5
-	if acesso or fundacao:
-		nivel = 2
+	var rua := minf(absf(p.x),absf(p.y)) <= 2.5
+	var ponte := p.y > 18.0 and p.y < 22.0 and absf(p.x)<2.0
+	var rio := p.y > 18.0 and p.y < 22.0 and absf(p.x)<13.0
+	if borda < 7.5:
+		nivel += clampi(roundi(7.5-borda),0,5)
+	elif borda > 18.5 and not rua:
+		nivel = clampi(roundi(3+n*4),1,6)
+	if rio and not ponte:
+		nivel = -1
 	var i := _indice(c)
 	niveis[i] = nivel
 	var y := nivel*DEGRAU
-	var cor := Color("#304e42").lerp(Color("#566347"), clampf(0.5+n,0,1))
-	if nivel <= 0:
+	var cor := Color("#405642").lerp(Color("#667050"),clampf(0.4+n,0,1))
+	var superficie := "grama"
+	if borda < 5.0 or (borda<18.5 and rua) or (borda<10 and p.y>5 and absf(p.x)<6):
+		superficie = "pedra"
+		cor = Color("#888479")
+	if ponte:
+		superficie = "madeira"
+		cor = Color("#957453")
+	if rio:
+		_instancia("agua",Vector3(p.x,0.06,p.y),Vector3.ONE,Color.WHITE)
+	if nivel < 0:
 		bloqueio[i] = 1
-		y = -0.48
-		cor = Color("#293c3c")
-		_instancia("agua",Vector3(p.x,0.02,p.y),Vector3.ONE,Color.WHITE)
-	elif raio < 10:
-		cor = Color("#7b674d")
-		# A rua cruza a clareira e pequenos blocos deixam juntas visíveis.
-		if absf(p.x) < 1.6 or absf(p.y) < 1.3:
-			cor = Color("#696c65")
-			for lado in [-1,1]:
-				_instancia("pedra",Vector3(p.x+lado*0.24,y+0.02,p.y),Vector3(0.44,0.045,0.88),Color("#8c9085").darkened(sorte.randf_range(0,0.18)))
-	elif borda > 16 or nivel >= 5:
-		cor = Color("#5e6460").lerp(Color("#414b48"),sorte.randf())
-	# Escarpas e linha externa formam obstáculos tanto para a física como para as rotas.
-	if nivel >= 5 or c.x == 0 or c.y == 0 or c.x == LADO-1 or c.y == LADO-1:
+		cor = Color("#3c5149")
+	if c.x == 0 or c.y == 0 or c.x == LADO-1 or c.y == LADO-1:
 		bloqueio[i] = 1
 	var altura := y-FUNDO
-	var superficie := "grama"
-	if nivel <= 0 or borda > 16 or raio < 10:
-		superficie = "pedra"
-	_instancia(superficie,Vector3(p.x,FUNDO+altura*0.5,p.y),Vector3(1,altura,1),cor.darkened(sorte.randf_range(0,0.07)))
-	if raio < 10:
-		for casa in CABANAS:
-			if absf(p.x-casa.x)<=1.5 and absf(p.y-casa.y)<=1.4:
-				bloqueio[i] = 1
-	elif nivel > 0 and not fundacao and not acesso and bloqueio[i] == 0:
+	if not ponte:
+		_instancia(superficie,Vector3(p.x,FUNDO+altura*0.5,p.y),Vector3(1,altura,1),cor.darkened(sorte.randf_range(0,0.09)))
+	else:
+		_instancia("madeira",Vector3(p.x,y-0.10,p.y),Vector3(1,0.2,0.97),cor)
+	for casa: Vector2 in CABANAS:
+		if absf(p.x-casa.x)<=1.75 and absf(p.y-casa.y)<=1.3:
+			bloqueio[i]=1
+	if borda > 18 and not rua and not rio and bloqueio[i]==0:
+		for mina: Vector2 in PEDREIRAS:
+			if p.distance_squared_to(mina) < 5:
+				return
 		var v := Vector3(p.x,y,p.y)
 		var escolha := sorte.randf()
-		var densidade := 0.13
-		if borda > 16:
-			densidade = 0.27
-		if escolha < densidade:
+		if escolha < 0.15:
 			_pinheiro(v)
 			bloqueio[i] = 1
-		elif escolha > 0.91:
-			var tam := sorte.randf_range(0.45,0.95)
-			_instancia("rocha",v+Vector3.UP*tam*0.24,Vector3(tam,tam*0.66,tam*0.8),Color("#787e74"),sorte.randf()*TAU)
-			bloqueio[i] = 1
-		elif escolha < 0.38:
-			_instancia("rocha",v+Vector3.UP*0.19,Vector3(0.74,0.48,0.62),Color("#3c5644"))
-		else:
-			for j in 2:
-				_instancia("cone",v+Vector3(sorte.randf_range(-0.28,0.28),0.12,sorte.randf_range(-0.28,0.28)),Vector3(0.16,0.26,0.16),Color("#687450"))
+		elif escolha < 0.21:
+			_instancia("rocha",v+Vector3.UP*0.15,Vector3(0.62,0.44,0.48),Color("#788075"))
+		elif escolha < 0.56:
+			_instancia("cone",v+Vector3.UP*0.15,Vector3(0.22,0.30,0.22),Color("#657546"))
 
 func _pinheiro(p: Vector3) -> void:
 	registrando = true
@@ -240,27 +238,26 @@ func _criar_tochas() -> void:
 		bloqueio[_indice(celula(p))] = 1
 		_instancia("cubo",p+Vector3.UP*0.63,Vector3(0.18,1.26,0.18),Color("#514033"))
 		_instancia("rocha",p+Vector3.UP*1.3,Vector3(0.37,0.26,0.37),Color("#363b39"))
-		_instancia("cone",p+Vector3.UP*1.57,Vector3(0.24,0.46,0.24),Color("#ffb349"))
-		var chama := OmniLight3D.new()
-		chama.position = p+Vector3.UP*1.7
-		chama.light_color = Color("#ff9e51")
-		chama.omni_range = 7.5
-		chama.shadow_enabled = false
-		add_child(chama)
-		luzes.append(chama)
+		_instancia("vidro",p+Vector3.UP*1.54,Vector3(0.24,0.40,0.24),Color.WHITE)
+		_instancia("cone",p+Vector3.UP*1.81,Vector3(0.43,0.22,0.43),Color("#403932"))
+		_luz_da_vila(p + Vector3.UP*1.7)
 
-	var centro := Vector3(0, 2*DEGRAU, 0)
+	var centro := Vector3(-3, 2*DEGRAU, 7.8)
 	for i in 8:
 		var a := TAU*i/8
 		_instancia("rocha", centro+Vector3(cos(a)*0.49, 0.12, sin(a)*0.49), Vector3(0.35,0.27,0.33), Color("#858177"))
 	_instancia("madeira", centro+Vector3.UP*0.12, Vector3(0.79,0.21,0.24), Color("#664632"), 0.52)
 	_instancia("cone", centro+Vector3.UP*0.48, Vector3(0.52,0.9,0.52), Color("#ffad47"))
-	var fogo := OmniLight3D.new()
-	fogo.position = centro + Vector3.UP*1.05
-	fogo.light_color = Color("#ff933b")
-	fogo.omni_range = 8.0
-	add_child(fogo)
-	luzes.append(fogo)
+	_luz_da_vila(centro + Vector3.UP*1.05)
+
+func _luz_da_vila(p: Vector3) -> void:
+	var luz := OmniLight3D.new()
+	luz.position = p
+	luz.light_color = Color("#ffaa33")
+	luz.omni_range = 4.5
+	luz.shadow_enabled = false
+	add_child(luz)
+	luzes.append(luz)
 
 func iluminar_tochas(t: float, noite: bool) -> void:
 	var intensidade := 1.2
@@ -283,22 +280,18 @@ func _colisao() -> void:
 	var piso := CollisionShape3D.new()
 	piso.shape = mapa
 	corpo.add_child(piso)
-	# Unir obstáculos adjacentes da mesma linha reduz o número de formas físicas.
-	for z in LADO:
-		var x := 0
-		while x < LADO:
-			var inicio := x
-			while x < LADO and bloqueio[z*LADO+x] == 1 and not arvores.has(Vector2i(x,z)):
-				x += 1
-			if x == inicio:
-				x += 1
-				continue
-			var forma := BoxShape3D.new()
-			forma.size = Vector3(x-inicio,6.0,1.0)
-			var obstaculo := CollisionShape3D.new()
-			obstaculo.shape = forma
-			obstaculo.position = Vector3((inicio+x)*0.5-MEIO,2.0,z+0.5-MEIO)
-			corpo.add_child(obstaculo)
+
+# Água, casas e rochas usam a grade existente, sem corpos físicos adicionais.
+func livre(p: Vector3) -> bool:
+	var c := celula(p)
+	return _dentro(c) and bloqueio[_indice(c)] == 0
+
+func perto_de_luz(p: Vector3) -> bool:
+	for luz in luzes:
+		var d := Vector2(luz.position.x-p.x, luz.position.z-p.z)
+		if d.length_squared() <= 4.5 * 4.5:
+			return true
+	return false
 
 func altura_em(p: Vector3) -> float:
 	# Interpolação entre centros para posicionar os inimigos sobre o relevo.
@@ -307,61 +300,25 @@ func altura_em(p: Vector3) -> float:
 	var i := floori(v)*LADO + floori(u)
 	return DEGRAU*lerpf(lerpf(niveis[i],niveis[i+1],fposmod(u,1)),lerpf(niveis[i+LADO],niveis[i+LADO+1],fposmod(u,1)),fposmod(v,1))
 
-func atualizar_rotas(p: Vector3) -> void:
-	# Uma única busca em largura atende a onda inteira. Só refaz o campo
-	# quando o jogador muda de célula; água, árvores e escarpas ficam fora.
-	var nova := celula(p)
-	if nova == destino or not _dentro(nova) or bloqueio[_indice(nova)] != 0:
-		return
-	destino = nova
-	distancias.fill(-1)
-	var fila: Array[Vector2i] = [nova]
-	distancias[_indice(nova)] = 0
-	var cursor := 0
-	while cursor < fila.size():
-		var atual := fila[cursor]
-		cursor += 1
-		for d: Vector2i in DIRECOES:
-			var vizinha := atual+d
-			if not _dentro(vizinha):
-				continue
-			var j := _indice(vizinha)
-			if bloqueio[j] == 0 and distancias[j] < 0 and absi(niveis[j]-niveis[_indice(atual)]) <= 2:
-				distancias[j] = distancias[_indice(atual)]+1
-				fila.append(vizinha)
+func _iniciar_ruas() -> void:
+	ruas.region = Rect2i(0,0,LADO,LADO)
+	ruas.cell_size = Vector2.ONE
+	ruas.offset = Vector2.ONE*(0.5-MEIO)
+	ruas.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	ruas.update()
+	for z in LADO:
+		for x in LADO:
+			if bloqueio[z*LADO+x] != 0:
+				ruas.set_point_solid(Vector2i(x,z))
 
-func _centro(c: Vector2i) -> Vector3:
-	var p := _xz(c)
-	return Vector3(p.x,niveis[_indice(c)]*DEGRAU,p.y)
+func _ocupacao(c: Vector2i, fechado: bool) -> void:
+	bloqueio[_indice(c)] = int(fechado)
+	ruas.set_point_solid(c,fechado)
 
-func nascimento(p: Vector3) -> Vector3:
-	var melhor := _centro(destino)
-	var menor := INF
-	for i in distancias.size():
-		if distancias[i] < 0:
-			continue
-		var pos := _centro(Vector2i(i%LADO,floori(float(i)/LADO)))
-		var d := Vector2(pos.x-p.x,pos.z-p.z).length_squared()
-		if d < menor:
-			menor = d
-			melhor = pos
-	return melhor
-
-func proximo_passo(origem: Vector3, jogador: Vector3) -> Vector3:
-	var atual := celula(origem)
-	if atual == destino:
-		return jogador
-	var melhor := _centro(atual)
-	var custo := distancias[_indice(atual)]
-	for d: Vector2i in DIRECOES:
-		var vizinha := atual+d
-		if not _dentro(vizinha):
-			continue
-		var n := distancias[_indice(vizinha)]
-		if n >= 0 and n < custo and absi(niveis[_indice(atual)]-niveis[_indice(vizinha)])<=2:
-			custo = n
-			melhor = _centro(vizinha)
-	return melhor
+func caminho(p: Vector3, fim: Vector3) -> PackedVector2Array:
+	if not livre(p) or not livre(fim):
+		return PackedVector2Array()
+	return ruas.get_point_path(celula(p),celula(fim))
 
 func empurrar(origem: Vector3, passo: Vector3) -> Vector3:
 	# Passos curtos evitam que o golpe atravesse a quina de um bloco.
@@ -369,7 +326,7 @@ func empurrar(origem: Vector3, passo: Vector3) -> Vector3:
 	for i in 5:
 		var tentativa := pos+passo/5.0
 		var c := celula(tentativa)
-		if not _dentro(c) or distancias[_indice(c)] < 0 or absi(niveis[_indice(c)]-niveis[_indice(celula(pos))])>2:
+		if not _dentro(c) or bloqueio[_indice(c)] != 0 or absi(niveis[_indice(c)]-niveis[_indice(celula(pos))])>2:
 			break
 		pos = tentativa
 	pos.y = altura_em(pos)
@@ -388,6 +345,10 @@ func _textura(tipo: String) -> ImageTexture:
 				"madeira":
 					if x % 5 == 0 or (x == 8 and y > 5 and y < 12):
 						v *= 0.58
+				"tecido":
+					v = 0.79 + 0.16 * sin(x * 0.75)
+					if y % 4 == 0:
+						v *= 0.90
 				"agua":
 					v = 0.78 + 0.17 * sin(y * 1.8 + sin(x * 0.55))
 				"grama":
@@ -396,13 +357,32 @@ func _textura(tipo: String) -> ImageTexture:
 			img.set_pixel(x, y, Color(v, v, v))
 	return ImageTexture.create_from_image(img)
 
-func _texturizar_casas() -> void:
-	for casa in get_parent().get_children():
-		if not str(casa.name).begins_with("Cabana"):
-			continue
-		for parte in casa.get_children():
-			if parte is MeshInstance3D and parte.name != &"Janela":
-				parte.material_override = madeira_casa
+func _criar_casas() -> void:
+	# As cabanas da cena são os pontos de implantação. Os volumes entram em lotes.
+	for i in CABANAS.size():
+		var antiga := get_node_or_null("../Cabana%d" % (i+1)) as Node3D
+		if antiga:
+			antiga.hide()
+		var pos: Vector2 = CABANAS[i]
+		var p := Vector3(pos.x, 2.0*DEGRAU, pos.y)
+		_instancia("madeira",p+Vector3.UP,Vector3(3.45,2,2.5),Color("#b5a083"))
+		for x in [-1.60,0.0,1.60]:
+			_instancia("madeira",p+Vector3(x,1.0,1.27),Vector3(0.14,2.0,0.12),Color("#594432"))
+		_instancia("madeira",p+Vector3(0,1.85,1.27),Vector3(3.45,0.16,0.13),Color("#594432"))
+		for lado: int in [-1,1]:
+			_instancia("madeira",p+Vector3(lado*0.8,0.98,1.27),Vector3(0.13,2.17,0.13),Color("#634a37"),PI/2,lado*0.68)
+		for sentido in [-1,1]:
+			var tamanho := Vector3(3.95,0.20,1.78)
+			var telha := p+Vector3(0,2.36,sentido*0.69)
+			_instancia("madeira",telha,tamanho,Color("#514947"),0.0,sentido*0.56)
+		_instancia("madeira",p+Vector3(0.3,0.72,1.28),Vector3(0.70,1.44,0.10),Color("#48382d"))
+		var janela := p+Vector3(-0.78,1.23,1.30)
+		_instancia("vidro",janela,Vector3(0.56,0.47,0.09),Color.WHITE)
+		_instancia("madeira",janela+Vector3.BACK*0.06,Vector3(0.05,0.49,0.04),Color("#42362d"))
+		_instancia("tecido",p+Vector3(1.18,1.25,1.34),Vector3(0.48,1.08,0.07),Color("#9e1b1b"))
+		_instancia("madeira",p+Vector3(1.18,1.82,1.35),Vector3(0.61,0.07,0.08),Color("#a4865a"))
+		if i < 2:
+			_luz_da_vila(janela+Vector3.BACK*0.4)
 
 func _barreira(pe: Vector3, tamanho: Vector3) -> StaticBody3D:
 	var corpo_local := StaticBody3D.new()
@@ -416,53 +396,67 @@ func _barreira(pe: Vector3, tamanho: Vector3) -> StaticBody3D:
 	add_child(corpo_local)
 	return corpo_local
 
+# As muralhas permanecem de pé nas laterais. As quatro folhas do setor
+# compartilham a integridade da linha e abrem brechas quando ela cai.
 func _erguer_muros() -> void:
-	var tora := CylinderMesh.new()
-	tora.radial_segments = 7
-	tora.rings = 0
-	tora.height = 1.0
-	tora.top_radius = 0.19
-	tora.bottom_radius = 0.19
-	tora.material = madeira_casa
-	var ponta := CylinderMesh.new()
-	ponta.radial_segments = 7
-	ponta.rings = 0
-	ponta.top_radius = 0
-	ponta.bottom_radius = 0.19
-	ponta.height = 1.0
-	ponta.material = madeira_casa
-	malhas["tora"] = tora
-	malhas["ponta"] = ponta
-	# Cada célula tem um colisor e HP. As toras de todas as células compartilham lotes.
-	for z in LADO:
-		for x in LADO:
-			var c := Vector2i(x,z)
-			var p := _centro(c)
-			if maxf(absf(p.x), absf(p.z)) != 10.5 or minf(absf(p.x), absf(p.z)) < 2.0:
-				continue
-			var eixo := Vector3.RIGHT
-			var largura := Vector3(1.0, 1.9, 0.50)
-			if absf(p.x) == 10.5:
-				eixo = Vector3.BACK
-				largura = Vector3(0.5, 1.9, 1.0)
-			var obstaculo := _barreira(p, largura)
-			registrando = true
-			pecas_do_grupo = []
-			# Liga os dois braços da quina por um pequeno trecho perpendicular.
-			if absf(p.x) == 10.5 and absf(p.z) == 10.5:
-				(obstaculo.get_child(0).shape as BoxShape3D).size = Vector3(1,1.9,1)
-				_instancia("tora", p - Vector3.RIGHT*signf(p.x)*0.33 + Vector3.UP*0.84, Vector3(1,1.68,1), Color.WHITE)
-				_instancia("ponta", p - Vector3.RIGHT*signf(p.x)*0.33 + Vector3.UP*1.82, Vector3(1,0.28,1), Color.WHITE)
-			for i in 3:
-				var base := p + eixo * ((i-1)/3.0)
-				var h := sorte.randf_range(1.53,1.83)
-				_instancia("tora",base+Vector3.UP*h*0.5,Vector3(1,h,1),Color.WHITE)
-				_instancia("ponta",base+Vector3.UP*(h+0.14),Vector3(1,0.28,1),Color.WHITE)
-			registrando = false
-			muros[c] = {"hp": MURO_HP, "corpo": obstaculo, "pecas": pecas_do_grupo}
-			bloqueio[_indice(c)] = 1
-	_enviar_lotes()
-
+	for anel in RAIOS.size():
+		var raio: float = RAIOS[anel]
+		var altura := 2.25+anel*0.35
+		for face in 4:
+			var n: Vector3 = FRENTES[face]
+			var lateral := Vector3(n.z,0,-n.x)
+			var centro := n*raio
+			centro.y = altura_em(centro)
+			var giro := atan2(n.x,n.z)
+			for lado: int in [-1,1]:
+				var largura := raio-1.5
+				var meio := centro+lateral*lado*(2.0+largura/2.0)
+				var tam := Vector3(largura,altura,0.9)
+				# A Vila Baixa tem andaimes de madeira; o bastião usa contrafortes de cantaria.
+				if anel==0:
+					_instancia("madeira",meio+n*0.53+Vector3.UP*1.38,Vector3(largura,0.21,0.18),Color("#765638"),giro)
+				elif anel==2:
+					_instancia("pedra",meio+Vector3.UP*0.28,Vector3(largura,0.56,1.26),Color("#5c6369"),giro)
+				_instancia("pedra",meio+Vector3.UP*altura/2,tam,Color("#72766f"),giro)
+				_instancia("pedra",meio+Vector3.UP*altura,Vector3(largura,0.2,1.08),Color("#949587"),giro)
+				var dimensoes := tam
+				if absf(n.x)>0.5:
+					dimensoes = Vector3(tam.z,tam.y,tam.x)
+				_barreira(meio,dimensoes)
+				for k in range(2,ceili(raio)):
+					var pe := centro + lateral*lado*(k+0.5)
+					bloqueio[_indice(celula(pe))]=1
+					if k%2 == 0:
+						_instancia("pedra",pe+Vector3.UP*(altura+0.32),Vector3(0.72,0.55,0.85),Color("#85877d"),giro)
+				var torre := centro+lateral*lado*2.8
+				_instancia("pedra",torre+Vector3.UP*(altura*0.57),Vector3(1.30,altura*1.14,1.45),Color("#777c76"),giro)
+				_instancia("tecido",torre+n*0.76+Vector3.UP*(altura*0.72),Vector3(0.52,1.12,0.05),Color("#9e1b1b"),giro)
+			_instancia("pedra",centro+Vector3.UP*(altura+0.35),Vector3(6,0.65,1.20),Color("#909285"),giro)
+			# As portinholas laterais permitem a travessia do Vigia e dos refugiados.
+			registrando=true
+			pecas_do_grupo=[]
+			_instancia("madeira",centro+Vector3.UP*0.95,Vector3(1.90,1.9,0.28),Color("#795738"),giro)
+			for h in [0.46,1.40]:
+				_instancia("cubo",centro+n*0.16+Vector3.UP*h,Vector3(1.90,0.12,0.07),Color("#494b46"),giro)
+			var folha := pecas_do_grupo
+			pecas_do_grupo=[]
+			for nivel in 3:
+				_instancia("madeira",centro+n*0.21+Vector3.UP*(0.34+0.51*nivel),Vector3(1.95,0.18,0.14),Color("#ad8657"),giro)
+			var cintas := pecas_do_grupo
+			pecas_do_grupo=[]
+			for j in 4:
+				var estaca := centro+n*0.60+lateral*(j*0.44-0.66)
+				_instancia("madeira",estaca+Vector3.UP*0.62,Vector3(0.24,1.45,0.24),Color("#805d39"),giro,0.25)
+			_instancia("madeira",centro+n*0.6+Vector3.UP*0.68,Vector3(1.95,0.24,0.21),Color("#a2835c"),giro)
+			registrando=false
+			var caixa := Vector3(1.94,2,0.36)
+			if absf(n.x)>0.5:
+				caixa = Vector3(0.36,2,1.94)
+			var corpo_folha := _barreira(centro,caixa)
+			var celulas := [celula(centro+lateral*0.5),celula(centro-lateral*0.5)]
+			for c: Vector2i in celulas:
+				bloqueio[_indice(c)] = 1
+			portoes.append({"anel":anel,"face":face,"pos":centro,"folha":folha,"cintas":cintas,"barricada":pecas_do_grupo,"extra":0,"corpo":corpo_folha,"celulas":celulas})
 func _esconder(ref: Array) -> void:
 	var invisivel := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0,-32,0))
 	multis[ref[0]].set_instance_transform(ref[1], invisivel)
@@ -487,63 +481,124 @@ func cortar_arvore(origem: Vector3, frente: Vector3) -> bool:
 		_esconder(ref)
 	arvores[melhor].corpo.queue_free()
 	arvores.erase(melhor)
-	bloqueio[_indice(melhor)] = 0
-	destino = SEM_CELULA
+	_ocupacao(melhor,false)
 	return true
 
-func atingir_muro(c: Vector2i, dano: int) -> void:
-	var m: Dictionary = muros[c]
-	if m.hp <= 0:
-		return
-	m.hp = maxi(0, m.hp - dano)
-	if m.hp == 0:
-		m.corpo.collision_layer = 0
-		bloqueio[_indice(c)] = 0
-		destino = SEM_CELULA
-		for ref in m.pecas:
-			_esconder(ref)
-	else:
-		# A altura das toras denuncia o dano antes da abertura da brecha.
-		_posar_muro(m)
+func portao_proximo(p: Vector3) -> int:
+	var menor := 3.5*3.5
+	var id := -1
+	for i in range(setor*4,portoes.size()):
+		var d: float = p.distance_squared_to(portoes[i].pos)
+		if d < menor:
+			id = i
+			menor = d
+	return id
 
-func _posar_muro(m: Dictionary) -> void:
-	var afundar := (1.0 - float(m.hp)/MURO_HP) * 0.75
-	for ref: Array in m.pecas:
-		var pose: Transform3D = ref[2]
-		pose.origin.y -= afundar
-		multis[ref[0]].set_instance_transform(ref[1], pose)
-
-func reparar_perto(p: Vector3, inimigos: Array[Node3D]) -> bool:
-	var melhor := SEM_CELULA
-	var alcance := 2.45
-	for c in muros:
-		var m: Dictionary = muros[c]
-		if m.hp == MURO_HP:
-			continue
-		var centro := _centro(c)
-		var d := Vector2(p.x-centro.x, p.z-centro.z).length()
-		if d >= alcance:
-			continue
-		if m.hp == 0:
-			var ocupado := d < 1.1
-			for monstro in inimigos:
-				var deslocamento := monstro.position - centro
-				if Vector2(deslocamento.x,deslocamento.z).length() < 0.9:
-					ocupado = true
-					break
-			if ocupado:
-				continue
-		melhor = c
-		alcance = d
-	if melhor == SEM_CELULA:
+func atingir_portao(face: int, dano: int) -> bool:
+	if setor >= 3:
 		return false
-	var alvo: Dictionary = muros[melhor]
-	alvo.hp = MURO_HP
-	alvo.corpo.collision_layer = 1
-	bloqueio[_indice(melhor)] = 1
-	destino = SEM_CELULA
-	_posar_muro(alvo)
+	var g: Dictionary = portoes[setor*4+face]
+	var absorvido := mini(g.extra,dano)
+	if absorvido > 0:
+		g.extra -= absorvido
+		if g.extra == 0:
+			for ref in g.barricada:
+				_esconder(ref)
+	integridade[setor] = maxi(0,integridade[setor]-(dano-absorvido))
+	if integridade[setor] > 0:
+		return false
+	for i in range(setor*4,setor*4+4):
+		var portao: Dictionary = portoes[i]
+		portao.extra=0
+		portao.corpo.collision_layer=0
+		for ref in portao.folha:
+			_esconder(ref)
+		for ref in portao.cintas:
+			_esconder(ref)
+		for ref in portao.barricada:
+			_esconder(ref)
+		for c: Vector2i in portao.celulas:
+			_ocupacao(c,false)
+	setor += 1
 	return true
+
+func fortalecer(anel: int) -> void:
+	var nivel := reforcos[anel]
+	for face in 4:
+		var ref: Array = portoes[anel*4+face].cintas[nivel]
+		multis[ref[0]].set_instance_transform(ref[1],ref[2])
+	reforcos[anel]+=1
+	maxima[anel]+=30
+	integridade[anel]+=30
+
+func instalar_barricada(id: int) -> void:
+	var g: Dictionary = portoes[id]
+	g.extra = 24
+	for ref in g.barricada:
+		multis[ref[0]].set_instance_transform(ref[1],ref[2])
+
+func extrair_pedra(p: Vector3, frente: Vector3) -> bool:
+	for c in pedreiras:
+		var mina: Dictionary = pedreiras[c]
+		var rumo: Vector3 = mina.pos-p
+		rumo.y=0
+		if rumo.length_squared()>5.6 or rumo.normalized().dot(frente)<0.1:
+			continue
+		mina.cargas-=1
+		if mina.cargas==0:
+			for ref in mina.pecas:
+				_esconder(ref)
+			_ocupacao(c,false)
+			pedreiras.erase(c)
+		return true
+	return false
+
+func _decorar_distritos() -> void:
+	# Hortas em leiras, barris com aros e uma ponte acima da água.
+	var barril := CylinderMesh.new()
+	barril.height=1.0
+	barril.top_radius=0.48
+	barril.bottom_radius=0.48
+	barril.radial_segments=8
+	barril.rings=0
+	barril.material=malhas["madeira"].material
+	malhas["barril"]=barril
+	for horta: Vector2 in [Vector2(-11,13),Vector2(12,-13)]:
+		var p := Vector3(horta.x,0.53,horta.y)
+		for j in 4:
+			var linha := p+Vector3.RIGHT*(j*0.46)
+			_instancia("cubo",linha,Vector3(0.37,0.13,2.35),Color("#594430"))
+			for k in 5:
+				_instancia("rocha",linha+Vector3(0,0.18,k*0.44-0.88),Vector3(0.31,0.29,0.32),Color("#657548"))
+	for casa: Vector2 in CABANAS:
+		var p := Vector3(casa.x-1.45,0.92,casa.y+1.78)
+		_instancia("barril",p,Vector3(0.66,0.80,0.66),Color("#866344"))
+		for h in [-0.23,0.23]:
+			_instancia("barril",p+Vector3.UP*h,Vector3(0.69,0.07,0.69),Color("#4e5350"))
+	for lado: int in [-1,1]:
+		for z in [18.2,20.0,21.8]:
+			_instancia("madeira",Vector3(lado*1.93,0.48,z),Vector3(0.2,1.64,0.2),Color("#57402b"))
+		_instancia("madeira",Vector3(lado*1.93,1.11,20),Vector3(0.12,0.17,4.15),Color("#8e6c45"))
+	for lugar: Vector2 in PEDREIRAS:
+		var p := Vector3(lugar.x,0,lugar.y)
+		p.y=altura_em(p)
+		registrando=true
+		pecas_do_grupo=[]
+		for j in 3:
+			_instancia("rocha",p+Vector3(j*0.28-0.27,0.31+j*0.10,0),Vector3(0.88,0.74,0.86),Color("#a2a8a3"),j*0.7)
+		registrando=false
+		var c:=celula(p)
+		bloqueio[_indice(c)]=1
+		pedreiras[c]={"pos":p,"cargas":6,"pecas":pecas_do_grupo}
+	var torre := Vector3(0,1.75,-1.0)
+	_instancia("pedra",torre+Vector3.UP*2.45,Vector3(2.8,4.9,2.6),Color("#777d7a"))
+	_instancia("pedra",torre+Vector3.UP*4.85,Vector3(3.2,0.46,3.0),Color("#92948c"))
+	_instancia("cone",torre+Vector3.UP*5.9,Vector3(4.2,2.2,4.0),Color("#454f57"))
+	_instancia("tecido",torre+Vector3(0.78,3.7,1.34),Vector3(0.62,1.6,0.08),Color("#9e1b1b"))
+	_instancia("vidro",torre+Vector3(-0.65,3.5,1.34),Vector3(0.26,0.78,0.08),Color.WHITE)
+	for x in [-0.5,0.5]:
+		for z in [-1.5,-0.5]:
+			bloqueio[_indice(celula(Vector3(x,0,z)))]=1
 
 # Véus concêntricos só na floresta. A transparência cresce junto ao chão.
 func _nevoa_da_mata() -> void:
@@ -557,7 +612,7 @@ void fragment() {
 	ALPHA = altura * 0.092;
 }"""
 	nevoa.shader = shader
-	for raio in [15.0, 17.0, 19.0]:
+	for raio in [22.0, 25.0, 27.0]:
 		var cilindro := CylinderMesh.new()
 		cilindro.top_radius = raio
 		cilindro.bottom_radius = raio

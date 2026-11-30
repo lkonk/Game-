@@ -1,16 +1,22 @@
 extends CharacterBody3D
 
 signal golpe(origem: Vector3, frente: Vector3)
+signal defesa_solicitada(acao: StringName)
 
 @export var velocidade := 5.4
-@onready var modelo: Node3D = $Corpo
+@onready var modelo: Node3D = get_node_or_null("Corpo")
 var vigia: Sprite3D
 var direcao_golpe := Vector3.BACK
 static var atlas: Dictionary = {}
-@onready var base: Control = $"../Interface/HUD/Analogico"
-@onready var alavanca: Polygon2D = $"../Interface/HUD/Analogico/Alavanca"
-@onready var botao: Control = $"../Interface/HUD/Ataque"
+@onready var base: Control = get_node_or_null("../Interface/HUD/Analogico")
+@onready var alavanca: Polygon2D = get_node_or_null("../Interface/HUD/Analogico/Alavanca")
+@onready var botao: Control = get_node_or_null("../Interface/HUD/Ataque")
 
+const Relevo := preload("res://scripts/terreno_voxel.gd")
+@onready var terreno := get_node_or_null("../Terreno") as Relevo
+@onready var lanterna := get_node_or_null("Corpo/Lanterna") as OmniLight3D
+var corte := MeshInstance3D.new()
+var indicador := MeshInstance3D.new()
 const LIVRE := -1
 const MOUSE := -2
 var dedo := LIVRE
@@ -23,6 +29,27 @@ var ativo := true
 
 func _ready() -> void:
 	# Conserva a cápsula de colisão e a lanterna da cena anterior.
+	if not terreno or not modelo or not base or not alavanca or not botao:
+		push_error("Jogador precisa de Terreno, Corpo e controles em Interface/HUD.")
+		set_physics_process(false)
+		set_process_input(false)
+		return
+	position = Vector3(1.5,0,13.0)
+	position.y = terreno.altura_em(position) + 0.08
+	for tipo in ["Vigia","VigiaGolpe","Aldeao","Errante","Ceifador","Matriarca"]:
+		var normal := _imagem(tipo)
+		if tipo in ["Errante","Ceifador","Matriarca"] and not atlas.has(tipo+"Luz"):
+			var img := normal.get_image()
+			for y in img.get_height():
+				for x in img.get_width():
+					if img.get_pixel(x,y).a > 0.0:
+						img.set_pixel(x,y,Color.WHITE)
+			atlas[tipo+"Luz"] = ImageTexture.create_from_image(img)
+	if lanterna:
+		lanterna.omni_range = 4.5
+		lanterna.shadow_enabled = false
+		lanterna.light_color = Color("#ffaa33")
+	_criar_efeitos()
 	for antigo in modelo.find_children("*", "MeshInstance3D", true, false):
 		antigo.hide()
 	vigia = criar_sprite("Vigia")
@@ -39,8 +66,16 @@ func _input(evento: InputEvent) -> void:
 		_contato(MOUSE, evento.position, evento.pressed)
 	elif evento is InputEventMouseMotion and dedo == MOUSE:
 		_mover_analogico(evento.position)
-	elif evento is InputEventKey and evento.physical_keycode == KEY_SPACE and evento.pressed and not evento.echo:
-		atacar()
+	elif evento is InputEventKey and evento.pressed and not evento.echo:
+		match evento.physical_keycode:
+			KEY_SPACE:
+				atacar()
+			KEY_R:
+				defesa_solicitada.emit(&"reparar")
+			KEY_B:
+				defesa_solicitada.emit(&"barricada")
+			KEY_F:
+				defesa_solicitada.emit(&"reforcar")
 
 func _contato(id: int, ponto: Vector2, pressionado: bool) -> void:
 	if pressionado:
@@ -72,9 +107,16 @@ func _physics_process(delta: float) -> void:
 	var baixo := Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
 	var cima := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
 	var entrada := (Vector2(int(direita)-int(esquerda), int(baixo)-int(cima)) + eixo).limit_length()
-	var direcao := Vector3(entrada.x + entrada.y, 0, entrada.y - entrada.x) / sqrt(2.0)
+	var direcao := Vector3(entrada.x, 0, entrada.y)
 	velocity.x = direcao.x * velocidade
 	velocity.z = direcao.z * velocidade
+	# A grade bloqueia água, casas e escarpas. As duas componentes deslizam nas quinas.
+	var borda_x := Vector3(signf(velocity.x)*0.26,0,0)
+	var borda_z := Vector3(0,0,signf(velocity.z)*0.26)
+	if not terreno.livre(position + Vector3(velocity.x*delta,0,0) + borda_x):
+		velocity.x = 0.0
+	if not terreno.livre(position + Vector3(velocity.x*delta,0,velocity.z*delta) + borda_z + borda_x*0.5):
+		velocity.z = 0.0
 	if is_on_floor():
 		velocity.y = -0.6
 	else:
@@ -87,9 +129,12 @@ func _physics_process(delta: float) -> void:
 	passada += delta * entrada.length() * 11.0
 	vigia.position.y = 16.0 * vigia.pixel_size + absf(sin(passada)) * entrada.length() * 0.09
 	if animacao > 0.08:
-		vigia.texture = _imagem("VigiaGolpe")
+		vigia.texture = atlas["VigiaGolpe"]
 	else:
-		vigia.texture = _imagem("Vigia")
+		vigia.texture = atlas["Vigia"]
+	corte.visible = animacao > 0.09
+	if corte.visible:
+		corte.rotation.y = atan2(direcao_golpe.x,direcao_golpe.z) + (animacao/0.3-0.55)*1.45
 	if dedo_ataque != LIVRE or Input.is_physical_key_pressed(KEY_SPACE):
 		atacar()
 
@@ -114,7 +159,7 @@ func _notification(what: int) -> void:
 # Os desenhos usam coordenadas de pixel. Cada tipo compartilha a mesma textura.
 static func criar_sprite(tipo: String) -> Sprite3D:
 	var sprite := Sprite3D.new()
-	sprite.texture = _imagem(tipo)
+	sprite.texture = atlas[tipo]
 	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.shaded = true
@@ -168,6 +213,19 @@ static func _imagem(tipo: String) -> ImageTexture:
 			_poligono(img,"c5d7d3",[17,19,21,8,22,7,21,14,18,21])
 			_ret(img,16,18,4,1,"dcba78")
 			_ret(img,15,20,3,2,"987459")
+	elif tipo == "Aldeao":
+		_poligono(img,"383334",[6,12,15,12,19,25,5,25])
+		_poligono(img,"967955",[7,13,14,13,15,22,9,24,5,21])
+		_ret(img,8,23,3,7,"433a36")
+		_ret(img,13,23,3,7,"504239")
+		_ret(img,7,29,4,2,"27292c")
+		_ret(img,13,29,5,2,"27292c")
+		_ret(img,9,6,7,7,"bb8965")
+		_ret(img,14,8,1,1,"45342f")
+		_ret(img,8,4,7,3,"635446")
+		_ret(img,6,7,12,1,"796548")
+		_ret(img,7,15,2,6,"ba9b73")
+		_ret(img,10,20,6,2,"655343")
 	else:
 		var casco := "475545"
 		var luz := "7e8060"
@@ -195,3 +253,55 @@ static func _imagem(tipo: String) -> ImageTexture:
 	var textura := ImageTexture.create_from_image(img)
 	atlas[tipo] = textura
 	return textura
+
+
+# Fita de corte e ponteiro usam malhas residentes. Só mudam pose e visibilidade.
+func _malha_plana(pontos: PackedVector3Array, cores: PackedColorArray) -> ArrayMesh:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.vertex_color_use_as_albedo = true
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pontos
+	arrays[Mesh.ARRAY_COLOR] = cores
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	mesh.surface_set_material(0,material)
+	return mesh
+
+func _criar_efeitos() -> void:
+	var pts := PackedVector3Array()
+	var cores := PackedColorArray()
+	for i in 12:
+		var a := lerpf(-1.1,1.1,i/12.0)
+		var b := lerpf(-1.1,1.1,(i+1)/12.0)
+		var va := Vector3(sin(a),0,cos(a))
+		var vb := Vector3(sin(b),0,cos(b))
+		var ra := 1.7-0.22*sin(PI*i/12.0)
+		var rb := 1.7-0.22*sin(PI*(i+1)/12.0)
+		for p: Vector3 in [va*ra,va*1.73,vb*1.73,va*ra,vb*1.73,vb*rb]:
+			pts.append(p)
+			cores.append(Color("#ffdf99"))
+	corte.mesh = _malha_plana(pts,cores)
+	corte.position.y = 0.92
+	corte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	corte.hide()
+	add_child(corte)
+	var ponta := Vector3(0,0,1.47)
+	var cauda := Vector3(0,0,1.01)
+	var le := Vector3(-0.22,0,0.86)
+	var ld := Vector3(0.22,0,0.86)
+	pts = PackedVector3Array([le,ponta,cauda,cauda,ponta,ld])
+	cores = PackedColorArray([Color.ORANGE_RED,Color("#ffe4a0"),Color.ORANGE_RED,Color.DARK_RED,Color("#ffbb46"),Color.DARK_RED])
+	indicador.mesh = _malha_plana(pts,cores)
+	indicador.position.y = 0.20
+	indicador.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	indicador.hide()
+	add_child(indicador)
+
+func apontar_para(alvo: Node3D) -> void:
+	indicador.visible = is_instance_valid(alvo)
+	if indicador.visible:
+		var rumo := alvo.position - position
+		indicador.rotation.y = atan2(rumo.x,rumo.z)

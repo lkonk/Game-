@@ -2,12 +2,28 @@ extends Node3D
 
 const Arte := preload("res://scripts/jogador.gd")
 const Relevo := preload("res://scripts/terreno_voxel.gd")
-const VISTA := Vector3(14, 17, 14)
+const VISTA := Vector3(0, 4.2, 7.5)
 const SOL := [Color("#ffe0a0"), Color("#a9caff"), Color("#ff967e"), Color("#fb6967")]
-const CEU := [Color("#8c9c9e"), Color("#202f47"), Color("#713844"), Color("#551e30")]
+const CEU := [Color("#8c9c9e"), Color("#0b1d2e"), Color("#713844"), Color("#551e30")]
 const ENERGIA := [1.55, 0.46, 0.92, 0.74]
-enum Fase { DIA, NOITE, PREPARO, LUA, FIM }
-enum Marcha { APROXIMAR, ROMPER, ATRAVESSAR, PERSEGUIR }
+enum Fase { DIA, NOITE, PREPARO, LUA, FIM, MENU }
+# Cada portão mantém uma barricada própria. Os quatro portões de cada linha
+# compartilham a barra da muralha, inclusive após uma melhoria.
+const CUSTOS := {&"reparar":Vector2i(2,1), &"barricada":Vector2i(3,1), &"reforcar":Vector2i(3,4)}
+const POSTOS := [[Vector2(-1.5,14.5),Vector2(1.5,15.5),Vector2(-14.5,1.5),Vector2(14.5,1.5),Vector2(1.5,-14.5),Vector2(-1.5,-13.5)],
+	[Vector2(-2.5,8.5),Vector2(2.5,7.5),Vector2(-7.5,1.5),Vector2(7.5,1.5),Vector2(1.5,-7.5),Vector2(-1.5,-7.5)],
+	[Vector2(-2.5,2.5),Vector2(2.5,2.5),Vector2(-2.5,0.5),Vector2(2.5,0.5),Vector2(2.5,-2.5),Vector2(-2.5,-2.5)]]
+
+class Cidadao extends Node3D:
+	var sprite: Sprite3D
+	var vida := 2
+	var protecao := 0.0
+	var rota := PackedVector2Array()
+	var passo := 0
+	var alojado := 0
+	var origem: Vector3
+	var pos_segura: Vector3
+	var nova_tentativa_em := 0.0
 
 class Invasor extends Node3D:
 	var tipo: String
@@ -15,21 +31,44 @@ class Invasor extends Node3D:
 	var sprite: Sprite3D
 	var setor: int
 	var lateral: float
-	var trecho: Vector3
-	var muro: Vector2i
-	var marcha := Marcha.APROXIMAR
+	var rota := PackedVector2Array()
+	var passo := 0
+	var objetivo := -1
 	var recarga := 0.0
 	var animacao := 0.0
+	var flash := 0.0
 
-@onready var terreno: Relevo = $Terreno
-@onready var jogador: Arte = $Jogador
-@onready var camera: Camera3D = $Camera3D
-@onready var sol: DirectionalLight3D = $Sol
-@onready var ambiente: Environment = $WorldEnvironment.environment
-@onready var hud: Label = $Interface/HUD/Estado
-@onready var tempo: ProgressBar = $Interface/HUD/Tempo
-@onready var reiniciar: Button = $Interface/HUD/Reiniciar
-
+@onready var terreno := get_node_or_null("Terreno") as Relevo
+@onready var jogador := get_node_or_null("Jogador") as Arte
+@onready var camera := get_node_or_null("Camera3D") as Camera3D
+@onready var sol := get_node_or_null("Sol") as DirectionalLight3D
+@onready var mundo := get_node_or_null("WorldEnvironment") as WorldEnvironment
+@onready var hud := get_node_or_null("Interface/HUD/Estado") as Label
+@onready var tempo := get_node_or_null("Interface/HUD/Tempo") as ProgressBar
+@onready var reiniciar := get_node_or_null("Interface/HUD/Reiniciar") as Button
+@onready var painel := get_node_or_null("Interface/HUD") as Control
+var ambiente: Environment
+var ceus: Array[Sky] = []
+var reserva: Array[Invasor] = []
+var aldeoes: Array[Cidadao] = []
+var pedra := 6
+var barricada := Button.new()
+var reforcar := Button.new()
+var barras: Array[ProgressBar] = []
+var prioridade_alerta := 0.0
+var peste := 0.0
+var barra_peste := ProgressBar.new()
+var legenda := Label.new()
+var pular := Button.new()
+var mapa := Mapa.new()
+var capa := ColorRect.new()
+var titulo := Label.new()
+var mensagem := Label.new()
+var estabilidade := 0.0
+var ate_interface := 0.0
+var frente_seguinte := 0
+const INTERVALO := 2.5
+const MAX_INVASORES := 74 # 18 levas de quatro, mais os dois chefes.
 var fase := Fase.DIA
 var dia := 1
 var vida := 100
@@ -48,68 +87,168 @@ var segundos_aviso := 0.0
 var reparar := Button.new()
 
 func _ready() -> void:
+	if not terreno or not jogador or not camera or not sol or not mundo or not hud or not tempo or not reiniciar or not painel:
+		push_error("Confira Terreno, Jogador, Camera3D, Sol, WorldEnvironment e Interface/HUD na cena principal.")
+		set_physics_process(false)
+		set_process_input(false)
+		return
+	Engine.max_fps = 60
+	if OS.has_feature("mobile") or OS.get_name() == "iOS":
+		get_viewport().scaling_3d_scale = 0.82
 	sorte.randomize()
+	ambiente = mundo.environment
+	if not ambiente:
+		ambiente = Environment.new()
+		mundo.environment = ambiente
+	sol.shadow_enabled = true
+	sol.directional_shadow_max_distance = 26.0
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_criar_ceus()
+	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	ambiente.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	ambiente.background_mode = Environment.BG_SKY
+	ambiente.fog_enabled = true
+	ambiente.fog_sky_affect = 0.09
 	jogador.golpe.connect(_golpe)
-	reiniciar.pressed.connect(_reiniciar)
+	jogador.defesa_solicitada.connect(_defender)
+	reiniciar.pressed.connect(_acao_tela)
 	foco = jogador.position
-	_ajustar_camera()
-	get_viewport().size_changed.connect(_ajustar_camera)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 50.0
+	camera.position = foco + VISTA
+	camera.rotation_degrees = Vector3(-22,0,0)
+	camera.far = 70
 	_montar_interface()
+	_preparar_personagens()
 	_entrar(Fase.DIA)
 	_aparencia(1.0)
+	fase = Fase.MENU
+	_mostrar_tela("A Cinza de Oakhaven","Proteja a Cidadela até a 12ª noite. Cada refugiado abastece a defesa.","Começar")
 
 func _montar_interface() -> void:
-	hud.get_parent().add_child(aviso)
-	aviso.position = Vector2(30, 74)
+	painel.add_child(aviso)
+	aviso.position = Vector2(22,140)
 	aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	aviso.add_theme_constant_override("outline_size",5)
-	hud.get_parent().add_child(reparar)
-	reparar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	reparar.offset_left = -163
-	reparar.offset_right = -28
-	reparar.offset_top = -213
-	reparar.offset_bottom = -157
-	reparar.text = "Reparar  ·  2"
-	reparar.focus_mode = Control.FOCUS_NONE
-	reparar.pressed.connect(_reparar)
+	aviso.add_theme_constant_override("outline_size",4)
+	hud.add_theme_font_size_override("font_size",17)
+	_botao_defesa(reparar,"Reparar · 2 M / 1 P",&"reparar",0)
+	_botao_defesa(barricada,"Barricada · 3 M / 1 P",&"barricada",1)
+	_botao_defesa(reforcar,"Reforçar · 3 M / 4 P",&"reforcar",2)
+	for i in 3:
+		var barra := ProgressBar.new()
+		barra.position=Vector2(28+132*i,120)
+		barra.size=Vector2(122,10)
+		barra.show_percentage=false
+		var cor := StyleBoxFlat.new()
+		cor.bg_color=[Color("#b99155"),Color("#85a097"),Color("#abb5d2")][i]
+		barra.add_theme_stylebox_override("fill",cor)
+		painel.add_child(barra)
+		barras.append(barra)
+		var nome:=Label.new()
+		nome.position=barra.position-Vector2(0,20)
+		nome.text=Relevo.NOMES[i]
+		nome.add_theme_constant_override("outline_size",3)
+		painel.add_child(nome)
+	painel.add_child(pular)
+	pular.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	pular.offset_left = -160
+	pular.offset_right = -14
+	pular.offset_top = 10
+	pular.offset_bottom = 54
+	pular.text = "Pular p/ Noite"
+	pular.pressed.connect(_pular)
+	painel.add_child(mapa)
+	mapa.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	mapa.offset_left = -124
+	mapa.offset_right = -14
+	mapa.offset_top = 61
+	mapa.offset_bottom = 171
+	mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mapa.jogo = self
+	painel.add_child(legenda)
+	legenda.position = Vector2(30,68)
+	legenda.add_theme_constant_override("outline_size",3)
+	painel.add_child(barra_peste)
+	barra_peste.position = Vector2(135,76)
+	barra_peste.size = Vector2(130,10)
+	barra_peste.show_percentage = false
+	var verde := StyleBoxFlat.new()
+	verde.bg_color = Color("#9ca85e")
+	barra_peste.add_theme_stylebox_override("fill",verde)
+	painel.add_child(capa)
+	capa.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	capa.color = Color("#08121bd6")
+	var centro := CenterContainer.new()
+	capa.add_child(centro)
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation",16)
+	centro.add_child(coluna)
+	coluna.add_child(titulo)
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.add_theme_font_size_override("font_size",34)
+	titulo.modulate = Color("#f2d7a6")
+	coluna.add_child(mensagem)
+	mensagem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# O botão original permanece no mesmo caminho da cena. A reserva é só de layout.
+	var espaco := Control.new()
+	espaco.custom_minimum_size = Vector2(220,50)
+	coluna.add_child(espaco)
+	painel.move_child(reiniciar,-1)
+	espaco.item_rect_changed.connect(_posicionar_acao.bind(espaco))
+	_posicionar_acao(espaco)
+
+func _botao_defesa(botao: Button, texto: String, acao: StringName, indice: int) -> void:
+	painel.add_child(botao)
+	botao.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	botao.offset_left=-225+indice*151
+	botao.offset_right=botao.offset_left+148
+	botao.offset_top=-66
+	botao.offset_bottom=-18
+	botao.text=texto
+	botao.add_theme_font_size_override("font_size",13)
+	botao.focus_mode=Control.FOCUS_NONE
+	botao.pressed.connect(_defender.bind(acao))
+	botao.hide()
+
+func _posicionar_acao(espaco: Control) -> void:
+	reiniciar.global_position = espaco.global_position
+	reiniciar.size = espaco.size
 
 func _dizer(texto: String, segundos := 3.0) -> void:
+	if prioridade_alerta > 0:
+		return
 	aviso.text = texto
 	segundos_aviso = segundos
-
-func _ajustar_camera() -> void:
-	var tela := get_viewport().get_visible_rect().size
-	camera.size = maxf(15.0, 15.0 * tela.y / maxf(tela.x, 1.0))
-	camera.position = foco + VISTA
-	camera.look_at(foco, Vector3.UP)
 
 func _entrar(nova: Fase) -> void:
 	fase = nova
 	onda = 0
 	match fase:
 		Fase.DIA:
-			for monstro in inimigos:
-				monstro.queue_free()
-			inimigos.clear()
 			duracao = 75.0
 			vida = mini(100, vida + 15)
-			_dizer("Golpeie um pinheiro para recolher madeira.")
+			_dizer("Golpeie árvores e pedreiras. Use os recursos junto a um portão.")
 		Fase.NOITE:
 			duracao = 45.0
 			_dizer("A noite cai sobre Oakhaven...", 5.0)
 			_criar_onda()
 		Fase.PREPARO:
 			duracao = 75.0
-			for monstro in inimigos:
-				monstro.queue_free()
-			inimigos.clear()
 			_dizer("O sino rachou. Prepare a vila para a Lua de Sangue.", 8.0)
 		Fase.LUA:
 			duracao = 45.0
-			_invocar("Ceifador", 0, 2.5, 9)
-			_invocar("Matriarca", 2, 2.5, 8)
+			_invocar("Ceifador", 0, 0.5, 9)
+			_invocar("Matriarca", 2, 0.5, 8)
 			_criar_onda()
-			_dizer("Lua de Sangue! Derrube os dois chefes antes do amanhecer.", 7.0)
+			_dizer("Lua de Sangue! Derrube os chefes e a horda.", 7.0)
+	if fase == Fase.DIA:
+		ambiente.sky = ceus[0]
+	elif dia == 13:
+		ambiente.sky = ceus[2]
+	else:
+		ambiente.sky = ceus[1]
+	pular.visible = fase == Fase.DIA or fase == Fase.PREPARO
 	var cor_mata := Color("#30495c")
 	if dia == 13:
 		cor_mata = Color("#6b2639")
@@ -118,38 +257,48 @@ func _entrar(nova: Fase) -> void:
 	_atualizar_hud()
 
 func _criar_onda() -> void:
-	var quantidade := mini(2 + dia, 12)
-	var limite := 20
-	ate_onda = 16.0
-	if fase == Fase.LUA:
-		quantidade = 16
-		limite = 30
-		ate_onda = 10.0
-	for i in mini(quantidade, limite - inimigos.size()):
-		var setor := (i + onda + dia - 1) % 4
-		var lateral := 2.5
-		if (floori(i/4.0) + onda) % 2 == 1:
-			lateral = -2.5
-		_invocar("Errante", setor, lateral, 2 + floori(dia / 5.0))
+	# A primeira leva cerca a vila. As demais alternam as frentes e crescem por ato.
+	var quantidade := 1 + floori((dia-1)/4.0)
+	if onda == 0 or fase == Fase.LUA:
+		quantidade = 4
+	for i in quantidade:
+		var setor := frente_seguinte % 4
+		frente_seguinte += 1
+		var lateral := 0.5
+		if floori(frente_seguinte/4.0) % 2 == 1:
+			lateral = -0.5
+		_invocar("Errante",setor,lateral,2+floori(dia/6.0))
 	onda += 1
+	ate_onda = INTERVALO
 
 func _faixa(alvo: Invasor, raio: float) -> Vector3:
 	var normal: Vector3 = Relevo.FRENTES[alvo.setor]
 	return normal * raio + Vector3(normal.z, 0, -normal.x) * alvo.lateral
 
 func _invocar(tipo: String, setor: int, lateral: float, hp: int) -> void:
-	var alvo := Invasor.new()
+	if reserva.is_empty():
+		return
+	var alvo: Invasor = reserva.pop_back()
+	alvo.objetivo = -1
+	alvo.recarga = 0.0
+	alvo.flash = 0.0
 	alvo.tipo = tipo
 	alvo.hp = hp
 	alvo.setor = setor
 	alvo.lateral = lateral
-	alvo.muro = terreno.celula(_faixa(alvo, 10.5))
-	alvo.sprite = Arte.criar_sprite(tipo)
-	alvo.add_child(alvo.sprite)
-	alvo.position = _faixa(alvo, sorte.randf_range(14.9,18.0))
+	alvo.rota.clear()
+	alvo.passo=0
+	alvo.sprite.texture = Arte.atlas[tipo]
+	alvo.sprite.pixel_size = 0.0625
+	if tipo != "Errante":
+		alvo.sprite.pixel_size = 0.096
+	alvo.sprite.offset.y = 16.0 - 1.0/alvo.sprite.pixel_size
+	alvo.sprite.position.y = 1.0
+	alvo.sprite.shaded = true
+	alvo.position = _faixa(alvo, sorte.randf_range(23.0,24.8))
 	alvo.position.y = terreno.altura_em(alvo.position)
 	alvo.animacao = sorte.randf() * TAU
-	add_child(alvo)
+	alvo.show()
 	inimigos.append(alvo)
 
 func _atualizar_hud() -> void:
@@ -158,10 +307,35 @@ func _atualizar_hud() -> void:
 		periodo = "Noite"
 	elif dia == 13:
 		periodo = "Lua de Sangue"
-	var texto := "%s %d  ·  Vida %d  ·  Madeira %d" % [periodo, dia, vida, madeira]
+	var vivos := 0
+	for a in aldeoes:
+		if a.vida>0:
+			vivos+=1
+	var texto := "%s %d  ·  Vida %d  ·  Madeira %d  ·  Pedra %d  ·  Aldeões %d" % [periodo,dia,vida,madeira,pedra,vivos]
 	if hud.text != texto:
 		hud.text = texto
 	tempo.value = restante / duracao * 100.0
+	barra_peste.value = peste
+	legenda.text = "Peste  %d%%" % ceili(peste)
+	for i in barras.size():
+		barras[i].max_value=terreno.maxima[i]
+		barras[i].value=terreno.integridade[i]
+	var id := terreno.portao_proximo(jogador.position)
+	reparar.visible = id >= 0
+	barricada.visible = id >= 0
+	reforcar.visible = id >= 0
+	if id >= 0:
+		var g: Dictionary = terreno.portoes[id]
+		var anel: int = g.anel
+		reparar.disabled = not _pode_defender(&"reparar",id)
+		barricada.disabled = not _pode_defender(&"barricada",id)
+		reforcar.disabled = not _pode_defender(&"reforcar",id)
+		barras[anel].tooltip_text="%d / %d" % [terreno.integridade[anel],terreno.maxima[anel]]
+		if g.extra>0:
+			barricada.text="Barricada · %d HP" % g.extra
+		else:
+			barricada.text="Barricada · 3 M / 1 P"
+	mapa.queue_redraw()
 
 func _aparencia(peso: float) -> void:
 	sol.light_color = sol.light_color.lerp(SOL[fase], peso)
@@ -169,7 +343,7 @@ func _aparencia(peso: float) -> void:
 	ambiente.fog_light_color = ambiente.fog_light_color.lerp(CEU[fase], peso)
 	ambiente.background_color = ambiente.fog_light_color
 	ambiente.ambient_light_color = ambiente.fog_light_color.lightened(0.25)
-	var mata := smoothstep(10, 19, Vector2(jogador.position.x,jogador.position.z).length())
+	var mata := smoothstep(18, 27, Vector2(jogador.position.x,jogador.position.z).length())
 	var densidade := lerpf(0.006,0.026,mata)
 	if fase == Fase.NOITE or dia == 13:
 		densidade = lerpf(0.012,0.041,mata)
@@ -181,53 +355,53 @@ func _andar(alvo: Invasor, destino: Vector3, delta: float) -> bool:
 	if alvo.tipo != "Errante":
 		passo = 1.5
 	var avanco := vetor.limit_length(passo * delta)
-	alvo.position.x += avanco.x
-	alvo.position.z += avanco.y
+	var seguinte := alvo.position + Vector3(avanco.x,0,avanco.y)
+	if not terreno.livre(seguinte):
+		alvo.objetivo=-1
+		return false
+	alvo.position=seguinte
 	alvo.position.y = terreno.altura_em(alvo.position)
-	var horizontal := vetor.x - vetor.y
+	var horizontal := vetor.x
 	if absf(horizontal) > 0.02:
 		alvo.sprite.flip_h = horizontal < 0.0
 	alvo.animacao += avanco.length()*6.5
-	alvo.sprite.position.y = alvo.sprite.pixel_size*16 + absf(sin(alvo.animacao))*0.075
+	alvo.sprite.position.y = 1.0 + absf(sin(alvo.animacao))*0.075
 	return vetor.length() <= passo*delta + 0.005
 
 func _mover_invasor(alvo: Invasor, delta: float) -> void:
 	# Os invasores atacam a ombreira do portão. O vão central é transitável.
+	if alvo.flash > 0.0:
+		alvo.flash -= delta
+		if alvo.flash <= 0.0:
+			alvo.sprite.texture = Arte.atlas[alvo.tipo]
+			alvo.sprite.shaded = true
 	alvo.recarga = maxf(0.0, alvo.recarga - delta)
-	match alvo.marcha:
-		Marcha.APROXIMAR:
-			if _andar(alvo, _faixa(alvo,11.5), delta):
-				alvo.marcha = Marcha.ROMPER
-		Marcha.ROMPER:
-			if terreno.muros[alvo.muro].hp == 0:
-				alvo.marcha = Marcha.ATRAVESSAR
-			elif alvo.recarga <= 0.0:
-				var dano := 2
-				if alvo.tipo != "Errante":
-					dano = 5
-				terreno.atingir_muro(alvo.muro,dano)
-				alvo.recarga = 1.05
-		Marcha.ATRAVESSAR:
-			if terreno.muros[alvo.muro].hp > 0:
-				var normal: Vector3 = Relevo.FRENTES[alvo.setor]
-				if alvo.position.dot(normal) < 10.0:
-					alvo.marcha = Marcha.PERSEGUIR
-					alvo.trecho = terreno._centro(terreno.celula(alvo.position))
-				else:
-					alvo.marcha = Marcha.APROXIMAR
-			elif _andar(alvo, _faixa(alvo,9.5), delta):
-				alvo.marcha = Marcha.PERSEGUIR
-				alvo.trecho = alvo.position
-		Marcha.PERSEGUIR:
-			var alvo_c := terreno.celula(alvo.trecho)
-			var atual := terreno.celula(alvo.position)
-			if terreno.bloqueio[terreno._indice(alvo_c)] != 0:
-				alvo.trecho = terreno._centro(atual)
-			var dist := Vector2(alvo.trecho.x-alvo.position.x,alvo.trecho.z-alvo.position.z)
-			if dist.length_squared() < 0.001 or atual == terreno.destino:
-				alvo.trecho = terreno.proximo_passo(alvo.position,jogador.position)
-			if _distancia_jogador(alvo) > 0.82:
-				_andar(alvo,alvo.trecho,delta)
+	var anel := terreno.setor
+	var n: Vector3 = Relevo.FRENTES[alvo.setor]
+	var lateral := Vector3(n.z,0,-n.x)
+	var ataque: Vector3 = terreno.portoes[anel*4+alvo.setor].pos+n*1.0+lateral*alvo.lateral
+	# Os campos de rota só mudam quando muda o objetivo ou um golpe empurra a unidade.
+	if alvo.objetivo != anel:
+		alvo.objetivo=anel
+		alvo.rota=terreno.caminho(alvo.position,ataque)
+		alvo.passo=0
+	var contato := _distancia_jogador(alvo)
+	if contato < 2.6 and contato > 0.9 and jogador.position.dot(n) > Relevo.RAIOS[anel]+0.58 and _linha_livre(alvo.position,jogador.position):
+		_andar(alvo,jogador.position,delta)
+		alvo.objetivo=-1
+	elif alvo.passo < alvo.rota.size():
+		var ponto := alvo.rota[alvo.passo]
+		if _andar(alvo,Vector3(ponto.x,0,ponto.y),delta):
+			alvo.passo+=1
+	elif Vector2(ataque.x-alvo.position.x,ataque.z-alvo.position.z).length_squared() < 1.8:
+		if alvo.recarga <= 0.0:
+			var dano := 2
+			if alvo.tipo!="Errante":
+				dano=5
+			alvo.recarga=1.9
+			if terreno.atingir_portao(alvo.setor,dano):
+				_queda_da_muralha(anel)
+				return
 	if invulneravel <= 0.0 and _distancia_jogador(alvo) < 1.38 and _linha_livre(alvo.position, jogador.position):
 		var dano := 6
 		if alvo.tipo != "Errante":
@@ -241,37 +415,63 @@ func _distancia_jogador(alvo: Invasor) -> float:
 func _linha_livre(a: Vector3, b: Vector3) -> bool:
 	for i in range(1, 7):
 		var c := terreno.celula(a.lerp(b,float(i)/7.0))
-		if terreno.muros.has(c) and terreno.muros[c].hp > 0:
+		if not terreno._dentro(c) or terreno.bloqueio[terreno._indice(c)] != 0:
 			return false
 	return true
 
 func _physics_process(delta: float) -> void:
-	if fase == Fase.FIM:
+	if fase == Fase.FIM or fase == Fase.MENU:
 		return
 	relogio += delta
-	terreno.atualizar_rotas(jogador.position)
-	terreno.iluminar_tochas(relogio,fase != Fase.DIA)
-	foco = foco.lerp(jogador.position,1.0-exp(-7.0*delta))
-	camera.position = foco + VISTA
-	_aparencia(1.0-exp(-1.4*delta))
-	$Jogador/Corpo/Lanterna.light_energy = 1.35 + sin(relogio*9.0)*0.12
-	invulneravel = maxf(0.0, invulneravel-delta)
+	prioridade_alerta=maxf(0,prioridade_alerta-delta)
+	foco = foco.lerp(jogador.position,1.0-exp(-12.0*delta))
+	estabilidade = maxf(0,estabilidade-delta)
+	camera.position = foco + VISTA + Vector3(sin(relogio*97),sin(relogio*77)*0.5,0)*estabilidade*0.48
+	invulneravel = maxf(0.0,invulneravel-delta)
 	segundos_aviso -= delta
-	if segundos_aviso <= 0.0:
+	if segundos_aviso <= 0.0 and not aviso.text.is_empty():
 		aviso.text = ""
+	var proximo: Invasor
+	var menor := INF
 	for alvo: Invasor in inimigos:
 		_mover_invasor(alvo,delta)
-		if vida <= 0:
-			_terminar("O Vigia caiu")
+		if fase == Fase.FIM:
 			return
+		var d := alvo.position.distance_squared_to(jogador.position)
+		if d < menor:
+			menor = d
+			proximo = alvo
+	jogador.apontar_para(proximo)
+	_atualizar_aldeoes(delta)
+	if terreno.perto_de_luz(jogador.position):
+		peste = maxf(0,peste-4.0*delta)
+	elif maxf(absf(jogador.position.x),absf(jogador.position.z)) > 18.5:
+		var taxa := 0.45
+		if fase == Fase.NOITE or fase == Fase.LUA:
+			taxa = 2.6
+		peste = minf(100,peste+taxa*delta)
+	if vida <= 0 or peste >= 100:
+		var motivo := "O Vigia caiu defendendo a vila."
+		if peste >= 100:
+			motivo = "O Vigia sucumbiu à peste."
+		_terminar(motivo,false)
+		return
 	restante = maxf(0.0,restante-delta)
-	if restante <= 0.001:
-		_avancar()
+	if restante < 0.001:
+		restante = 0.0
+		if fase == Fase.DIA or fase == Fase.PREPARO or inimigos.is_empty():
+			_avancar()
+		elif segundos_aviso <= 0.0:
+			_dizer("A última leva chegou. Restam %d inimigos." % inimigos.size(),2.0)
 	elif fase == Fase.NOITE or fase == Fase.LUA:
 		ate_onda -= delta
-		if ate_onda <= 0.0:
+		if ate_onda <= 0.001 and onda < 18:
 			_criar_onda()
-	if fase != Fase.FIM:
+	ate_interface -= delta
+	if ate_interface <= 0.0 and fase != Fase.FIM:
+		ate_interface = 0.12
+		terreno.iluminar_tochas(relogio,fase != Fase.DIA)
+		_aparencia(0.22)
 		_atualizar_hud()
 
 func _avancar() -> void:
@@ -282,15 +482,17 @@ func _avancar() -> void:
 			if dia < 12:
 				dia += 1
 				_entrar(Fase.DIA)
+				_abastecer()
 			elif sorte.randf() < 0.40:
 				dia = 13
 				_entrar(Fase.PREPARO)
+				_abastecer()
 			else:
-				_terminar("Oakhaven resistiu às doze noites")
+				_terminar("Oakhaven resistiu às doze noites.",true)
 		Fase.PREPARO:
 			_entrar(Fase.LUA)
 		Fase.LUA:
-			_terminar("A peste tomou a vila")
+			_terminar("Oakhaven foi purificada sob a Lua de Sangue.",true)
 
 func _golpe(origem: Vector3, frente: Vector3) -> void:
 	var acertou := false
@@ -302,58 +504,269 @@ func _golpe(origem: Vector3, frente: Vector3) -> void:
 			continue
 		acertou = true
 		alvo.hp -= 1
+		alvo.flash = 0.095
+		alvo.sprite.texture = Arte.atlas[alvo.tipo+"Luz"]
+		alvo.sprite.shaded = false
+		estabilidade = 0.13
 		alvo.position = terreno.empurrar(alvo.position, rumo.normalized()*0.48)
-		alvo.trecho = terreno._centro(terreno.celula(alvo.position))
-		if alvo.marcha == Marcha.ROMPER:
-			alvo.marcha = Marcha.APROXIMAR
+		alvo.objetivo=-1
 		if alvo.hp <= 0:
 			inimigos.remove_at(i)
-			alvo.queue_free()
+			alvo.hide()
+			reserva.append(alvo)
 	if not acertou and terreno.cortar_arvore(origem, frente):
 		madeira += 3
 		_dizer("Pinheiro derrubado  ·  +3 madeira",1.8)
-	if fase == Fase.LUA:
-		for alvo: Invasor in inimigos:
-			if alvo.tipo != "Errante":
-				return
-		_terminar("Oakhaven foi purificada")
 
-func _reparar() -> void:
-	if fase == Fase.FIM:
+	elif not acertou and terreno.extrair_pedra(origem,frente):
+		pedra+=2
+		_dizer("Pedreira · +2 pedra",1.8)
+
+func _pode_defender(acao: StringName, id: int) -> bool:
+	if id<0 or not CUSTOS.has(acao):
+		return false
+	var custo: Vector2i=CUSTOS[acao]
+	var g: Dictionary=terreno.portoes[id]
+	var i: int=g.anel
+	if madeira<custo.x or pedra<custo.y or i<terreno.setor:
+		return false
+	match acao:
+		&"reparar":
+			return terreno.integridade[i]<terreno.maxima[i]
+		&"barricada":
+			return g.extra==0
+		&"reforcar":
+			return terreno.reforcos[i]<3
+	return false
+
+func _defender(acao: StringName) -> void:
+	if fase in [Fase.MENU,Fase.FIM]:
 		return
-	if madeira < 2:
-		_dizer("O reparo custa 2 madeiras.")
-	elif terreno.reparar_perto(jogador.position,inimigos):
-		madeira -= 2
-		_dizer("Paliçada restaurada  ·  −2 madeira")
-		_atualizar_hud()
-	else:
-		_dizer("Aproxime-se de um trecho danificado e livre.")
+	var id:=terreno.portao_proximo(jogador.position)
+	if not _pode_defender(acao,id):
+		return
+	var anel:int=terreno.portoes[id].anel
+	var custo:Vector2i=CUSTOS[acao]
+	madeira-=custo.x
+	pedra-=custo.y
+	match acao:
+		&"reparar":
+			terreno.integridade[anel]=mini(terreno.maxima[anel],terreno.integridade[anel]+24)
+			_dizer("Reparo concluído na muralha %s." % Relevo.NOMES[anel])
+		&"barricada":
+			terreno.instalar_barricada(id)
+			_dizer("Barricada erguida. O portão ganhou 24 HP de proteção.")
+		&"reforcar":
+			terreno.fortalecer(anel)
+			_dizer("Muralha reforçada · +30 de integridade máxima.")
+	_atualizar_hud()
 
-func _terminar(mensagem: String) -> void:
-	fase = Fase.FIM
+func _mostrar_tela(t: String, corpo: String, acao: String) -> void:
 	jogador.ativo = false
 	jogador.limpar_entrada()
-	hud.text = mensagem
-	aviso.hide()
-	tempo.hide()
-	reparar.hide()
-	$Interface/HUD/Ataque.hide()
-	$Interface/HUD/Analogico.hide()
-	reiniciar.show()
+	jogador.apontar_para(null)
+	jogador.corte.hide()
+	titulo.text = t
+	mensagem.text = corpo
+	reiniciar.text = acao
+	for item in painel.get_children():
+		if item is Control:
+			item.visible = item == capa or item == reiniciar
 
-func _reiniciar() -> void:
-	get_tree().reload_current_scene()
+func _terminar(texto: String, vitoria: bool) -> void:
+	fase = Fase.FIM
+	var nome := "Derrota"
+	if vitoria:
+		nome = "Vitória"
+	_mostrar_tela(nome,texto,"Jogar novamente")
+
+func _acao_tela() -> void:
+	if fase == Fase.FIM:
+		get_tree().reload_current_scene()
+	elif fase == Fase.MENU:
+		for item in painel.get_children():
+			if item is Control:
+				item.visible = item != capa and item != reiniciar
+		jogador.ativo = true
+		_entrar(Fase.DIA)
+
+func _pular() -> void:
+	if fase == Fase.DIA or fase == Fase.PREPARO:
+		_avancar()
 
 func _input(evento: InputEvent) -> void:
 	if not is_node_ready():
 		return
-	if evento is InputEventKey and evento.pressed and not evento.echo and evento.physical_keycode == KEY_R:
-		_reparar()
-	elif evento is InputEventScreenTouch and evento.pressed:
-		if fase == Fase.FIM and reiniciar.get_global_rect().has_point(evento.position):
-			get_viewport().set_input_as_handled()
-			_reiniciar()
-		elif fase != Fase.FIM and reparar.get_global_rect().has_point(evento.position):
-			get_viewport().set_input_as_handled()
-			_reparar()
+	if evento is InputEventScreenTouch and evento.pressed and not evento.canceled:
+		# A emulação de mouse está desligada para permitir movimento e ação com dois dedos.
+		for botao: Button in [reiniciar,pular,reparar,barricada,reforcar]:
+			if botao.is_visible_in_tree() and not botao.disabled and botao.get_global_rect().has_point(evento.position):
+				get_viewport().set_input_as_handled()
+				botao.pressed.emit()
+				return
+
+func _preparar_personagens() -> void:
+	for i in MAX_INVASORES:
+		var alvo := Invasor.new()
+		alvo.sprite = Arte.criar_sprite("Errante")
+		alvo.add_child(alvo.sprite)
+		alvo.hide()
+		add_child(alvo)
+		reserva.append(alvo)
+	for i in POSTOS[0].size():
+		var a:=Cidadao.new()
+		a.sprite=Arte.criar_sprite("Aldeao")
+		a.add_child(a.sprite)
+		add_child(a)
+		a.origem=_posto(0,i)
+		a.pos_segura=a.origem
+		a.position=a.origem
+		aldeoes.append(a)
+
+func _posto(anel: int, i: int) -> Vector3:
+	var p:Vector2=POSTOS[anel][i]
+	var lugar:=Vector3(p.x,0,p.y)
+	lugar.y=terreno.altura_em(lugar)
+	return lugar
+
+func _queda_da_muralha(anel: int) -> void:
+	if anel==2:
+		_terminar("O portão da Cidadela caiu. A Torre Principal foi tomada.",false)
+		return
+	var alerta := "A MURALHA EXTERNA CAIU! Recuem para o Setor 2!"
+	if anel==1:
+		alerta="A PRAÇA CAIU! Recuem para a Cidadela!"
+	prioridade_alerta=0
+	_dizer(alerta,6)
+	prioridade_alerta=6.0
+	for i in aldeoes.size():
+		var a:=aldeoes[i]
+		if a.vida<=0:
+			continue
+		a.pos_segura=_posto(anel+1,i)
+		a.rota=terreno.caminho(a.position,a.pos_segura)
+		a.passo=0
+		a.alojado=-1
+	_atualizar_hud()
+
+func _seguro(a: Cidadao) -> bool:
+	return a.vida>0 and maxf(absf(a.position.x),absf(a.position.z)) < Relevo.RAIOS[terreno.setor]-0.5
+
+func _abastecer() -> void:
+	var seguros:=0
+	for a in aldeoes:
+		if _seguro(a):
+			seguros+=1
+	madeira+=seguros*2
+	pedra+=seguros
+	var inicio := "Amanhecer"
+	if dia==13:
+		inicio="O sino rachou · Lua de Sangue"
+	_dizer("%s · %d aldeões seguros · +%d madeira e +%d pedra" % [inicio,seguros,seguros*2,seguros],5)
+	_atualizar_hud()
+
+func _atualizar_aldeoes(delta: float) -> void:
+	for i in aldeoes.size():
+		var a:=aldeoes[i]
+		if a.vida<=0:
+			continue
+		a.protecao=maxf(0,a.protecao-delta)
+		var atual:=Vector2(a.position.x,a.position.z)
+		var fim:=Vector2(a.pos_segura.x,a.pos_segura.z)
+		var velocidade:=0.65
+		if a.alojado==-1:
+			velocidade=2.25
+			if a.passo<a.rota.size():
+				fim=a.rota[a.passo]
+			elif atual.distance_squared_to(fim)<0.04:
+				a.alojado=terreno.setor
+			else:
+				# Um novo rompimento pode ocorrer durante a retirada anterior.
+				a.nova_tentativa_em-=delta
+				if a.nova_tentativa_em<=0:
+					a.rota=terreno.caminho(a.position,a.pos_segura)
+					a.passo=0
+					a.nova_tentativa_em=0.5
+				fim=atual
+		elif fase==Fase.DIA or fase==Fase.PREPARO:
+			fim.x+=0.32*sin(relogio*0.58+i)
+		var p:=atual.move_toward(fim,velocidade*delta)
+		if a.alojado==-1 and a.passo<a.rota.size() and p.is_equal_approx(a.rota[a.passo]):
+			a.passo+=1
+		if absf(p.x-atual.x)>0.0005:
+			a.sprite.flip_h=p.x<atual.x
+		a.position=Vector3(p.x,0,p.y)
+		a.position.y=terreno.altura_em(a.position)
+		a.sprite.position.y=16*a.sprite.pixel_size+minf(0.06,p.distance_to(atual)*3)*absf(sin(8*relogio+i))
+		if a.protecao<=0 and not _seguro(a):
+			for inimigo in inimigos:
+				if inimigo.position.distance_squared_to(a.position)<1.65 and _linha_livre(inimigo.position,a.position):
+					a.vida-=1
+					a.protecao=1.0
+					if a.vida==0:
+						a.hide()
+					break
+
+func _criar_ceus() -> void:
+	# Panoramas estáticos: nenhuma atualização de radiância durante o movimento.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9184
+	var estrelas := PackedVector2Array()
+	for i in 950:
+		estrelas.append(Vector2(rng.randi_range(0,1023),rng.randi_range(15,255)))
+	for fase_ceu in [Fase.DIA,Fase.NOITE,Fase.LUA]:
+		var imagem := Image.create(1024,512,false,Image.FORMAT_RGB8)
+		var base: Color = CEU[fase_ceu]
+		for y in 512:
+			var alto := 1.0-clampf(float(y)/256.0,0.0,1.0)
+			imagem.fill_rect(Rect2i(0,y,1024,1),base.darkened(alto*0.46))
+		if fase_ceu != Fase.DIA:
+			for i in estrelas.size():
+				var pos := Vector2i(estrelas[i])
+				imagem.set_pixelv(pos,base.lerp(Color("#e4ddc1"),0.34+(i%5)*0.09))
+		var panorama := PanoramaSkyMaterial.new()
+		panorama.panorama = ImageTexture.create_from_image(imagem)
+		var ceu := Sky.new()
+		ceu.radiance_size = Sky.RADIANCE_SIZE_32
+		ceu.process_mode = Sky.PROCESS_MODE_QUALITY
+		ceu.sky_material = panorama
+		ceus.append(ceu)
+
+class Mapa extends Control:
+	var jogo: Node3D
+
+	func _ponto(p: Vector2, origem: Vector2, escala: float) -> Vector2:
+		return Vector2(55,55) + (p-origem)*escala
+
+	func _draw() -> void:
+		if not jogo:
+			return
+		draw_rect(Rect2(0,0,110,110),Color("#101c24eb"))
+		draw_rect(Rect2(1,1,108,108),Color("#a48759"),false,2)
+		draw_rect(Rect2(4,4,102,102),Color("#4a4a40"),false)
+		var origem := Vector2(jogo.jogador.position.x,jogo.jogador.position.z)
+		var escala := 48.0/(Relevo.MEIO+maxf(absf(origem.x),absf(origem.y)))
+		for lugar: Vector2 in Relevo.CABANAS:
+			draw_rect(Rect2(_ponto(lugar-Vector2(1.7,1.25),origem,escala),Vector2(3.4,2.5)*escala),Color("#8f8170"))
+		for i in 3:
+			var raio:float=Relevo.RAIOS[i]
+			var cor:=Color("#a4ae99")
+			if i<jogo.terreno.setor:
+				cor=Color("#a54c47")
+			elif i==jogo.terreno.setor:
+				cor=Color("#ebbd68")
+			var inicio:=_ponto(Vector2(-raio,-raio),origem,escala)
+			draw_rect(Rect2(inicio,Vector2.ONE*raio*2*escala),cor,false,1.4)
+		for g: Dictionary in jogo.terreno.portoes:
+			if g.extra>0:
+				var portao: Vector3=g.pos
+				draw_circle(_ponto(Vector2(portao.x,portao.z),origem,escala),2.1,Color("#efb570"))
+		for a: Cidadao in jogo.aldeoes:
+			if a.vida>0:
+				var cor:=Color("#76e6c5")
+				if a.alojado==-1:
+					cor=Color("#ffb751")
+				draw_circle(_ponto(Vector2(a.position.x,a.position.z),origem,escala),1.5,cor)
+		for alvo: Node3D in jogo.inimigos:
+			draw_circle(_ponto(Vector2(alvo.position.x,alvo.position.z),origem,escala),1.8,Color("#ff6354"))
+		draw_circle(Vector2(55,55),2.6,Color("#ffe1a0"))
