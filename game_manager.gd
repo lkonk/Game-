@@ -1,7 +1,7 @@
 extends Node3D
 
-const Arte := preload("res://jogador.gd")
-const Relevo := preload("res://terreno_voxel.gd")
+const Arte := preload("res://scripts/jogador.gd")
+const Relevo := preload("res://scripts/terreno_voxel.gd")
 const VISTA := Vector3(0, 4.2, 7.5)
 const SOL := [Color("#ffe0a0"), Color("#a9caff"), Color("#ff967e"), Color("#fb6967")]
 const CEU := [Color("#8c9c9e"), Color("#0b1d2e"), Color("#713844"), Color("#551e30")]
@@ -10,9 +10,7 @@ enum Fase { DIA, NOITE, PREPARO, LUA, FIM, MENU }
 # Cada portão mantém uma barricada própria. Os quatro portões de cada linha
 # compartilham a barra da muralha, inclusive após uma melhoria.
 const CUSTOS := {&"reparar":Vector2i(2,1), &"barricada":Vector2i(3,1), &"reforcar":Vector2i(3,4)}
-const POSTOS := [[Vector2(-1.5,14.5),Vector2(1.5,15.5),Vector2(-14.5,1.5),Vector2(14.5,1.5),Vector2(1.5,-14.5),Vector2(-1.5,-13.5)],
-	[Vector2(-2.5,8.5),Vector2(2.5,7.5),Vector2(-7.5,1.5),Vector2(7.5,1.5),Vector2(1.5,-7.5),Vector2(-1.5,-7.5)],
-	[Vector2(-2.5,2.5),Vector2(2.5,2.5),Vector2(-2.5,0.5),Vector2(2.5,0.5),Vector2(2.5,-2.5),Vector2(-2.5,-2.5)]]
+const MORADORES := 6
 
 class Cidadao extends Node3D:
 	var sprite: Sprite3D
@@ -23,6 +21,11 @@ class Cidadao extends Node3D:
 	var alojado := 0
 	var origem: Vector3
 	var pos_segura: Vector3
+	var casa:Vector3
+	var trabalho:Vector3
+	var tarefa:="trabalhar"
+	var espera:=0.0
+	var andando:=0.0
 	var nova_tentativa_em := 0.0
 
 class Invasor extends Node3D:
@@ -64,6 +67,8 @@ var mapa := Mapa.new()
 var capa := ColorRect.new()
 var titulo := Label.new()
 var mensagem := Label.new()
+var dedo_camera := -1
+var tempo_lod := 0.0
 var estabilidade := 0.0
 var ate_interface := 0.0
 var frente_seguinte := 0
@@ -118,7 +123,8 @@ func _ready() -> void:
 	camera.fov = 50.0
 	camera.position = foco + VISTA
 	camera.rotation_degrees = Vector3(-22,0,0)
-	camera.far = 70
+	camera.far = 320
+	terreno.atualizar_chunks(jogador.position,camera)
 	_montar_interface()
 	_preparar_personagens()
 	_entrar(Fase.DIA)
@@ -423,10 +429,8 @@ func _entrar(nova: Fase) -> void:
 	else:
 		ambiente.sky = ceus[1]
 	pular.visible = fase == Fase.DIA or fase == Fase.PREPARO
-	var cor_mata := Color("#30495c")
-	if dia == 13:
-		cor_mata = Color("#6b2639")
-	terreno.nevoa.set_shader_parameter("cor", cor_mata)
+	ambiente.fog_height_density=0.08
+	ambiente.fog_height=jogador.position.y-3.0
 	restante = duracao
 	_atualizar_hud()
 
@@ -469,7 +473,7 @@ func _invocar(tipo: String, setor: int, lateral: float, hp: int) -> void:
 	alvo.sprite.offset.y = 16.0 - 1.0/alvo.sprite.pixel_size
 	alvo.sprite.position.y = 1.0
 	alvo.sprite.shaded = true
-	alvo.position = _faixa(alvo, sorte.randf_range(23.0,24.8))
+	alvo.position = _faixa(alvo, sorte.randf_range(131.0,139.0))
 	alvo.position.y = terreno.altura_em(alvo.position)
 	alvo.animacao = sorte.randf() * TAU
 	alvo.show()
@@ -517,17 +521,19 @@ func _aparencia(peso: float) -> void:
 	ambiente.fog_light_color = ambiente.fog_light_color.lerp(CEU[fase], peso)
 	ambiente.background_color = ambiente.fog_light_color
 	ambiente.ambient_light_color = ambiente.fog_light_color.lightened(0.25)
-	var mata := smoothstep(18, 27, Vector2(jogador.position.x,jogador.position.z).length())
-	var densidade := lerpf(0.006,0.026,mata)
+	var mata := smoothstep(115, 245, Vector2(jogador.position.x,jogador.position.z).length())
+	var densidade := lerpf(0.014,0.026,mata)
 	if fase == Fase.NOITE or dia == 13:
 		densidade = lerpf(0.012,0.041,mata)
+	ambiente.fog_height=lerpf(ambiente.fog_height,jogador.position.y-3.0,peso)
+	densidade+=0.007*(1.0-smoothstep(-35,13,jogador.position.y))
 	ambiente.fog_density = lerpf(ambiente.fog_density,densidade,peso)
 
 func _andar(alvo: Invasor, destino: Vector3, delta: float) -> bool:
 	var vetor := Vector2(destino.x-alvo.position.x, destino.z-alvo.position.z)
-	var passo := 1.24 + 0.045 * dia
+	var passo := 3.0 + 0.045 * dia
 	if alvo.tipo != "Errante":
-		passo = 1.5
+		passo = 3.6
 	var avanco := vetor.limit_length(passo * delta)
 	var seguinte := alvo.position + Vector3(avanco.x,0,avanco.y)
 	if not terreno.livre(seguinte):
@@ -535,10 +541,15 @@ func _andar(alvo: Invasor, destino: Vector3, delta: float) -> bool:
 		return false
 	alvo.position=seguinte
 	alvo.position.y = terreno.altura_em(alvo.position)
-	var horizontal := vetor.x
+	var horizontal := vetor.dot(Vector2(cos(jogador.orbita),-sin(jogador.orbita)))
 	if absf(horizontal) > 0.02:
 		alvo.sprite.flip_h = horizontal < 0.0
 	alvo.animacao += avanco.length()*6.5
+	if alvo.flash<=0:
+		if sin(alvo.animacao)>0 and avanco.length_squared()>0.00001:
+			alvo.sprite.texture=Arte.atlas[alvo.tipo+"Passo"]
+		else:
+			alvo.sprite.texture=Arte.atlas[alvo.tipo]
 	alvo.sprite.position.y = 1.0 + absf(sin(alvo.animacao))*0.075
 	return vetor.length() <= passo*delta + 0.005
 
@@ -600,7 +611,13 @@ func _physics_process(delta: float) -> void:
 	prioridade_alerta=maxf(0,prioridade_alerta-delta)
 	foco = foco.lerp(jogador.position,1.0-exp(-12.0*delta))
 	estabilidade = maxf(0,estabilidade-delta)
-	camera.position = foco + VISTA + Vector3(sin(relogio*97),sin(relogio*77)*0.5,0)*estabilidade*0.48
+	camera.rotation_degrees=Vector3(-22,rad_to_deg(jogador.orbita),0)
+	camera.position = foco + VISTA.rotated(Vector3.UP,jogador.orbita) + Vector3(sin(relogio*97),sin(relogio*77)*0.5,0)*estabilidade*0.48
+	tempo_lod-=delta
+	if tempo_lod<=0:
+		tempo_lod=0.25
+		terreno.atualizar_chunks(jogador.position,camera)
+	terreno.animar_portoes(jogador.position,delta)
 	invulneravel = maxf(0.0,invulneravel-delta)
 	segundos_aviso -= delta
 	if segundos_aviso <= 0.0 and not aviso.text.is_empty():
@@ -619,7 +636,7 @@ func _physics_process(delta: float) -> void:
 	_atualizar_aldeoes(delta)
 	if terreno.perto_de_luz(jogador.position):
 		peste = maxf(0,peste-4.0*delta)
-	elif maxf(absf(jogador.position.x),absf(jogador.position.z)) > 18.5:
+	elif maxf(absf(jogador.position.x),absf(jogador.position.z)) > 115.0:
 		var taxa := 0.45
 		if fase == Fase.NOITE or fase == Fase.LUA:
 			taxa = 2.6
@@ -779,6 +796,26 @@ func _input(evento: InputEvent) -> void:
 				botao.pressed.emit()
 				return
 
+		if jogador.ativo and evento.index!=jogador.dedo and not jogador.base.get_global_rect().has_point(evento.position) and not jogador.botao.get_global_rect().has_point(evento.position) and dedo_camera==-1:
+			dedo_camera=evento.index
+	elif evento is InputEventScreenTouch and evento.index==dedo_camera:
+		dedo_camera=-1
+	elif evento is InputEventScreenDrag and evento.index==dedo_camera and jogador.ativo:
+		_girar_camera(evento.relative.x)
+	elif evento is InputEventMouseMotion and (evento.button_mask & MOUSE_BUTTON_MASK_RIGHT)!=0 and jogador.ativo:
+		_girar_camera(evento.relative.x)
+
+func _girar_camera(dx:float) -> void:
+	jogador.orbita=wrapf(jogador.orbita-dx*0.009,-PI,PI)
+	camera.rotation_degrees=Vector3(-22,rad_to_deg(jogador.orbita),0)
+	camera.position=foco+VISTA.rotated(Vector3.UP,jogador.orbita)
+	terreno.atualizar_visao(camera)
+	mapa.queue_redraw()
+
+func _notification(notificacao:int) -> void:
+	if notificacao==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		dedo_camera=-1
+
 func _preparar_personagens() -> void:
 	for i in MAX_INVASORES:
 		var alvo := Invasor.new()
@@ -787,7 +824,7 @@ func _preparar_personagens() -> void:
 		alvo.hide()
 		add_child(alvo)
 		reserva.append(alvo)
-	for i in POSTOS[0].size():
+	for i in MORADORES:
 		var a:=Cidadao.new()
 		a.sprite=Arte.criar_sprite("Aldeao")
 		a.add_child(a.sprite)
@@ -795,10 +832,19 @@ func _preparar_personagens() -> void:
 		a.origem=_posto(0,i)
 		a.pos_segura=a.origem
 		a.position=a.origem
+		_destinos(a,0,i)
 		aldeoes.append(a)
 
+func _destinos(a:Cidadao,anel:int,i:int) -> void:
+	var casa:=Relevo.moradia(anel,i)
+	a.casa=Vector3(casa.x+0.5,0,casa.y+2.5)
+	a.casa.y=terreno.altura_em(a.casa)
+	a.trabalho=_posto(anel,i)
+	a.tarefa=""
+	a.espera=0.0
+
 func _posto(anel: int, i: int) -> Vector3:
-	var p:Vector2=POSTOS[anel][i]
+	var p:=Relevo.posto_trabalho(anel,i)
 	var lugar:=Vector3(p.x,0,p.y)
 	lugar.y=terreno.altura_em(lugar)
 	return lugar
@@ -817,6 +863,8 @@ func _queda_da_muralha(anel: int) -> void:
 		var a:=aldeoes[i]
 		if a.vida<=0:
 			continue
+		a.show()
+		_destinos(a,anel+1,i)
 		a.pos_segura=_posto(anel+1,i)
 		a.rota=terreno.caminho(a.position,a.pos_segura)
 		a.passo=0
@@ -845,33 +893,66 @@ func _atualizar_aldeoes(delta: float) -> void:
 		if a.vida<=0:
 			continue
 		a.protecao=maxf(0,a.protecao-delta)
-		var atual:=Vector2(a.position.x,a.position.z)
-		var fim:=Vector2(a.pos_segura.x,a.pos_segura.z)
-		var velocidade:=0.65
+		var noite:=fase==Fase.NOITE or fase==Fase.LUA
+		var tarefa:="trabalhar"
+		var destino:=a.trabalho
 		if a.alojado==-1:
-			velocidade=2.25
-			if a.passo<a.rota.size():
-				fim=a.rota[a.passo]
-			elif atual.distance_squared_to(fim)<0.04:
-				a.alojado=terreno.setor
+			tarefa="evacuar"
+			destino=a.pos_segura
+		elif noite:
+			tarefa="dormir"
+			destino=a.casa
+		elif a.tarefa=="entregar":
+			tarefa="entregar"
+			destino=a.casa
+		if tarefa!=a.tarefa:
+			a.show()
+			a.tarefa=tarefa
+			a.rota=terreno.caminho(a.position,destino)
+			a.passo=0
+			a.espera=0
+		if a.passo<a.rota.size():
+			var atual:=Vector2(a.position.x,a.position.z)
+			var fim:=a.rota[a.passo]
+			var velocidade:=2.6
+			if a.alojado==-1:
+				velocidade=5.0
+			var nova:=atual.move_toward(fim,velocidade*delta)
+			var movimento:=nova-atual
+			a.position=Vector3(nova.x,terreno.obter_altura_terreno(nova.x,nova.y),nova.y)
+			a.andando+=movimento.length()*5
+			a.sprite.flip_h=movimento.dot(Vector2(cos(jogador.orbita),-sin(jogador.orbita)))<0
+			if sin(a.andando)>0:
+				a.sprite.texture=Arte.atlas["AldeaoPasso"]
 			else:
-				# Um novo rompimento pode ocorrer durante a retirada anterior.
-				a.nova_tentativa_em-=delta
-				if a.nova_tentativa_em<=0:
-					a.rota=terreno.caminho(a.position,a.pos_segura)
-					a.passo=0
-					a.nova_tentativa_em=0.5
-				fim=atual
-		elif fase==Fase.DIA or fase==Fase.PREPARO:
-			fim.x+=0.32*sin(relogio*0.58+i)
-		var p:=atual.move_toward(fim,velocidade*delta)
-		if a.alojado==-1 and a.passo<a.rota.size() and p.is_equal_approx(a.rota[a.passo]):
-			a.passo+=1
-		if absf(p.x-atual.x)>0.0005:
-			a.sprite.flip_h=p.x<atual.x
-		a.position=Vector3(p.x,0,p.y)
-		a.position.y=terreno.altura_em(a.position)
-		a.sprite.position.y=16*a.sprite.pixel_size+minf(0.06,p.distance_to(atual)*3)*absf(sin(8*relogio+i))
+				a.sprite.texture=Arte.atlas["Aldeao"]
+			if nova.is_equal_approx(fim):
+				a.passo+=1
+		elif a.position.distance_squared_to(destino)<2.5:
+			a.sprite.texture=Arte.atlas["Aldeao"]
+			match tarefa:
+				"evacuar":
+					a.alojado=terreno.setor
+					a.tarefa=""
+				"dormir":
+					a.hide()
+				"trabalhar":
+					a.espera+=delta
+					if a.espera>=2.5:
+						a.tarefa="entregar"
+						a.rota=terreno.caminho(a.position,a.casa)
+						a.passo=0
+				"entregar":
+					if i%2==0:
+						madeira+=1
+					else:
+						pedra+=1
+					a.tarefa=""
+		else:
+			a.nova_tentativa_em-=delta
+			if a.nova_tentativa_em<=0:
+				a.tarefa=""
+				a.nova_tentativa_em=1
 		if a.protecao<=0 and not _seguro(a):
 			for inimigo in inimigos:
 				if inimigo.position.distance_squared_to(a.position)<1.65 and _linha_livre(inimigo.position,a.position):
@@ -919,7 +1000,7 @@ class Mapa extends Control:
 		draw_rect(Rect2(1,1,108,108),Color("#a48759"),false,2)
 		draw_rect(Rect2(4,4,102,102),Color("#4a4a40"),false)
 		var origem := Vector2(jogo.jogador.position.x,jogo.jogador.position.z)
-		var escala := 48.0/(Relevo.MEIO+maxf(absf(origem.x),absf(origem.y)))
+		var escala := 48.0/(Relevo.RAIOS[0]+maxf(absf(origem.x),absf(origem.y))+6.0)
 		for lugar: Vector2 in Relevo.CABANAS:
 			draw_rect(Rect2(_ponto(lugar-Vector2(1.7,1.25),origem,escala),Vector2(3.4,2.5)*escala),Color("#8f8170"))
 		for i in 3:
@@ -943,4 +1024,6 @@ class Mapa extends Control:
 				draw_circle(_ponto(Vector2(a.position.x,a.position.z),origem,escala),1.5,cor)
 		for alvo: Node3D in jogo.inimigos:
 			draw_circle(_ponto(Vector2(alvo.position.x,alvo.position.z),origem,escala),1.8,Color("#ff6354"))
+		var norte:=Vector2(-sin(jogo.jogador.orbita),-cos(jogo.jogador.orbita))
+		draw_line(Vector2(55,55),Vector2(55,55)+norte*9,Color("#f5cc74"),2)
 		draw_circle(Vector2(55,55),2.6,Color("#ffe1a0"))
