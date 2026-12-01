@@ -5,10 +5,9 @@ signal defesa_solicitada(acao: StringName)
 
 @export var velocidade := 5.4
 var vigia: Sprite3D
-var orbita := 0.0
 var direcao_golpe := Vector3.BACK
 static var atlas: Dictionary = {}
-const Relevo := preload("res://terreno_voxel.gd")
+const Relevo := preload("res://scripts/terreno_voxel.gd")
 var terreno: Relevo
 var base: Control
 var alavanca: Polygon2D
@@ -53,13 +52,6 @@ func _ready() -> void:
 			add_child(lanterna)
 	for tipo in ["Vigia","VigiaGolpe","Aldeao","Errante","Ceifador","Matriarca"]:
 		var normal := _imagem(tipo)
-		if tipo!="VigiaGolpe" and not atlas.has(tipo+"Passo"):
-			var fonte:=normal.get_image()
-			var passo:=fonte.duplicate() as Image
-			passo.fill_rect(Rect2i(0,25,24,7),Color.TRANSPARENT)
-			passo.blit_rect(fonte,Rect2i(0,25,12,7),Vector2i(1,24))
-			passo.blit_rect(fonte,Rect2i(12,25,12,7),Vector2i(11,26))
-			atlas[tipo+"Passo"]=ImageTexture.create_from_image(passo)
 		if tipo in ["Errante","Ceifador","Matriarca"] and not atlas.has(tipo+"Luz"):
 			var img := normal.get_image()
 			for y in img.get_height():
@@ -80,7 +72,7 @@ func configurar(mapa: Relevo, analogico: Control, cursor: Polygon2D, ataque: Con
 	base = analogico
 	alavanca = cursor
 	botao = ataque
-	position = Vector3(1.5,0,104)
+	position = Vector3(1.5,0,13)
 	position.y = terreno.altura_em(position)+0.08
 	limpar_entrada()
 
@@ -136,15 +128,15 @@ func _physics_process(delta: float) -> void:
 	var baixo := Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
 	var cima := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
 	var entrada := (Vector2(int(direita)-int(esquerda), int(baixo)-int(cima)) + eixo).limit_length()
-	var direcao := Vector3(entrada.x, 0, entrada.y).rotated(Vector3.UP,orbita)
+	var direcao := Vector3(entrada.x, 0, entrada.y)
 	velocity.x = direcao.x * velocidade
 	velocity.z = direcao.z * velocidade
 	# A grade bloqueia água, casas e escarpas. As duas componentes deslizam nas quinas.
 	var borda_x := Vector3(signf(velocity.x)*0.26,0,0)
 	var borda_z := Vector3(0,0,signf(velocity.z)*0.26)
-	if not terreno.livre_vigia(position + Vector3(velocity.x*delta,0,0) + borda_x):
+	if not terreno.livre(position + Vector3(velocity.x*delta,0,0) + borda_x):
 		velocity.x = 0.0
-	if not terreno.livre_vigia(position + Vector3(velocity.x*delta,0,velocity.z*delta) + borda_z + borda_x*0.5):
+	if not terreno.livre(position + Vector3(velocity.x*delta,0,velocity.z*delta) + borda_z + borda_x*0.5):
 		velocity.z = 0.0
 	if is_on_floor():
 		velocity.y = -0.6
@@ -159,8 +151,6 @@ func _physics_process(delta: float) -> void:
 	vigia.position.y = 16.0 * vigia.pixel_size + absf(sin(passada)) * entrada.length() * 0.09
 	if animacao > 0.08:
 		vigia.texture = atlas["VigiaGolpe"]
-	elif entrada.length_squared()>0.01 and sin(passada)>0:
-		vigia.texture=atlas["VigiaPasso"]
 	else:
 		vigia.texture = atlas["Vigia"]
 	corte.visible = animacao > 0.09
