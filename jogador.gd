@@ -7,7 +7,7 @@ signal defesa_solicitada(acao: StringName)
 var vigia: Sprite3D
 var direcao_golpe := Vector3.BACK
 static var atlas: Dictionary = {}
-const Relevo := preload("res://scripts/terreno_voxel.gd")
+const Relevo := preload("res://terreno_voxel.gd")
 var terreno: Relevo
 var base: Control
 var alavanca: Polygon2D
