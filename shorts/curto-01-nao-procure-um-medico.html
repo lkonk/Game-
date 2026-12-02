@@ -715,7 +715,8 @@ function spawn(p, init){
 }
 for (let i=0;i<150;i++) P.push(spawn({}, true));
 
-gsap.ticker.add(() => {
+const RENDER = /render/.test(location.hash);
+function frame(){
   const t = tl.time();
   // contador com "borrão" de movimento
   const v = Math.round(cnt.v);
@@ -740,7 +741,8 @@ gsap.ticker.add(() => {
       cx.fillStyle = `rgba(255,214,120,${(a*.95).toFixed(3)})`; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.fill(); }
   }
   cx.globalCompositeOperation = 'source-over';
-});
+}
+gsap.ticker.add(() => { if (!RENDER) frame(); });
 
 /* ---------- controles ---------- */
 const btn = $('#start');
@@ -759,6 +761,21 @@ addEventListener('keydown', e => {
 const m = location.hash.match(/t=([\d.]+)(p?)/);
 if (m) start(parseFloat(m[1]), !!m[2]);
 window.__tl = tl;
+/* ---------- modo de renderização (arquivo.html#render): usado pela skill /website para gerar o MP4 ---------- */
+if (RENDER){
+  btn.style.display = 'none'; document.body.classList.add('rec'); tl.pause(0);
+  const fpsStep = 2; // o loop de partículas roda a 60 fps; a 30 fps de vídeo damos 2 passos por quadro
+  window.__render = {
+    duration: tl.duration(),
+    ready: document.fonts ? document.fonts.ready.then(() => true) : Promise.resolve(true),
+    seek(t, fps=30){
+      tl.pause(); tl.seek(t, false);
+      for (const a of document.getAnimations()){ if (a instanceof CSSAnimation){ a.pause(); a.currentTime = t*1000; } }
+      const n = Math.max(1, Math.round(60/fps));
+      for (let i=0;i<n;i++) frame();
+    }
+  };
+}
 })();
 </script>
 </body>

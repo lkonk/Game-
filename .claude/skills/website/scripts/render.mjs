@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Renders an animation page to MP4 frame by frame (no dropped frames, no real-time capture).
+// Usage: node render.mjs <page.html> <out.mp4> [--fps 30] [--from 0] [--to <duration>] [--poster <seconds>]
+// The page must open in render mode at "#render" and expose window.__render = {duration, ready, seek(t, fps)}.
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+
+function loadPlaywright(){
+  const tries = ['playwright', path.resolve(HERE, '../../../vendor/claude-animation-skills/kit/node_modules/playwright')];
+  for (const t of tries){ try { return require(t); } catch {} }
+  console.error('Playwright not found. Install it (npm i playwright) or run the animation kit setup.'); process.exit(1);
+}
+
+const args = process.argv.slice(2);
+const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? args.splice(i, 2)[1] : def; };
+const fps = Number(opt('fps', 30));
+const from = Number(opt('from', 0));
+let to = opt('to', null);
+const posterAt = opt('poster', null);
+const [input, output] = args;
+if (!input || !output){ console.error('usage: node render.mjs <page.html> <out.mp4> [--fps 30] [--from s] [--to s] [--poster s]'); process.exit(1); }
+
+// Local GSAP copy, used only when the CDN is blocked (sandboxed sessions).
+function localGsap(){
+  const c = [process.env.GSAP_JS, path.resolve(HERE, '../../../vendor/claude-animation-skills/kit/vendor/gsap.min.js'), path.resolve(HERE, 'gsap.min.js')];
+  return c.find(p => p && fs.existsSync(p));
+}
+
+const { chromium } = loadPlaywright();
+const browser = await chromium.launch({
+  ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
+  args: ['--allow-file-access-from-files', '--force-color-profile=srgb'],
+});
+const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+page.on('pageerror', e => console.error('[page error]', e.message));
+await page.route(/gsap(\.min)?\.js(\?.*)?$/, async route => {
+  try { const r = await route.fetch(); if (r.ok()) return route.fulfill({ response: r }); } catch {}
+  const local = localGsap();
+  if (local) return route.fulfill({ path: local, contentType: 'application/javascript' });
+  return route.abort();
+});
+
+await page.goto(pathToFileURL(path.resolve(input)).href + '#render', { waitUntil: 'networkidle' });
+await page.waitForFunction(() => window.__render, null, { timeout: 20000 })
+  .catch(() => { console.error('The page has no window.__render (render mode). See SKILL.md.'); process.exit(1); });
+await page.evaluate(() => window.__render.ready);
+const duration = await page.evaluate(() => window.__render.duration);
+to = to === null ? duration : Number(to);
+
+const total = Math.round((to - from) * fps);
+fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
+const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
+  '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output],
+  { stdio: ['pipe', 'inherit', 'inherit'] });
+
+const t0 = Date.now();
+for (let i = 0; i < total; i++){
+  const t = from + i / fps;
+  await page.evaluate(([t, fps]) => window.__render.seek(t, fps), [t, fps]);
+  const buf = await page.screenshot({ type: 'jpeg', quality: 95 });
+  if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
+  if (i % fps === 0) process.stdout.write(`\r${(t).toFixed(0)}s / ${to.toFixed(0)}s`);
+}
+ff.stdin.end();
+await new Promise((res, rej) => ff.on('close', c => c === 0 ? res() : rej(new Error('ffmpeg exit ' + c))));
+
+if (posterAt !== null){
+  await page.evaluate(([t, fps]) => window.__render.seek(t, fps), [Number(posterAt), fps]);
+  await page.screenshot({ path: output.replace(/\.mp4$/i, '.jpg'), type: 'jpeg', quality: 88 });
+}
+await browser.close();
+const mb = (fs.statSync(output).size / 1048576).toFixed(1);
+console.log(`\ndone: ${output} · ${total} frames · ${mb} MB · ${((Date.now() - t0) / 1000).toFixed(0)}s`);

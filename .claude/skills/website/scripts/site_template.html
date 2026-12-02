@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__CHANNEL__ · Vídeos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grave, cinematográfico, poucas palavras — como os próprios curtas.
+   IDEA: um relicário à luz de vela: o vídeo é a peça exposta, o resto é moldura.
+   PICTURE: o próprio player 9:16, numa moldura escura com brilho de brasa atrás.
+   COLOUR and TYPE: carvão #12100e domina, osso #e9dcc0 é a tinta, vermelho-sangue #c81d25 só na ação; Cinzel 900 + Alegreya Sans.
+   LAYOUT: player à esquerda, ficha e download à direita; galeria em faixa abaixo; empilha abaixo de 760px. */
+:root{color-scheme:dark;--bg:#12100e;--panel:#1b1815;--line:#2e2924;--ink:#e9dcc0;--mute:#a8987c;--blood:#c81d25;--blood-h:#e0262f;--ember:#ff7a2a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 55% at 28% 40%,rgba(255,110,40,.10),transparent 70%),radial-gradient(ellipse 120% 90% at 50% 50%,transparent 55%,rgba(0,0,0,.65))}
+.wrap{position:relative;max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,48px) max(5vw,16px) 64px}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:clamp(20px,3vw,36px)}
+.brand{font:900 clamp(20px,2.4vw,26px)/1.1 Cinzel,Georgia,serif;letter-spacing:.01em}
+.brand b{color:var(--blood-h);font-weight:900}
+header span{color:var(--mute);font-size:15px}
+.stage{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.frame{position:relative;height:min(78vh,760px);aspect-ratio:9/16;border-radius:18px;padding:10px;background:linear-gradient(160deg,#2b2520,#0b0a09);box-shadow:0 0 0 1px var(--line),0 30px 80px rgba(0,0,0,.6),0 0 120px rgba(255,100,30,.12)}
+.frame video{display:block;width:100%;height:100%;border-radius:10px;background:#000;object-fit:cover}
+.info h1{font:900 clamp(32px,4.2vw,52px)/1.05 Cinzel,Georgia,serif;margin:0 0 18px;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 28px;padding:0;list-style:none;color:var(--mute);font-size:16px}
+.meta li{white-space:nowrap}.meta strong{color:var(--ink);font-weight:700}
+.btn{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 28px;border:0;border-radius:12px;background:var(--blood);color:#fff;font:700 18px/1 'Alegreya Sans',sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 10px 30px rgba(200,29,37,.35);transition:background .2s,transform .2s}
+.btn:hover{background:var(--blood-h)}.btn:active{transform:translateY(1px)}
+.btn:focus-visible,.card:focus-visible{outline:3px solid var(--ember);outline-offset:3px}
+.btn[disabled]{opacity:.6;cursor:progress}
+.btn svg{width:22px;height:22px}
+.status{min-height:1.6em;margin:14px 0 0;color:var(--mute);font-size:15px}
+.note{margin:26px 0 0;padding-top:18px;border-top:1px solid var(--line);color:var(--mute);font-size:15px;max-width:46ch}
+.gal{margin-top:clamp(36px,5vw,64px)}
+.gal h2{font:700 22px/1.1 Cinzel,Georgia,serif;margin:0 0 16px}
+.row{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.card{flex:none;width:150px;scroll-snap-align:start;background:none;border:0;padding:0;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.card img,.card .ph{display:block;width:150px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+.card[aria-current=true] img,.card[aria-current=true] .ph{box-shadow:0 0 0 3px var(--blood-h)}
+.card b{display:block;margin-top:8px;font-size:15px;line-height:1.3}
+.card small{color:var(--mute);font-size:13px}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}.frame{height:auto;width:min(100%,420px);margin:0 auto}.info{text-align:center}.meta{justify-content:center}.note{margin-inline:auto}}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="brand">Como Sobreviver <b>a Esse Dia</b></div><span>Curtas prontos para postar</span></header>
+  <main class="stage">
+    <div class="frame"><video id="player" controls playsinline preload="metadata"></video></div>
+    <section class="info">
+      <h1 id="title">Carregando…</h1>
+      <ul class="meta">
+        <li>Duração <strong id="dur">—</strong></li>
+        <li>Formato <strong>1080 × 1920 · MP4</strong></li>
+        <li>Tamanho <strong id="size">—</strong></li>
+      </ul>
+      <button class="btn" id="dl" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
+        Baixar vídeo
+      </button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <p class="note">Vertical 9:16, pronto para Shorts, TikTok e Reels. Sem áudio: adicione a narração e a música no editor.</p>
+    </section>
+  </main>
+  <section class="gal" id="gal" hidden>
+    <h2>Todos os curtas</h2>
+    <div class="row" id="row"></div>
+  </section>
+</div>
+<script>
+{
+  const V = __DATA__;
+  const $ = id => document.getElementById(id);
+  const player = $('player'), btn = $('dl'), status = $('status');
+  let cur = 0, downloads = null, busy = false;
+
+  const mb = b => (b / 1048576).toLocaleString('pt-BR', {maximumFractionDigits: 1}) + ' MB';
+  const secs = s => s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`;
+
+  function select(i){
+    cur = i; const v = V[i];
+    player.src = v.file; if (v.poster) player.poster = v.poster; else player.removeAttribute('poster');
+    $('title').textContent = v.title; $('dur').textContent = secs(v.dur); $('size').textContent = mb(v.size);
+    status.textContent = '';
+    for (const c of document.querySelectorAll('.card')) c.setAttribute('aria-current', String(+c.dataset.i === i));
+  }
+
+  if (V.length > 1){
+    $('gal').hidden = false;
+    const row = $('row');
+    V.forEach((v, i) => {
+      const b = document.createElement('button'); b.className = 'card'; b.type = 'button'; b.dataset.i = i;
+      if (v.poster){ const im = document.createElement('img'); im.src = v.poster; im.alt = ''; im.loading = 'lazy'; b.append(im); }
+      else { const ph = document.createElement('span'); ph.className = 'ph'; b.append(ph); }
+      const t = document.createElement('b'); t.textContent = v.title; const s = document.createElement('small'); s.textContent = secs(v.dur);
+      b.append(t, s); b.addEventListener('click', () => { select(i); player.play().catch(() => {}); }); row.append(b);
+    });
+  }
+  select(0);
+
+  const errors = {
+    declined: 'Download cancelado.',
+    rate_limited: 'Já há uma confirmação aberta. Tente de novo em instantes.',
+    too_large: 'O arquivo é grande demais para este destino.',
+    host_unavailable: 'Este app não salva arquivos. Abra a página num navegador ou computador para baixar.',
+  };
+
+  async function download(){
+    if (busy) return;
+    const v = V[cur];
+    if (!downloads){            // fora do visualizador do Claude (arquivo aberto direto no navegador)
+      const a = document.createElement('a'); a.href = v.file; a.download = v.file; document.body.append(a); a.click(); a.remove();
+      status.textContent = 'Se o download não começar, abra esta página num navegador.';
+      return;
+    }
+    busy = true; btn.disabled = true; status.textContent = 'Preparando o arquivo…';
+    try {
+      const blob = await (await fetch(v.file)).blob();
+      status.textContent = 'Confirme o download na janela que abriu.';
+      const r = await downloads.save({filename: v.file, data: blob});
+      status.textContent = r.status === 'saved' ? 'Download iniciado.' : 'Arquivo enviado.';
+    } catch (e) {
+      status.textContent = errors[e && e.code] || 'Não foi possível baixar por aqui. Tente abrir a página num navegador.';
+    } finally { busy = false; btn.disabled = false; }
+  }
+  btn.addEventListener('click', download);
+
+  if (window.claude && window.claude.use){
+    window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+  }
+}
+</script>
+</body>
+</html>
