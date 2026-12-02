@@ -13,6 +13,18 @@ const CUSTO_NIVEL = [8,16,28]
 const MAX_AGUA = 5
 const VENTO_HZ = 22050.0
 
+# Balanceamento por classe: Rastejador, Bruto, Xamã, Colosso (Carcereiro/Arcebispo).
+# Os valores base são das Noites 1-4; fator_dificuldade() faz a curva subir com os dias.
+const VIDA_BASE = [2,6,3,34]
+const DANO_BASE = [3.0,6.0,2.0,12.0]
+const INFECCAO_BASE = [1.0,0.0,4.0,3.0]
+const VELOCIDADE_BASE = [3.6,2.6,3.0,2.8]
+const ALCANCE_ATAQUE = [1.45,1.7,7.0,2.8]
+const RECARGA_ATAQUE = [2.2,2.6,3.0,2.4]
+const DANO_MURALHA = [2,6,2,12]
+const PREPARO_ATAQUE = 0.45
+const RECUO_GOLPE = 1.6
+
 const SHADER_POS = """shader_type canvas_item;
 uniform sampler2D tela : hint_screen_texture, filter_linear;
 uniform float vinheta = 0.55;
@@ -115,6 +127,9 @@ var forca_vento = 0.3
 var particulas = CPUParticles3D.new()
 var pos_material = ShaderMaterial.new()
 var fator_sangue = 0.0
+var mistura_noite = 0.0
+var paleta_clara = {}
+var paleta_escura = {}
 var mapa = Mapa.new()
 
 class Mapa extends Control:
@@ -291,10 +306,7 @@ func atualizar_pos_processo(dt:float):
 	alvo = maxf(alvo,critico*0.85)
 	fator_sangue = lerpf(fator_sangue,alvo,1.0-exp(-2.5*dt))
 	pos_material.set_shader_parameter("blood_moon_factor",fator_sangue)
-	var frio = 0.22
-	if noite:
-		frio = 0.32
-	pos_material.set_shader_parameter("dessaturacao",frio)
+	aplicar_iluminacao(dt)
 
 func atualizar_vento_global():
 	var alvo = 0.3
@@ -798,14 +810,46 @@ func recrutar(id:int):
 # Inimigos e chefes
 # ---------------------------------------------------------------------------
 
+# Curva de dificuldade: suave nas Noites 1-4 e crescendo ~11% por dia depois.
+func fator_dificuldade()->float:
+	var fator = 1.0+0.11*(dia-1)
+	if dia<=4:
+		fator *= 0.8
+	return fator
+
+func limite_inimigos()->int:
+	if dia<=4:
+		return 6+dia*2
+	return 28
+
+func intervalo_ondas()->float:
+	if dia<=4:
+		return 4.0
+	return 2.5
+
+func vida_inimigo(classe:int)->int:
+	return maxi(1,roundi(VIDA_BASE[classe]*fator_dificuldade()))
+
+func dano_inimigo(classe:int)->float:
+	return DANO_BASE[classe]*clampf(0.7+0.07*(dia-1),0.7,1.55)
+
+func infeccao_inimigo(classe:int)->float:
+	return INFECCAO_BASE[classe]*clampf(0.7+0.06*(dia-1),0.7,1.4)
+
+func velocidade_inimigo(classe:int)->float:
+	return VELOCIDADE_BASE[classe]*minf(1.0+0.035*(dia-1),1.4)
+
 func onda_nova():
-	if inimigos.size()>=28:
+	var limite = limite_inimigos()
+	if inimigos.size()>=limite:
 		return
 	tocar("trombeta")
 	var total = mini(12,2+dia)
+	if dia<=4:
+		total = 1+dia
 	if dia==13:
 		total = 14
-	for k in mini(total,28-inimigos.size()):
+	for k in mini(total,limite-inimigos.size()):
 		invocar((k+onda+dia)%3,(k+onda)%4)
 	onda += 1
 
@@ -823,9 +867,9 @@ func invocar(classe:int,face:int):
 		else:
 			visual = "Carcereiro"
 			altura = 3.96
-	var a = ator(visual,p,altura,[3,8,4,45][classe]+floori(dia/3.0))
+	var a = ator(visual,p,altura,vida_inimigo(classe))
 	a.merge({"classe":classe,"face":face,"setor":-1,"rota":PackedVector2Array(),
-		"passo":0,"rosnou":false,"espinho":0.0})
+		"passo":0,"rosnou":false,"espinho":0.0,"preparo":0.0,"atordoado":0.0})
 	inimigos.append(a)
 
 func recompensa(a:Dictionary)->int:
@@ -835,7 +879,7 @@ func recompensa(a:Dictionary)->int:
 
 func ferir(a:Dictionary,dano:int):
 	a.pv -= dano
-	a.flash = .12
+	a.flash = .18
 	if a.pv<=0:
 		cinzas += recompensa(a)
 		if a.has("chefe"):
@@ -863,11 +907,8 @@ func golpear():
 			alcance += 0.8
 		if d.length()<alcance and jogador.rumo.dot(d.normalized())>-.2:
 			ferir(a,2+jogador.espada)
-			if a.pv>0 and not a.has("chefe"):
-				var q = terra.pe(a.p+d.normalized()*.65)
-				if not terra.caminho(a.p,q).is_empty():
-					a.p = q
-					a.setor = -1
+			if a.pv>0:
+				empurrar(a,Vector3(d.x,0,d.z).normalized())
 			atingiu = true
 	if atingiu:
 		tocar("impacto")
@@ -875,6 +916,33 @@ func golpear():
 		match terra.colher(jogador.position+jogador.rumo*.7):
 			1: madeira += 3
 			2: pedra += 2
+
+# Recuo claro ao ser atingido: empurra, interrompe o ataque em preparo e atordoa brevemente.
+func empurrar(a:Dictionary,direcao:Vector3):
+	if direcao.length_squared()<0.001:
+		return
+	a.preparo = 0.0
+	a.ataque_t = 0.0
+	if a.has("chefe"):
+		var alvo = a.p+direcao*RECUO_GOLPE*0.4
+		alvo.x = clampf(alvo.x,Mundo.ARENA.x-15,Mundo.ARENA.x+15)
+		alvo.z = clampf(alvo.z,Mundo.ARENA.z-15,Mundo.ARENA.z+15)
+		a.p = alvo
+		a.s.position = alvo+Vector3.UP*a.h*.5
+		return
+	a.atordoado = 0.35
+	var distancia = RECUO_GOLPE
+	if a.classe==3:
+		distancia = RECUO_GOLPE*0.35
+	for tentativa in 3:
+		var q = terra.pe(a.p+direcao*distancia)
+		var celula = terra.cel(q)
+		if terra.livre(q) and terra.nav.is_in_boundsv(celula) and not terra.nav.is_point_solid(celula):
+			a.p = q
+			a.s.position = q+Vector3.UP*a.h*.5
+			a.setor = -1
+			return
+		distancia *= 0.5
 
 func dano_vigia(d:float,infeccao:float):
 	vida -= maxf(1,d-jogador.armadura*1.8)
@@ -886,9 +954,24 @@ func atualizar_inimigo(a:Dictionary,dt:float):
 	var g = terra.portoes[j*4+a.face]
 	var destino:Vector3 = g.p+g.n*1.65
 	var distancia:float = a.p.distance_to(jogador.position)
-	var alcance:float = [1.45,1.7,10.5,2.8][a.classe]
+	var alcance:float = ALCANCE_ATAQUE[a.classe]
 	a.cd = maxf(0,a.cd-dt)
 	a.espinho = maxf(0,a.espinho-dt)
+	var exposto_jogador = jogador.position.dot(g.n)>Mundo.R[j]+.5
+	# Atordoado pelo golpe do Vigia: não anda nem ataca.
+	if a.atordoado>0:
+		a.atordoado = maxf(0,a.atordoado-dt)
+		mover(a,a.p,dt)
+		return
+	# Ataque telegrafado: prepara por PREPARO_ATAQUE e só fere se o Vigia continuar ao alcance.
+	if a.preparo>0:
+		a.preparo -= dt
+		if a.preparo<=0:
+			if distancia<alcance+0.5 and exposto_jogador:
+				dano_vigia(dano_inimigo(a.classe),infeccao_inimigo(a.classe))
+			a.cd = RECARGA_ATAQUE[a.classe]
+		mover(a,a.p,dt)
+		return
 	if distancia<12 and not a.rosnou:
 		tocar("fera"+str(a.classe))
 		a.rosnou = true
@@ -899,25 +982,24 @@ func atualizar_inimigo(a:Dictionary,dt:float):
 	var nova:Vector3 = a.p
 	var exposto = jogador.position.dot(g.n)>Mundo.R[j]+.5
 	if distancia<alcance and exposto and a.cd<=0:
-		dano_vigia([6,10,3,15][a.classe],[1,0,8,4][a.classe])
-		a.cd = 2
-		a.ataque_t = .5
+		a.preparo = PREPARO_ATAQUE
+		a.ataque_t = PREPARO_ATAQUE+0.15
 		a.rumo = (jogador.position-a.p).normalized()
 	elif distancia<8 and exposto and a.classe==0 and distancia>1.2:
-		var q = terra.pe(a.p.move_toward(jogador.position,5.3*dt))
+		var q = terra.pe(a.p.move_toward(jogador.position,velocidade_inimigo(0)*1.2*dt))
 		if terra.livre(q) and terra.nav.is_in_boundsv(terra.cel(q)) and not terra.nav.is_point_solid(terra.cel(q)):
 			nova = q
 			a.setor = -1
 	elif a.passo<a.rota.size():
 		var q:Vector2 = a.rota[a.passo]
-		var vel:float = [5.3,3.1,3.7,3.3][a.classe]
+		var vel:float = velocidade_inimigo(a.classe)
 		nova = terra.pe(a.p.move_toward(terra.pe(Vector3(q.x,0,q.y)),vel*dt))
 		if Vector2(nova.x,nova.z).distance_to(q)<.08:
 			a.passo += 1
 	elif a.p.distance_to(destino)<2 and a.cd<=0:
 		a.cd = 2.4
 		a.ataque_t = .5
-		var dano:int = [2,8,2,14][a.classe]
+		var dano:int = DANO_MURALHA[a.classe]
 		var absorvido = mini(g.extra,dano)
 		g.extra -= absorvido
 		g.barricada.visible = g.extra>0
@@ -1103,7 +1185,7 @@ func anoitecer():
 	noite = true
 	tempo = 45
 	onda = 0
-	proxima = 2.5
+	proxima = intervalo_ondas()
 	clima()
 	tocar("sino")
 	notificar("A noite cai sobre Oakhaven...")
@@ -1163,72 +1245,108 @@ func limpar_estado():
 		Heroi.liberar_folha(nome)
 	parar_audio()
 
-# Paletas Dark Fantasy (1349): céu de cinza, névoa escura e luz fria; nada de branco lavado.
+# Paletas Dark Fantasy (1349): dia nublado/crepuscular legível, noite escura guiada por luzes quentes.
+# Devolve as cores e energias de uma fase (estação do clima + dia ou noite).
+func paleta(est:int,de_noite:bool)->Dictionary:
+	var p = {"ceu":Color("#5d6266"),"nevoa":Color("#565b5d"),"ambiente":Color("#8c908d"),
+		"energia_ambiente":0.45,"densidade":0.0065,"sol_cor":Color("#e6d9bf"),"sol_energia":0.85}
+	if est==1:
+		p.ceu = Color("#4f5a4b")
+		p.nevoa = Color("#4a5444")
+		p.ambiente = Color("#858f7d")
+		p.densidade = 0.009
+		p.sol_cor = Color("#d6d2a8")
+		p.sol_energia = 0.8
+	if est==2:
+		p.ceu = Color("#5a6670")
+		p.nevoa = Color("#525e67")
+		p.ambiente = Color("#8a97a2")
+		p.densidade = 0.008
+		p.sol_cor = Color("#cfd9e4")
+		p.sol_energia = 0.82
+	if est==3:
+		p.ceu = Color("#4a2326")
+		p.nevoa = Color("#4d2225")
+		p.ambiente = Color("#7a4a4a")
+		p.energia_ambiente = 0.42
+		p.densidade = 0.009
+		p.sol_cor = Color("#d0705a")
+		p.sol_energia = 0.78
+	if de_noite:
+		p.ceu = Color("#0b0d10")
+		p.nevoa = Color("#141619")
+		p.ambiente = Color("#2c3648")
+		p.energia_ambiente = 0.3
+		p.densidade = 0.011
+		p.sol_cor = Color("#7b90b4")
+		p.sol_energia = 0.28
+		if est==3:
+			p.ceu = Color("#1a0507")
+			p.nevoa = Color("#3b0c10")
+			p.ambiente = Color("#4a1a1c")
+			p.energia_ambiente = 0.32
+			p.sol_cor = Color("#c22a1e")
+			p.sol_energia = 0.5
+	return p
+
+func estacao()->int:
+	return mini(3,floori((dia-1)/4.0))
+
+# Mistura dia -> noite de forma progressiva (crepúsculo nos últimos 20 s do dia) e regula a lanterna.
+func aplicar_iluminacao(dt:float):
+	var alvo = 0.0
+	if noite:
+		alvo = 1.0
+	elif estado=="jogo":
+		alvo = clampf((20.0-tempo)/20.0,0.0,1.0)*0.55
+	if dt<=0.0:
+		mistura_noite = alvo
+	else:
+		mistura_noite = move_toward(mistura_noite,alvo,dt*0.3)
+	if paleta_clara.is_empty():
+		paleta_clara = paleta(estacao(),false)
+		paleta_escura = paleta(estacao(),true)
+	var claro = paleta_clara
+	var escuro = paleta_escura
+	var m = mistura_noite
+	ambiente.background_color = claro.ceu.lerp(escuro.ceu,m)
+	ambiente.fog_light_color = claro.nevoa.lerp(escuro.nevoa,m)
+	ambiente.fog_density = lerpf(claro.densidade,escuro.densidade,m)
+	ambiente.ambient_light_color = claro.ambiente.lerp(escuro.ambiente,m)
+	ambiente.ambient_light_energy = lerpf(claro.energia_ambiente,escuro.energia_ambiente,m)
+	sol.light_color = claro.sol_cor.lerp(escuro.sol_cor,m)
+	sol.light_energy = lerpf(claro.sol_energia,escuro.sol_energia,m)
+	if is_instance_valid(jogador.lanterna):
+		jogador.lanterna.light_energy = lerpf(0.35,1.6,m)
+		jogador.lanterna.omni_range = lerpf(4.0,7.5,m)+jogador.runa*1.5
+		jogador.lanterna.light_color = Color("#ffb45a")
+	pos_material.set_shader_parameter("dessaturacao",lerpf(0.16,0.3,m))
+	pos_material.set_shader_parameter("gama",lerpf(1.0,1.06,m))
+	pos_material.set_shader_parameter("vinheta",lerpf(0.38,0.55,m))
+	pos_material.set_shader_parameter("contraste",lerpf(1.06,1.12,m))
+
 func clima():
-	var est = mini(3,floori((dia-1)/4.0))
+	var est = estacao()
 	terra.clima.set_shader_parameter("clima_intensidade",float(est>0))
 	terra.clima.set_shader_parameter("geada_fator",float(est==2))
 	terra.clima.set_shader_parameter("cinza_sangue_fator",float(est==3))
-	var ceu = Color("#45474a")
-	var nevoa = Color("#3a3e3d")
-	var ambiente_cor = Color("#565a58")
-	var energia_ambiente = 0.38
-	var densidade = 0.011
-	sol.light_color = Color("#d8cdb6")
-	sol.light_energy = 0.95
-	if est==1:
-		ceu = Color("#3b4238")
-		nevoa = Color("#363e2f")
-		ambiente_cor = Color("#4d5646")
-		densidade = 0.016
-		sol.light_color = Color("#c9c7a4")
-	if est==2:
-		ceu = Color("#434d55")
-		nevoa = Color("#39434a")
-		ambiente_cor = Color("#55606a")
-		densidade = 0.013
-		sol.light_color = Color("#c4d0dc")
-	if noite:
-		ceu = Color("#0b0d10")
-		nevoa = Color("#141619")
-		ambiente_cor = Color("#1f2836")
-		energia_ambiente = 0.34
-		densidade = 0.014
-		sol.light_color = Color("#7b90b4")
-		sol.light_energy = 0.32
-	if est==3:
-		ceu = Color("#2e1416")
-		nevoa = Color("#3a1518")
-		ambiente_cor = Color("#4a2224")
-		densidade = 0.015
-		sol.light_color = Color("#c0563f")
-		sol.light_energy = 0.8
-		if noite:
-			ceu = Color("#1a0507")
-			nevoa = Color("#3b0c10")
-			ambiente_cor = Color("#3a1214")
-			energia_ambiente = 0.36
-			sol.light_color = Color("#c22a1e")
-			sol.light_energy = 0.55
-	sol.shadow_opacity = 0.85
+	paleta_clara = paleta(est,false)
+	paleta_escura = paleta(est,true)
+	sol.shadow_opacity = 0.7
 	ambiente.background_mode = Environment.BG_COLOR
-	ambiente.background_color = ceu
 	ambiente.fog_enabled = true
-	ambiente.fog_density = densidade
-	ambiente.fog_light_color = nevoa
-	ambiente.fog_light_energy = 0.7
+	ambiente.fog_light_energy = 0.8
 	ambiente.fog_sun_scatter = 0.0
-	ambiente.fog_height_density = 0.02
+	ambiente.fog_height_density = 0.015
 	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	ambiente.ambient_light_color = ambiente_cor
-	ambiente.ambient_light_energy = energia_ambiente
 	ambiente.tonemap_mode = Environment.TONE_MAPPER_ACES
-	ambiente.tonemap_exposure = 1.05
+	ambiente.tonemap_exposure = 1.1
 	ambiente.glow_enabled = true
 	ambiente.glow_intensity = 0.45
 	ambiente.glow_bloom = 0.0
 	ambiente.glow_hdr_threshold = 1.0
 	ambiente.adjustment_enabled = false
+	aplicar_iluminacao(0.016)
 	particulas.emitting = true
 	particulas.color = Color("#1c1a18")
 	if est==1:
@@ -1295,7 +1413,7 @@ func _physics_process(dt):
 	if noite and tempo>0:
 		proxima -= dt
 		if proxima<=0:
-			proxima = 2.5
+			proxima = intervalo_ondas()
 			onda_nova()
 	elif tempo<=0:
 		if not noite:
@@ -1564,4 +1682,5 @@ func continuar():
 		a.rota = info[7]
 	estado = "jogo"
 	clima()
+	aplicar_iluminacao(0.0)
 	fechar()

@@ -12,23 +12,30 @@ signal golpe
 signal passo(pedra:bool)
 
 const SHADER_SPRITE = """shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque, diffuse_lambert, specular_disabled;
+render_mode cull_disabled, depth_draw_opaque, diffuse_lambert_wrap, specular_disabled;
 
 uniform sampler2D folha : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 cor_fundo : source_color = vec3(0.78, 0.78, 0.78);
 uniform float limiar_fundo = 0.085;
 uniform float suavidade_fundo = 0.035;
-uniform vec3 tinta : source_color = vec3(0.86, 0.84, 0.82);
+uniform vec3 tinta : source_color = vec3(0.95, 0.93, 0.9);
+uniform float luz_minima = 0.24;
 instance uniform vec4 quadro_uv = vec4(0.0, 0.0, 1.0, 1.0);
-instance uniform vec3 direcao = vec3(0.0, 0.0, 1.0);
-instance uniform float lateral = 0.0;
 instance uniform float vento = 0.4;
 instance uniform float flash = 0.0;
+instance uniform float inclinacao = 0.0;
+instance uniform vec2 escala_anim = vec2(1.0, 1.0);
+instance uniform float meia_altura = 0.95;
 
-varying float espelho;
 varying float semente;
 
 void vertex() {
+	// Animação procedural no espaço do quad, com pivô nos pés: achatamento e inclinação.
+	float altura_pe = VERTEX.y + meia_altura;
+	VERTEX.x *= escala_anim.x;
+	VERTEX.y = altura_pe * escala_anim.y - meia_altura;
+	VERTEX.x += altura_pe * inclinacao;
+	// Billboard com eixo Y fixo (equivalente a BILLBOARD_FIXED_Y).
 	vec3 cima = vec3(0.0, 1.0, 0.0);
 	vec3 eixo_x = normalize(cross(cima, INV_VIEW_MATRIX[2].xyz));
 	vec3 eixo_z = normalize(cross(INV_VIEW_MATRIX[0].xyz, cima));
@@ -39,20 +46,13 @@ void vertex() {
 		vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0),
 		vec4(0.0, 0.0, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-	vec3 plano = vec3(direcao.x, 0.0, direcao.z) + vec3(0.0001, 0.0, 0.0);
-	vec3 direita_camera = vec3(INV_VIEW_MATRIX[0].x, 0.0, INV_VIEW_MATRIX[0].z) + vec3(0.0, 0.0, 0.0001);
-	float lado = dot(normalize(plano), normalize(direita_camera));
-	// lateral = 1: quadro de perfil olhando para a direita; -1: olhando para a esquerda; 0: frente/costas.
-	espelho = step(0.5, abs(lateral)) * step(lado * sign(lateral), 0.0);
 	semente = MODEL_MATRIX[3].x * 0.7 + MODEL_MATRIX[3].z * 0.3;
 }
 
 void fragment() {
+	// O espelhamento vem do flip_h do Sprite3D (UV já invertido dentro do quadro).
 	vec2 tamanho = quadro_uv.zw - quadro_uv.xy;
 	vec2 local = (UV - quadro_uv.xy) / tamanho;
-	if (espelho > 0.5) {
-		local.x = 1.0 - local.x;
-	}
 	float veste = smoothstep(0.45, 1.0, local.y);
 	local.x += sin(TIME * 2.6 + local.y * 18.0 + semente) * 0.006 * vento * veste;
 	local.x += sin(TIME * 4.1 + local.y * 31.0 + semente * 1.7) * 0.0025 * vento * veste;
@@ -65,8 +65,9 @@ void fragment() {
 		discard;
 	}
 	vec3 cor = c.rgb * tinta;
-	ALBEDO = mix(cor, vec3(0.95, 0.9, 0.85), flash);
-	EMISSION = vec3(0.6, 0.12, 0.08) * flash * 0.6;
+	ALBEDO = mix(cor, vec3(0.9, 0.12, 0.08), flash);
+	// Luz mínima própria: o sprite nunca vira silhueta preta contra a luz.
+	EMISSION = cor * luz_minima + vec3(0.75, 0.08, 0.05) * flash * 0.8;
 	ROUGHNESS = 0.95;
 }"""
 
@@ -160,6 +161,16 @@ const VISUAIS = {
 }
 
 const LADO_MAXIMO_FOLHA = 1200
+# Ataque do Vigia: preparo -> golpe (dano e impulso) -> recuperação.
+const ATAQUE_DURACAO = 0.38
+const ATAQUE_PREPARO = 0.12
+const ATAQUE_GOLPE = 0.24
+const ATAQUE_RECARGA = 0.5
+# Quadros de cada linha (nível de armadura) da folha personagens_dark_fantasy.
+const VIGIA_FRENTE = 0
+const VIGIA_GUARDA = 1
+const VIGIA_LADO = 2
+const VIGIA_COSTAS = 3
 
 static var atlas = {}
 static var folhas_cache = {}
@@ -181,11 +192,13 @@ var armadura = 0
 var nivel = 0
 var runa = 0
 var golpe_t = 0.0
+var golpe_emitido = true
+var impulso = Vector3.ZERO
+var fase_passo = 0.0
+var passo_atual = 0
+var fase_idle = 0.0
 var recarga = 0.0
 var dor = 0.0
-var tempo = 0.0
-var frame = 0
-var respiracao = 0.0
 var vento = 0.4
 var sprite = Sprite3D.new()
 var efeito = Sprite3D.new()
@@ -378,7 +391,9 @@ static func vestir(s:Sprite3D,tipo:String,h:float,linha:=-1):
 	s.material_override = material_folha(visual.folha)
 	s.set_instance_shader_parameter("vento",0.4)
 	s.set_instance_shader_parameter("flash",0.0)
-	s.set_instance_shader_parameter("lateral",0.0)
+	s.set_instance_shader_parameter("inclinacao",0.0)
+	s.set_instance_shader_parameter("escala_anim",Vector2.ONE)
+	s.set_instance_shader_parameter("meia_altura",h/(2.0*0.94))
 	definir_quadro(s,visual.frente[0])
 
 static func definir_linha(s:Sprite3D,linha:int):
@@ -457,33 +472,45 @@ static func animar(s:Sprite3D,rumo_mundo:Vector3,frente_camera:Vector3,andando:b
 			s.flip_h = d.dot(direita)<0
 		return
 	var visual:Dictionary = VISUAIS[tipo]
-	var alinhamento = d.dot(f)
-	var lista:Array = visual.lado
-	var lateral = 1.0
-	if acao=="ataque" and visual.has("ataque"):
-		lista = visual.ataque
-		lateral = 0.0
-	elif alinhamento>0.55:
-		lista = visual.costas
-		lateral = 0.0
-	elif alinhamento<-0.55:
-		lista = visual.frente
-		lateral = 0.0
+	var lista:Array = escolher_lista(visual,d,f,acao)
 	var indice = 0
 	if andando or acao=="ataque":
 		indice = posmod(int(anim),lista.size())
 	var quadro:Vector2i = lista[indice]
 	if quadro!=s.get_meta("quadro_atual",Vector2i(-99,-99)):
 		definir_quadro(s,quadro)
-	if lateral>0.0 and bool(s.get_meta("lado_esquerda",false)):
-		lateral = -1.0
-	s.set_instance_shader_parameter("direcao",d)
-	s.set_instance_shader_parameter("lateral",lateral)
+	aplicar_espelho(s,d,f)
+	var balanco = 0.0
+	if andando:
+		balanco = sin(anim*PI)*0.035
+	s.set_instance_shader_parameter("inclinacao",balanco)
 	s.set_instance_shader_parameter("vento",vento_atual)
 	var brilho = 0.0
 	if acao=="dor":
 		brilho = 0.85
 	s.set_instance_shader_parameter("flash",brilho)
+
+# Frente, perfil ou costas conforme o ângulo entre o movimento e a câmera.
+static func escolher_lista(visual:Dictionary,d:Vector3,f:Vector3,acao:String)->Array:
+	if acao=="ataque" and visual.has("ataque"):
+		return visual.ataque
+	var alinhamento = d.dot(f)
+	if alinhamento>0.55:
+		return visual.costas
+	if alinhamento<-0.55:
+		return visual.frente
+	return visual.lado
+
+# flip_h pelo movimento no ecrã: os quadros de perfil olham para a direita (ou esquerda, conforme a folha).
+static func aplicar_espelho(s:Sprite3D,d:Vector3,f:Vector3):
+	var direita_ecra = f.cross(Vector3.UP)
+	var lado_ecra = d.dot(direita_ecra)
+	if absf(lado_ecra)<0.08:
+		return
+	var espelhar = lado_ecra<0.0
+	if bool(s.get_meta("lado_esquerda",false)):
+		espelhar = not espelhar
+	s.flip_h = espelhar
 
 # ---------------------------------------------------------------------------
 # Vigia
@@ -514,7 +541,7 @@ func _ready():
 		efeito.material_override = material_folha("efeitos_combate_dark")
 		efeito.set_instance_shader_parameter("vento",0.0)
 		efeito.set_instance_shader_parameter("flash",0.0)
-		efeito.set_instance_shader_parameter("lateral",0.0)
+		efeito.set_instance_shader_parameter("meia_altura",1.2)
 		efeito.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		definir_quadro(efeito,Vector2i(0,0))
 	lanterna = find_child("Lanterna",true,false) as OmniLight3D
@@ -574,9 +601,9 @@ func apontar(q:Vector3):
 
 func atacar():
 	if ativo and recarga<=0:
-		golpe_t = .25
-		recarga = .46
-		golpe.emit()
+		golpe_t = ATAQUE_DURACAO
+		recarga = ATAQUE_RECARGA
+		golpe_emitido = false
 
 func frente_camera()->Vector3:
 	return Vector3.FORWARD.rotated(Vector3.UP,orbita)
@@ -602,8 +629,11 @@ func _physics_process(dt):
 		vigor = minf(100,vigor+(17+nivel*3)*dt)
 		if vigor>=25:
 			exausto = false
-	velocity.x = d.x*vel
-	velocity.z = d.z*vel
+	if golpe_t>0:
+		vel *= 0.45
+	velocity.x = d.x*vel+impulso.x
+	velocity.z = d.z*vel+impulso.z
+	impulso = impulso.move_toward(Vector3.ZERO,28.0*dt)
 	if not terreno.livre(position+Vector3(velocity.x*dt+signf(velocity.x)*.26,0,0)):
 		velocity.x = 0
 	if not terreno.livre(position+Vector3(velocity.x*dt,0,velocity.z*dt+signf(velocity.z)*.26)):
@@ -619,47 +649,134 @@ func _process(dt):
 	if not ativo:
 		return
 	var real_vel = get_real_velocity()
-	var anda = Vector2(real_vel.x,real_vel.z).length()>.35
-	var intervalo = .14
+	var velocidade_plana = Vector2(real_vel.x,real_vel.z).length()
+	var anda = velocidade_plana>.35 and golpe_t<=0
+	golpe_t = maxf(0,golpe_t-dt)
+	dor = maxf(0,dor-dt)
+	var decorrido = ATAQUE_DURACAO-golpe_t
+	if golpe_t>0 and not golpe_emitido and decorrido>=ATAQUE_PREPARO:
+		golpe_emitido = true
+		impulso = rumo*4.2
+		golpe.emit()
+	# Cadência dos passos proporcional à velocidade (corrida = passos mais rápidos).
+	if anda:
+		fase_passo += dt*TAU*(velocidade_plana/7.5)
+		var passo_novo = int(fase_passo/PI)
+		if passo_novo!=passo_atual:
+			passo_atual = passo_novo
+			passo.emit(maxf(absf(position.x),absf(position.z))<114)
+	else:
+		fase_passo = 0.0
+		passo_atual = 0
+	fase_idle = fmod(fase_idle+dt,TAU*10.0)
+	var vento_capa = vento
+	if anda:
+		vento_capa += 0.6
 	if rapido:
-		intervalo = .09
-	tempo += dt
-	if anda and tempo>=intervalo:
-		tempo = fmod(tempo,intervalo)
-		frame = 1-frame
-		passo.emit(maxf(absf(position.x),absf(position.z))<114)
-	respiracao = fmod(respiracao+dt,2.8)
+		vento_capa += 0.6
+	if usa_folha(sprite):
+		animar_vigia(anda,velocidade_plana,decorrido,vento_capa)
+	else:
+		animar_reserva(anda)
+	poeira.emitting = rapido and anda and is_on_floor()
+	corte.visible = golpe_t>0 and decorrido>=ATAQUE_PREPARO and decorrido<ATAQUE_GOLPE+0.06 and not efeito.has_meta("folha")
+	corte.rotation.y = atan2(-rumo.x,-rumo.z)+(decorrido-ATAQUE_PREPARO-0.06)*-7.0
+	corte.scale = Vector3.ONE*(1+espada*.22)
+	if efeito.has_meta("folha"):
+		efeito.visible = golpe_t>0 and decorrido>=ATAQUE_PREPARO
+		if efeito.visible:
+			var etapa = clampi(int((decorrido-ATAQUE_PREPARO)/(ATAQUE_DURACAO-ATAQUE_PREPARO)*4.0),0,3)
+			definir_quadro(efeito,Vector2i(etapa,0))
+			efeito.position = rumo*0.9+Vector3.UP*1.0
+			efeito.scale = Vector3.ONE*(1+espada*.18)
+
+# Animação por quadros + deformação leve (respiração, passada, golpe) na folha do Vigia.
+# A linha da folha é o nível da armadura (nv.0 a nv.3), como frame_coords.y.
+func animar_vigia(anda:bool,velocidade_plana:float,decorrido:float,vento_capa:float):
+	var f = frente_camera()
+	var d = Vector3(rumo.x,0,rumo.z).normalized()
+	var alinhamento = d.dot(f)
+	var lado_ecra = d.dot(f.cross(Vector3.UP))
+	var sinal = 1.0
+	if lado_ecra<0.0:
+		sinal = -1.0
+	var direcao = "lado"
+	if alinhamento>0.55:
+		direcao = "costas"
+	elif alinhamento<-0.55:
+		direcao = "frente"
+	var coluna = VIGIA_LADO
+	if direcao=="costas":
+		coluna = VIGIA_COSTAS
+	elif direcao=="frente":
+		coluna = VIGIA_FRENTE
+	var inclinacao = 0.0
+	var escala = Vector2.ONE
+	var salto = 0.0
+	if golpe_t>0:
+		if decorrido<ATAQUE_PREPARO:
+			# Preparo: recua o peso e ergue a espada.
+			var t = decorrido/ATAQUE_PREPARO
+			if direcao=="frente":
+				coluna = VIGIA_GUARDA
+			inclinacao = -sinal*0.14*t
+			escala = Vector2(0.97,1.0+0.04*t)
+		elif decorrido<ATAQUE_GOLPE:
+			# Golpe: estocada para a frente com achatamento de impacto.
+			var t = (decorrido-ATAQUE_PREPARO)/(ATAQUE_GOLPE-ATAQUE_PREPARO)
+			inclinacao = sinal*lerpf(0.22,0.12,t)
+			escala = Vector2(1.08,0.93+0.04*t)
+		else:
+			# Recuperação: volta à guarda.
+			var t = (decorrido-ATAQUE_GOLPE)/(ATAQUE_DURACAO-ATAQUE_GOLPE)
+			inclinacao = sinal*0.12*(1.0-t)
+			escala = Vector2(1.0+0.04*(1.0-t),0.97+0.03*t)
+	elif anda:
+		# Passada: alterna os dois quadros de frente a cada passo, balança e quica.
+		var intensidade = 1.0
+		if rapido:
+			intensidade = 1.5
+		if direcao=="frente" and passo_atual%2==1:
+			coluna = VIGIA_GUARDA
+		var contato = 1.0-absf(sin(fase_passo))
+		salto = absf(sin(fase_passo))*0.06*intensidade
+		inclinacao = sinal*0.05*intensidade*clampf(velocidade_plana/7.5,0.0,1.6)
+		inclinacao += sin(fase_passo)*0.015
+		escala = Vector2(1.0+0.035*contato*intensidade,1.0-0.045*contato*intensidade)
+	else:
+		# Respiração/guarda: sobe e desce devagar e, de tempos a tempos, troca para a pose de guarda.
+		var respira = sin(fase_idle*2.2)
+		escala = Vector2(1.0-0.008*respira,1.0+0.016*respira)
+		if direcao=="frente" and fmod(fase_idle,4.2)>3.4:
+			coluna = VIGIA_GUARDA
+	var quadro = Vector2i(coluna,0)
+	if quadro!=sprite.get_meta("quadro_atual",Vector2i(-99,-99)):
+		definir_quadro(sprite,quadro)
+	aplicar_espelho(sprite,d,f)
+	sprite.position.y = .91+salto
+	sprite.set_instance_shader_parameter("inclinacao",inclinacao)
+	sprite.set_instance_shader_parameter("escala_anim",escala)
+	sprite.set_instance_shader_parameter("vento",vento_capa)
+	var brilho = 0.0
+	if dor>0:
+		brilho = 0.85
+	sprite.set_instance_shader_parameter("flash",brilho)
+
+# Sem a folha de sprites: poses do gerador procedural antigo.
+func animar_reserva(anda:bool):
 	var pose = 0
 	var acao = "parado"
-	if respiracao>1.5:
+	if fmod(fase_idle,2.8)>1.5:
 		pose = 7
 	if anda:
-		pose = 1+frame
+		pose = 1+passo_atual%2
 		acao = "andar"
 		if rapido:
 			pose += 2
-	golpe_t = maxf(0,golpe_t-dt)
-	dor = maxf(0,dor-dt)
 	if golpe_t>0:
 		pose = 5
 		acao = "ataque"
 	if dor>0:
 		pose = 6
 		acao = "dor"
-	var vento_capa = vento
-	if anda:
-		vento_capa += 0.6
-	if rapido:
-		vento_capa += 0.6
-	animar(sprite,rumo,frente_camera(),anda,float(frame),acao,pose,vento_capa)
-	poeira.emitting = rapido and anda and is_on_floor()
-	corte.visible = golpe_t>0 and not efeito.has_meta("folha")
-	corte.rotation.y = atan2(-rumo.x,-rumo.z)+(golpe_t-.12)*4
-	corte.scale = Vector3.ONE*(1+espada*.22)
-	if efeito.has_meta("folha"):
-		efeito.visible = golpe_t>0
-		if golpe_t>0:
-			var etapa = clampi(int((0.25-golpe_t)/0.25*4.0),0,3)
-			definir_quadro(efeito,Vector2i(etapa,0))
-			efeito.position = rumo*0.9+Vector3.UP*1.0
-			efeito.scale = Vector3.ONE*(1+espada*.18)
+	animar(sprite,rumo,frente_camera(),anda,float(passo_atual),acao,pose,vento)
