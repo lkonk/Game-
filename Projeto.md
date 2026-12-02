@@ -92,3 +92,6 @@ Rig (Node3D nos pés, assente no chão)
 - Altares, teleportes e lampião fora das estradas; edifícios `.glb` assentes pela altura mínima da pegada.
 - Brasas de cinza recolhíveis caem dos inimigos e são atraídas pelo Vigia.
 
+## 8. Assets externos disponíveis
+Ver `ASSETS.md`: catálogo dos pacotes enviados (Terrain3D, ProtonScatter, Scalable Vector Shapes 2D, InkForGodot, Sprites_8Dir_Basics, cavaleiros PixelOver, Free Godot Sprite Shaders), com licença, compatibilidade mobile e uso previsto.
+
