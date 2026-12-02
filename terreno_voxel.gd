@@ -1,6 +1,7 @@
 # terreno_voxel.gd
-# A Cinza de Oakhaven - relevo voxel escalonado, construções .glb exclusivas (Hunyuan 3D),
-# zonas de interação, vegetação com vento e arena secreta.
+# A Cinza de Oakhaven (1349) - terreno contínuo de Dark Fantasy (relva queimada, lama, pedra
+# gótica e rocha cinzenta nas encostas), construções .glb, zonas de interação, vegetação com
+# vento e arena secreta. O nome do ficheiro mantém-se por compatibilidade com a cena.
 # Alvo: renderizador Mobile (Godot 4 / Xogot), 60 FPS no iPhone 12 e Android.
 # Regras: sem ternários de uma linha, sem create_trimesh_collision() nos .glb (BoxShape3D pela AABB).
 extends Node3D
@@ -11,7 +12,7 @@ signal trava
 
 const R = [113.75, 68.25, 29.25]
 const N = [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
-# Teleportes rúnicos (um por setor). O índice 3 é a saída da Arena Secreta da Teresa.
+# Teleportes rúnicos (um por setor). O índice 3 é a saída da Arena Secreta (evento do Dia 13: vampiro alado).
 const ALTARES = [Vector3(6,0,101), Vector3(6,6,55), Vector3(6,13,19)]
 const ARENA = Vector3(0,48,-250)
 const ARENA_SAIDA = Vector3(0,48,-238)
@@ -22,30 +23,26 @@ const FOGO = Vector3(-6,6,52)
 const POSTO_MEDICO = Vector3(-18,6,38)
 const POCO_VILA = Vector3(-9,0,88)
 const LAMPIAO = Vector3(5,6,58)
-const CASTELAO = Vector3(0,13,-12)
+const CASTELAO = Vector3(0,13,-6)
 const CAPELA = Vector3(19,13,-8)
 const ROCHA = [Vector3(12,0,126), Vector3(-12,0,-126), Vector3(126,0,-12), Vector3(-126,0,12)]
 
-# Relevo voxel: blocos de 2 m na região habitada e de 6 m na floresta distante.
-const VOXEL_INTERNO = 2.0
+# Terreno contínuo: grade de 2 m na área habitada e de 6 m na floresta distante.
+const ESPACO_INTERNO = 2.0
 const LIMITE_INTERNO = 132.0
-const N_INTERNO = 132
-const VOXEL_EXTERNO = 6.0
+const N_INTERNO = 133
+const ESPACO_EXTERNO = 6.0
 const LIMITE_EXTERNO = 450.0
-const N_EXTERNO = 150
-const ALCANCE_VOXEL = 260.0
-const DEGRAU = 0.5
-const FUNDO_MINIMO = -40.0
-
-const BIOMAS = ["floresta","lama","cidadela"]
-const ALCANCE_RELEVO_INTERNO = 160.0
-const ALCANCE_RELEVO_EXTERNO = 220.0
+const N_EXTERNO = 151
+const ALCANCE_TERRENO_INTERNO = 170.0
+const ALCANCE_TERRENO_EXTERNO = 230.0
+const ALCANCE_TERRENO_MAXIMO = 260.0
 const ALCANCE_RELVA = 45.0
 const LADO_MAXIMO_TEXTURA = 1024
 
 const COR_MATERIAL_GLB = Color(0.55, 0.53, 0.56)
 const COR_PEDRA_GOTICA = Color("#3a383c")
-const TIPOS_PECA = ["bloco","telha","mata","pedra"]
+const TIPOS_PECA = ["bloco","telha","mata","pedra","rocha"]
 const ALCANCE_VISIBILIDADE = 95.0
 const COR_FORJA = Color("#ff5a14")
 const COR_TELEPORTE = Color("#d2141e")
@@ -54,7 +51,7 @@ const COR_BRASA = Color("#ff7a2a")
 # Catálogo dos modelos exclusivos em res://modelos/.
 # "largura" é a maior dimensão horizontal desejada em metros (escala relativa a um módulo de 8 m).
 const CATALOGO = {
-	"castelao": {"largura": 19.2, "colisao": true, "sombra": true},
+	"castelao": {"largura": 24.0, "colisao": true, "sombra": true, "alcance": 230.0},
 	"capela": {"largura": 12.8, "colisao": true, "sombra": true},
 	"forja": {"largura": 8.0, "colisao": true, "sombra": true},
 	"posto_medico": {"largura": 8.0, "colisao": true, "sombra": true},
@@ -70,6 +67,7 @@ const CATALOGO = {
 
 # Nomes originais dos uploads aceites como alternativa aos nomes do projeto.
 const ALIAS_MODELOS = {
+	"castelao": ["20261202050327_eead7411-optimized"],
 	"casa_enxaimel": ["20261202043947_980e725b-compressed"],
 	"forja": ["20261202070006_2e5bfb49-optimized"],
 	"poco_vila": ["20261202072350_91231aa7-compressed"],
@@ -99,8 +97,8 @@ var luzes_pulsantes = []
 var clima: ShaderMaterial
 var relva_material: ShaderMaterial
 var ruido = FastNoiseLite.new()
-var topo_interno = PackedFloat32Array()
-var topo_externo = PackedFloat32Array()
+var alturas_interno = PackedFloat32Array()
+var alturas_externo = PackedFloat32Array()
 var nav = AStarGrid2D.new()
 var lotacao = {}
 var grupos = {}
@@ -125,7 +123,7 @@ func _ready():
 	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	nav.update()
 	preparar_arte()
-	gerar_relevo_voxel()
+	gerar_terreno()
 	construir()
 	enviar()
 	gerar_relva()
@@ -261,19 +259,17 @@ void fragment() {
 	f["material_pedra"] = pedra
 	f["pedra"] = BoxMesh.new()
 	f.pedra.material = pedra
-	f["coluna"] = malha_coluna()
+	f["rocha"] = malha_rocha()
+	f.rocha.surface_set_material(0,pedra)
 	f["tufo"] = malha_tufo()
 	recursos["clima"] = mat_clima
 	recursos["formas"] = f
 	recursos["relva"] = criar_material_relva()
-	recursos["biomas"] = {
-		"floresta": material_bioma("chao_grama_floresta",Color("#3a4a38"),Color(0.95,0.96,0.9)),
-		"lama": material_bioma("chao_lama_pedra",Color("#4f4636"),Color(1.0,0.97,0.93)),
-		"cidadela": material_bioma("chao_cidadela_gotica",Color("#58575a"),Color(0.95,0.95,0.98)),
-	}
+	recursos["terreno"] = criar_material_terreno()
 
 # ---------------------------------------------------------------------------
-# Relevo voxel escalonado (MultiMesh por bioma e por bloco, textura triplanar)
+# Terreno contínuo (sem aspeto voxel): malha suave por blocos com mistura de texturas
+# relva queimada / lama / lajes góticas e rocha cinzenta nas encostas, num só ShaderMaterial.
 # ---------------------------------------------------------------------------
 
 func amostra(x:float,z:float)->float:
@@ -285,27 +281,34 @@ func amostra(x:float,z:float)->float:
 		h += smoothstep(117,220,r)*(-22+ruido.get_noise_2d(x,z)*17+5*sin(x*.023+z*.017))
 	if z>=117 and z<=129 and absf(x)>5 and absf(x)<24:
 		h -= 4
+	# Irregularidade orgânica leve fora das estradas e do platô.
+	var fora_estrada = smoothstep(7.0,12.0,minf(absf(x),absf(z)))
+	h += ruido.get_noise_2d(x*3.1+90.0,z*3.1-40.0)*0.35*fora_estrada
 	return lerpf(h,-36,smoothstep(360,420,r))
 
-func quantizar(h:float)->float:
-	return roundf(h/DEGRAU)*DEGRAU
+# Interpolação triangular na grade (a mesma diagonal da malha), sem degraus.
+func altura_grade(x:float,z:float)->float:
+	if absf(x)<=LIMITE_INTERNO and absf(z)<=LIMITE_INTERNO:
+		return interpolar(alturas_interno,N_INTERNO,ESPACO_INTERNO,LIMITE_INTERNO,x,z)
+	return interpolar(alturas_externo,N_EXTERNO,ESPACO_EXTERNO,LIMITE_EXTERNO,x,z)
 
-# Altura do topo do bloco voxel que contém (x, z): é a "y_superficie" usada para posicionar tudo.
-func topo_voxel(x:float,z:float)->float:
-	if absf(x)<LIMITE_INTERNO and absf(z)<LIMITE_INTERNO:
-		var ix = clampi(floori((x+LIMITE_INTERNO)/VOXEL_INTERNO),0,N_INTERNO-1)
-		var iz = clampi(floori((z+LIMITE_INTERNO)/VOXEL_INTERNO),0,N_INTERNO-1)
-		return topo_interno[iz*N_INTERNO+ix]
-	return topo_externo_indice(floori((x+LIMITE_EXTERNO)/VOXEL_EXTERNO),floori((z+LIMITE_EXTERNO)/VOXEL_EXTERNO))
-
-func topo_externo_indice(ix:int,iz:int)->float:
-	return topo_externo[clampi(iz,0,N_EXTERNO-1)*N_EXTERNO+clampi(ix,0,N_EXTERNO-1)]
+func interpolar(dados:PackedFloat32Array,lado:int,espaco:float,limite:float,x:float,z:float)->float:
+	var u = clampf((x+limite)/espaco,0.0,lado-1.001)
+	var v = clampf((z+limite)/espaco,0.0,lado-1.001)
+	var i = floori(u)
+	var j = floori(v)
+	var a = u-i
+	var b = v-j
+	var k = j*lado+i
+	if a+b<=1.0:
+		return dados[k]+a*(dados[k+1]-dados[k])+b*(dados[k+lado]-dados[k])
+	return dados[k+lado+1]+(1.0-a)*(dados[k+lado]-dados[k+lado+1])+(1.0-b)*(dados[k+1]-dados[k+lado+1])
 
 func y_superficie(x:float,z:float)->float:
-	return topo_voxel(x,z)
+	return altura_grade(x,z)
 
 func obter_altura_terreno(x:float,z:float)->float:
-	var h = topo_voxel(x,z)
+	var h = altura_grade(x,z)
 	var r = maxf(absf(x),absf(z))
 	if minf(absf(x),absf(z))<=6 and ((r>=39 and r<=57) or (r>=78 and r<=96)):
 		h += 0.12
@@ -317,43 +320,199 @@ func pe(p:Vector3)->Vector3:
 	p.y = obter_altura_terreno(p.x,p.z)
 	return p
 
-func bioma(x:float,z:float,degrau_lateral:float)->String:
+# Pesos de mistura (r = relva queimada, g = lama/caminho, b = lajes góticas), com ruído orgânico.
+func pesos_solo(x:float,z:float)->Color:
 	var r = maxf(absf(x),absf(z))
-	if r<39.0:
-		return "cidadela"
-	if degrau_lateral>1.2:
-		return "floresta"
-	if r<117.0:
-		return "lama"
-	if minf(absf(x),absf(z))<7.0 and r<135.0:
-		return "lama"
-	return "floresta"
+	var ruido_borda = ruido.get_noise_2d(x*2.3,z*2.3)
+	var pedra = 1.0-smoothstep(36.0,42.0,r+ruido_borda*3.0)
+	var estrada = (1.0-smoothstep(5.0,8.5,minf(absf(x),absf(z))+ruido_borda*1.5))*(1.0-smoothstep(130.0,140.0,r))
+	var vila = 1.0-smoothstep(110.0,122.0,r+ruido_borda*6.0)
+	var manchas = clampf(ruido.get_noise_2d(x*0.9+300.0,z*0.9)*1.6+0.2,0.0,1.0)
+	var lama = maxf(estrada,vila*(1.0-manchas*0.75))*(1.0-pedra)
+	var relva = clampf(1.0-lama-pedra,0.0,1.0)
+	return Color(relva,lama,pedra,1.0)
 
-func malha_coluna()->ArrayMesh:
-	# Caixa unitária sem a face inferior (nunca visível): 10 triângulos por coluna.
+func criar_material_terreno()->ShaderMaterial:
+	var sh = Shader.new()
+	sh.code = """shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+uniform sampler2D tex_relva : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_lama : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_pedra : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec3 tinta_relva : source_color = vec3(0.62, 0.58, 0.46);
+uniform vec3 tinta_lama : source_color = vec3(0.78, 0.72, 0.66);
+uniform vec3 tinta_pedra : source_color = vec3(0.7, 0.68, 0.72);
+uniform vec3 tinta_rocha : source_color = vec3(0.5, 0.49, 0.5);
+uniform float escala = 0.2;
+uniform float geada = 0.0;
+uniform float sangue = 0.0;
+varying vec3 pos_mundo;
+varying vec3 normal_mundo;
+
+void vertex() {
+	pos_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	normal_mundo = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec2 uv = pos_mundo.xz * escala;
+	vec3 relva = texture(tex_relva, uv).rgb * tinta_relva;
+	vec3 lama = texture(tex_lama, uv * 0.85 + vec2(0.31, 0.17)).rgb * tinta_lama;
+	vec3 pedra = texture(tex_pedra, uv * 1.15).rgb * tinta_pedra;
+	vec3 w = max(COLOR.rgb, vec3(0.0));
+	vec3 base = (relva * w.r + lama * w.g + pedra * w.b) / max(w.r + w.g + w.b, 0.001);
+	float encosta = 1.0 - smoothstep(0.6, 0.86, normal_mundo.y);
+	vec2 uv_lado = vec2(pos_mundo.x + pos_mundo.z, pos_mundo.y) * escala * 1.3;
+	vec3 rocha = texture(tex_pedra, uv_lado).rgb * tinta_rocha;
+	base = mix(base, rocha, encosta);
+	float macro = texture(tex_lama, pos_mundo.xz * 0.011).r;
+	base *= mix(0.78, 1.12, macro);
+	base = mix(base, vec3(dot(base, vec3(0.33))) * vec3(0.92, 0.98, 1.06), geada * 0.4);
+	base = mix(base, base * vec3(1.15, 0.7, 0.66), sangue * 0.35);
+	ALBEDO = base;
+	ROUGHNESS = 0.93;
+}"""
+	var mat = ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("tex_relva",carregar_textura("chao_grama_floresta"))
+	mat.set_shader_parameter("tex_lama",carregar_textura("chao_lama_pedra"))
+	mat.set_shader_parameter("tex_pedra",carregar_textura("chao_cidadela_gotica"))
+	return mat
+
+func definir_clima_terreno(geada:float,sangue:float):
+	recursos.terreno.set_shader_parameter("geada",geada)
+	recursos.terreno.set_shader_parameter("sangue",sangue)
+
+func gerar_terreno():
+	alturas_interno.resize(N_INTERNO*N_INTERNO)
+	for j in N_INTERNO:
+		for i in N_INTERNO:
+			alturas_interno[j*N_INTERNO+i] = amostra(i*ESPACO_INTERNO-LIMITE_INTERNO,j*ESPACO_INTERNO-LIMITE_INTERNO)
+	alturas_externo.resize(N_EXTERNO*N_EXTERNO)
+	for j in N_EXTERNO:
+		for i in N_EXTERNO:
+			alturas_externo[j*N_EXTERNO+i] = amostra(i*ESPACO_EXTERNO-LIMITE_EXTERNO,j*ESPACO_EXTERNO-LIMITE_EXTERNO)
+	# Blocos interiores: 4 x 4 blocos de 33 células (66 m).
+	var celulas_interno = N_INTERNO-1
+	var por_bloco = 33
+	for bz in int(celulas_interno/por_bloco):
+		for bx in int(celulas_interno/por_bloco):
+			criar_bloco_terreno(alturas_interno,N_INTERNO,ESPACO_INTERNO,LIMITE_INTERNO,bx*por_bloco,bz*por_bloco,por_bloco,false,ALCANCE_TERRENO_INTERNO)
+	# Blocos exteriores: 15 x 15 blocos de 10 células (60 m), saltando o interior e o que fica além do alcance.
+	var por_bloco_externo = 10
+	for bz in int((N_EXTERNO-1)/por_bloco_externo):
+		for bx in int((N_EXTERNO-1)/por_bloco_externo):
+			var x0 = bx*por_bloco_externo*ESPACO_EXTERNO-LIMITE_EXTERNO
+			var z0 = bz*por_bloco_externo*ESPACO_EXTERNO-LIMITE_EXTERNO
+			var tamanho = por_bloco_externo*ESPACO_EXTERNO
+			var dentro = x0>=-LIMITE_INTERNO+ESPACO_EXTERNO and x0+tamanho<=LIMITE_INTERNO-ESPACO_EXTERNO and z0>=-LIMITE_INTERNO+ESPACO_EXTERNO and z0+tamanho<=LIMITE_INTERNO-ESPACO_EXTERNO
+			var perto = minf(maxf(absf(x0),absf(x0+tamanho)),maxf(absf(z0),absf(z0+tamanho)))
+			if dentro or perto>ALCANCE_TERRENO_MAXIMO:
+				continue
+			criar_bloco_terreno(alturas_externo,N_EXTERNO,ESPACO_EXTERNO,LIMITE_EXTERNO,bx*por_bloco_externo,bz*por_bloco_externo,por_bloco_externo,true,ALCANCE_TERRENO_EXTERNO)
+	# Colisão suave: HeightMapShape3D interior (1 m) e exterior (3 m, rebaixado sob o interior).
+	var externo = HeightMapShape3D.new()
+	externo.map_width = 301
+	externo.map_depth = 301
+	var dados_externo = PackedFloat32Array()
+	dados_externo.resize(301*301)
+	for j in 301:
+		var z = j*3.0-LIMITE_EXTERNO
+		for i in 301:
+			var x = i*3.0-LIMITE_EXTERNO
+			var h = interpolar(alturas_externo,N_EXTERNO,ESPACO_EXTERNO,LIMITE_EXTERNO,x,z)
+			if absf(x)<LIMITE_INTERNO-3 and absf(z)<LIMITE_INTERNO-3:
+				h -= 2.0
+			dados_externo[j*301+i] = h/3.0
+	externo.map_data = dados_externo
+	colisao(externo,Vector3.ZERO).scale = Vector3.ONE*3
+	var lado_interno = int(LIMITE_INTERNO*2)+1
+	var interno = HeightMapShape3D.new()
+	interno.map_width = lado_interno
+	interno.map_depth = lado_interno
+	var dados_interno = PackedFloat32Array()
+	dados_interno.resize(lado_interno*lado_interno)
+	for j in lado_interno:
+		for i in lado_interno:
+			dados_interno[j*lado_interno+i] = interpolar(alturas_interno,N_INTERNO,ESPACO_INTERNO,LIMITE_INTERNO,i-LIMITE_INTERNO,j-LIMITE_INTERNO)
+	interno.map_data = dados_interno
+	colisao(interno,Vector3.ZERO)
+	peca(Vector3(0,-36.65,0),Vector3(5000,1,5000),"161b18",2)
+
+# Um bloco de malha contínua com normais suaves e pesos de mistura por vértice.
+func criar_bloco_terreno(dados:PackedFloat32Array,lado:int,espaco:float,limite:float,i0:int,j0:int,celulas:int,exterior:bool,alcance:float):
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var faces = [
-		[Vector3.UP, Vector3.RIGHT, Vector3.FORWARD],
-		[Vector3.RIGHT, Vector3.UP, Vector3.BACK],
-		[Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
-		[Vector3.BACK, Vector3.RIGHT, Vector3.UP],
-		[Vector3.FORWARD, Vector3.RIGHT, Vector3.DOWN],
-	]
-	for face in faces:
-		var n:Vector3 = face[0]
-		var u:Vector3 = face[1]*0.5
-		var v:Vector3 = face[2]*0.5
-		var c:Vector3 = n*0.5
-		var p0 = c-u-v
-		var p1 = c+u-v
-		var p2 = c+u+v
-		var p3 = c-u+v
-		for q in [[p0,Vector2(0,1)],[p2,Vector2(1,0)],[p1,Vector2(1,1)],[p0,Vector2(0,1)],[p3,Vector2(0,0)],[p2,Vector2(1,0)]]:
-			st.set_normal(n)
-			st.set_uv(q[1])
-			st.add_vertex(q[0])
-	return st.commit()
+	var vertices = celulas+1
+	for dj in vertices:
+		for di in vertices:
+			var i = mini(i0+di,lado-1)
+			var j = mini(j0+dj,lado-1)
+			var x = i*espaco-limite
+			var z = j*espaco-limite
+			var h = dados[j*lado+i]
+			if exterior and absf(x)<=LIMITE_INTERNO and absf(z)<=LIMITE_INTERNO:
+				h -= 0.35
+			var hx = dados[j*lado+mini(i+1,lado-1)]-dados[j*lado+maxi(i-1,0)]
+			var hz = dados[mini(j+1,lado-1)*lado+i]-dados[maxi(j-1,0)*lado+i]
+			st.set_normal(Vector3(-hx,2.0*espaco,-hz).normalized())
+			st.set_color(pesos_solo(x,z))
+			st.set_uv(Vector2(x,z))
+			st.add_vertex(Vector3(x,h,z))
+	for dj in celulas:
+		for di in celulas:
+			var cx = (i0+di+0.5)*espaco-limite
+			var cz = (j0+dj+0.5)*espaco-limite
+			if exterior and absf(cx)<LIMITE_INTERNO-espaco and absf(cz)<LIMITE_INTERNO-espaco:
+				continue
+			if exterior and maxf(absf(cx),absf(cz))>ALCANCE_TERRENO_MAXIMO:
+				continue
+			var a = dj*vertices+di
+			var b = a+1
+			var c = a+vertices
+			var d = c+1
+			# Mesma diagonal (b-c) da função interpolar(); ordem horária = face para cima.
+			st.add_index(a)
+			st.add_index(b)
+			st.add_index(c)
+			st.add_index(b)
+			st.add_index(d)
+			st.add_index(c)
+	var malha = st.commit()
+	if malha.get_surface_count()==0:
+		return
+	var mi = MeshInstance3D.new()
+	mi.name = "Terreno_"+str(i0)+"_"+str(j0)
+	mi.mesh = malha
+	mi.material_override = recursos.terreno
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = alcance
+	mi.visibility_range_end_margin = 10.0
+	add_child(mi)
+
+# Rocha orgânica (esfera achatada de poucos polígonos) em vez de cubos.
+func malha_rocha()->ArrayMesh:
+	var esfera = SphereMesh.new()
+	esfera.radius = 0.5
+	esfera.height = 1.0
+	esfera.radial_segments = 7
+	esfera.rings = 4
+	var st = SurfaceTool.new()
+	st.create_from(esfera,0)
+	var malha = st.commit()
+	var arrays = malha.surface_get_arrays(0)
+	var vertices:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for k in vertices.size():
+		var v = vertices[k]
+		var deforma = 0.82+0.3*absf(sin(v.x*11.0+v.z*7.0+v.y*5.0))
+		vertices[k] = Vector3(v.x*deforma,v.y*0.75*deforma,v.z*deforma)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var resultado = ArrayMesh.new()
+	resultado.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var st2 = SurfaceTool.new()
+	st2.create_from(resultado,0)
+	st2.generate_normals()
+	return st2.commit()
 
 # Procura a textura pelo nome do projeto ou pelos nomes originais do upload (IMG_*.jpeg).
 func carregar_textura(nome:String)->Texture2D:
@@ -385,196 +544,6 @@ func textura_reduzida(caminho:String,lado_maximo:int)->Texture2D:
 	img.resize(maxi(1,roundi(img.get_width()*fator)),maxi(1,roundi(img.get_height()*fator)),Image.INTERPOLATE_BILINEAR)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
-
-func material_bioma(nome_textura:String,cor_reserva:Color,tinta:Color)->StandardMaterial3D:
-	var m = StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.95
-	m.metallic_specular = 0.06
-	var tex = carregar_textura(nome_textura)
-	if tex:
-		m.albedo_texture = tex
-		m.albedo_color = tinta
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_triplanar_sharpness = 4.0
-		m.uv1_scale = Vector3.ONE*0.22
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	else:
-		m.albedo_texture = recursos.formas.bloco.material.albedo_texture
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		m.albedo_color = cor_reserva
-	return m
-
-func gerar_relevo_voxel():
-	topo_interno.resize(N_INTERNO*N_INTERNO)
-	for iz in N_INTERNO:
-		var cz = -LIMITE_INTERNO+(iz+0.5)*VOXEL_INTERNO
-		for ix in N_INTERNO:
-			var cx = -LIMITE_INTERNO+(ix+0.5)*VOXEL_INTERNO
-			topo_interno[iz*N_INTERNO+ix] = quantizar(amostra(cx,cz))
-	topo_externo.resize(N_EXTERNO*N_EXTERNO)
-	for iz in N_EXTERNO:
-		var cz = -LIMITE_EXTERNO+(iz+0.5)*VOXEL_EXTERNO
-		for ix in N_EXTERNO:
-			var cx = -LIMITE_EXTERNO+(ix+0.5)*VOXEL_EXTERNO
-			topo_externo[iz*N_EXTERNO+ix] = quantizar(amostra(cx,cz))
-
-	# Os dados das instâncias vão direto para PackedFloat32Array (12 floats de transform + 4 de cor),
-	# por bloco e por bioma: sem milhares de Arrays temporários e com culling por bloco.
-	var por_bloco_interno = 33
-	var blocos_internos = int(N_INTERNO/por_bloco_interno)
-	for bz in blocos_internos:
-		for bx in blocos_internos:
-			var floresta_dados = PackedFloat32Array()
-			var lama_dados = PackedFloat32Array()
-			var cidadela_dados = PackedFloat32Array()
-			for iz in range(bz*por_bloco_interno,(bz+1)*por_bloco_interno):
-				for ix in range(bx*por_bloco_interno,(bx+1)*por_bloco_interno):
-					var registro = coluna_interna(ix,iz)
-					match int(registro[16]):
-						0:
-							floresta_dados.append_array(registro.slice(0,16))
-						1:
-							lama_dados.append_array(registro.slice(0,16))
-						2:
-							cidadela_dados.append_array(registro.slice(0,16))
-			var centro = Vector3(-LIMITE_INTERNO+(bx+0.5)*por_bloco_interno*VOXEL_INTERNO,0,-LIMITE_INTERNO+(bz+0.5)*por_bloco_interno*VOXEL_INTERNO)
-			criar_bloco_relevo(floresta_dados,0,centro,ALCANCE_RELEVO_INTERNO)
-			criar_bloco_relevo(lama_dados,1,centro,ALCANCE_RELEVO_INTERNO)
-			criar_bloco_relevo(cidadela_dados,2,centro,ALCANCE_RELEVO_INTERNO)
-	var por_bloco_externo = 10
-	var blocos_externos = int(N_EXTERNO/por_bloco_externo)
-	for bz in blocos_externos:
-		for bx in blocos_externos:
-			var floresta_dados = PackedFloat32Array()
-			var lama_dados = PackedFloat32Array()
-			for iz in range(bz*por_bloco_externo,(bz+1)*por_bloco_externo):
-				for ix in range(bx*por_bloco_externo,(bx+1)*por_bloco_externo):
-					var cx = -LIMITE_EXTERNO+(ix+0.5)*VOXEL_EXTERNO
-					var cz = -LIMITE_EXTERNO+(iz+0.5)*VOXEL_EXTERNO
-					if absf(cx)<LIMITE_INTERNO and absf(cz)<LIMITE_INTERNO:
-						continue
-					if maxf(absf(cx),absf(cz))>ALCANCE_VOXEL:
-						continue
-					var registro = coluna_externa(ix,iz)
-					if registro.is_empty():
-						continue
-					if int(registro[16])==1:
-						lama_dados.append_array(registro.slice(0,16))
-					else:
-						floresta_dados.append_array(registro.slice(0,16))
-			var centro = Vector3(-LIMITE_EXTERNO+(bx+0.5)*por_bloco_externo*VOXEL_EXTERNO,0,-LIMITE_EXTERNO+(bz+0.5)*por_bloco_externo*VOXEL_EXTERNO)
-			criar_bloco_relevo(floresta_dados,0,centro,ALCANCE_RELEVO_EXTERNO)
-			criar_bloco_relevo(lama_dados,1,centro,ALCANCE_RELEVO_EXTERNO)
-
-	# Colisão: dois HeightMapShape3D gerados a partir dos topos voxel
-	# (bordas dos degraus viram rampas curtas para o CharacterBody3D subir).
-	var externo = HeightMapShape3D.new()
-	externo.map_width = 301
-	externo.map_depth = 301
-	var dados_externo = PackedFloat32Array()
-	dados_externo.resize(301*301)
-	for j in 301:
-		var z = j*3.0-LIMITE_EXTERNO
-		var iz_a = floori((z-0.5+LIMITE_EXTERNO)/VOXEL_EXTERNO)
-		var iz_b = floori((z+0.5+LIMITE_EXTERNO)/VOXEL_EXTERNO)
-		for i in 301:
-			var x = i*3.0-LIMITE_EXTERNO
-			var ix_a = floori((x-0.5+LIMITE_EXTERNO)/VOXEL_EXTERNO)
-			var ix_b = floori((x+0.5+LIMITE_EXTERNO)/VOXEL_EXTERNO)
-			var h = maxf(maxf(topo_externo_indice(ix_a,iz_a),topo_externo_indice(ix_b,iz_a)),
-				maxf(topo_externo_indice(ix_a,iz_b),topo_externo_indice(ix_b,iz_b)))
-			if absf(x)<LIMITE_INTERNO-3 and absf(z)<LIMITE_INTERNO-3:
-				h -= 2.0
-			dados_externo[j*301+i] = h/3.0
-	externo.map_data = dados_externo
-	colisao(externo,Vector3.ZERO).scale = Vector3.ONE*3
-	var lado_interno = int(LIMITE_INTERNO*2)+1
-	var indices_a = PackedInt32Array()
-	var indices_b = PackedInt32Array()
-	indices_a.resize(lado_interno)
-	indices_b.resize(lado_interno)
-	for i in lado_interno:
-		var x = i-LIMITE_INTERNO
-		indices_a[i] = clampi(floori((x-0.25+LIMITE_INTERNO)/VOXEL_INTERNO),0,N_INTERNO-1)
-		indices_b[i] = clampi(floori((x+0.25+LIMITE_INTERNO)/VOXEL_INTERNO),0,N_INTERNO-1)
-	var interno = HeightMapShape3D.new()
-	interno.map_width = lado_interno
-	interno.map_depth = lado_interno
-	var dados_interno = PackedFloat32Array()
-	dados_interno.resize(lado_interno*lado_interno)
-	for j in lado_interno:
-		var linha_a = indices_a[j]*N_INTERNO
-		var linha_b = indices_b[j]*N_INTERNO
-		for i in lado_interno:
-			var xa = indices_a[i]
-			var xb = indices_b[i]
-			dados_interno[j*lado_interno+i] = maxf(maxf(topo_interno[linha_a+xa],topo_interno[linha_a+xb]),
-				maxf(topo_interno[linha_b+xa],topo_interno[linha_b+xb]))
-	interno.map_data = dados_interno
-	colisao(interno,Vector3.ZERO)
-	peca(Vector3(0,-36.65,0),Vector3(5000,1,5000),"1c241f",2)
-
-func criar_bloco_relevo(dados:PackedFloat32Array,indice_bioma:int,centro:Vector3,alcance:float):
-	if dados.is_empty():
-		return
-	var mm = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = recursos.formas.coluna
-	mm.instance_count = int(dados.size()/16)
-	mm.buffer = dados
-	var mmi = MultiMeshInstance3D.new()
-	mmi.name = "Relevo_"+BIOMAS[indice_bioma]+"_"+str(int(centro.x))+"_"+str(int(centro.z))
-	mmi.multimesh = mm
-	mmi.material_override = recursos.biomas[BIOMAS[indice_bioma]]
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.visibility_range_end = alcance
-	mmi.visibility_range_end_margin = 10.0
-	add_child(mmi)
-
-# Devolve 17 floats: 12 de transform, 4 de cor e o índice do bioma.
-func coluna_interna(ix:int,iz:int)->PackedFloat32Array:
-	var topo = topo_interno[iz*N_INTERNO+ix]
-	var menor = topo
-	if ix>0:
-		menor = minf(menor,topo_interno[iz*N_INTERNO+ix-1])
-	if ix<N_INTERNO-1:
-		menor = minf(menor,topo_interno[iz*N_INTERNO+ix+1])
-	if iz>0:
-		menor = minf(menor,topo_interno[(iz-1)*N_INTERNO+ix])
-	if iz<N_INTERNO-1:
-		menor = minf(menor,topo_interno[(iz+1)*N_INTERNO+ix])
-	if ix==0 or iz==0 or ix==N_INTERNO-1 or iz==N_INTERNO-1:
-		menor = minf(menor,topo-6.0)
-	var cx = -LIMITE_INTERNO+(ix+0.5)*VOXEL_INTERNO
-	var cz = -LIMITE_INTERNO+(iz+0.5)*VOXEL_INTERNO
-	return registro_coluna(cx,cz,VOXEL_INTERNO,topo,menor)
-
-func coluna_externa(ix:int,iz:int)->PackedFloat32Array:
-	var topo = topo_externo_indice(ix,iz)
-	if topo<-35.0:
-		return PackedFloat32Array()
-	var menor = topo
-	menor = minf(menor,topo_externo_indice(ix-1,iz))
-	menor = minf(menor,topo_externo_indice(ix+1,iz))
-	menor = minf(menor,topo_externo_indice(ix,iz-1))
-	menor = minf(menor,topo_externo_indice(ix,iz+1))
-	var cx = -LIMITE_EXTERNO+(ix+0.5)*VOXEL_EXTERNO
-	var cz = -LIMITE_EXTERNO+(iz+0.5)*VOXEL_EXTERNO
-	return registro_coluna(cx,cz,VOXEL_EXTERNO,topo,menor)
-
-func registro_coluna(cx:float,cz:float,tamanho:float,topo:float,menor:float)->PackedFloat32Array:
-	var base = maxf(menor-DEGRAU,FUNDO_MINIMO)
-	var altura = maxf(topo-base,DEGRAU)
-	var indice_bioma = BIOMAS.find(bioma(cx,cz,topo-menor))
-	var variacao = 0.9+0.1*float(posmod(int(cx*7.0+cz*13.0),11))/10.0
-	if topo-menor>1.2:
-		variacao *= 0.8
-	return PackedFloat32Array([tamanho,0.0,0.0,cx, 0.0,altura,0.0,topo-altura*0.5, 0.0,0.0,tamanho,cz,
-		variacao,variacao,variacao,1.0, float(indice_bioma)])
 
 # ---------------------------------------------------------------------------
 # Utilidades de construção procedural (muralhas, portões, peças de apoio)
@@ -731,7 +700,7 @@ func ajustar_material(mat:Material)->Material:
 func preparar_malhas(modelo:Node3D,nome:String):
 	var sombra = CATALOGO[nome].sombra
 	for mi:MeshInstance3D in malhas_do_modelo(modelo):
-		mi.visibility_range_end = ALCANCE_VISIBILIDADE
+		mi.visibility_range_end = float(CATALOGO[nome].get("alcance",ALCANCE_VISIBILIDADE))
 		mi.visibility_range_end_margin = 4.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if sombra:
@@ -750,7 +719,7 @@ func preparar_malhas(modelo:Node3D,nome:String):
 			if sobreposto and not sobreposto.has_meta("oakhaven_ajustado"):
 				mi.set_surface_override_material(s,ajustar_material(sobreposto))
 
-# Instancia um .glb na altura exata do bloco voxel (y_superficie) ou numa altura forçada.
+# Instancia um .glb assente na altura exata do terreno (y_superficie) ou numa altura forçada.
 # Retorna null se o modelo não existe em res://modelos/ (o chamador usa a peça procedural).
 func instanciar_modelo(nome:String,p:Vector3,giro:=0.0,largura:=0.0,altura_forcada:=INF)->Node3D:
 	var cena = carregar_cena(nome)
@@ -999,7 +968,7 @@ func construir():
 	caixa(Vector3(0,-.01,123.5),Vector3(10,.2,15))
 	peca(Vector3(0,-1.6,123),Vector3(48,.18,12),"12332c")
 	for p:Vector3 in ROCHA:
-		peca(pe(p)+Vector3.UP*.6,Vector3(2.5,1.2,2),"4a4f48")
+		peca(pe(p)+Vector3.UP*.4,Vector3(2.8,1.6,2.3),"4a4f48",1,0.0,0.0,"rocha")
 	defesas_portao_principal()
 	teleportes()
 	altares_cinzas()
@@ -1008,6 +977,7 @@ func construir():
 	poco_vila()
 	pinheiros()
 	arena_teresa()
+	rochas_dispersas()
 	var lamp = pe(LAMPIAO)
 	peca(lamp+Vector3.UP*.5,Vector3(1,1,1),"3d2c22",0)
 	peca(lamp+Vector3.UP*1.1,Vector3(.65,.45,.65),"c97a26",0)
@@ -1160,6 +1130,29 @@ func poco_vila():
 	pontos_npc[0].append(pe(p+Vector3(1.8,0,1.8)))
 	pontos_npc[0].append(pe(p+Vector3(-1.8,0,1.6)))
 
+# Rochas orgânicas espalhadas na orla da floresta e nas encostas (visuais, agrupadas por bloco).
+func rochas_dispersas():
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 4413
+	var colocadas = 0
+	var tentativas = 0
+	while colocadas<60 and tentativas<500:
+		tentativas += 1
+		var x = rng.randf_range(-200.0,200.0)
+		var z = rng.randf_range(-200.0,200.0)
+		var r = maxf(absf(x),absf(z))
+		var tamanho = rng.randf_range(0.8,2.6)
+		var giro = rng.randf_range(-PI,PI)
+		if r<45.0 or minf(absf(x),absf(z))<9.0:
+			continue
+		if r<117.0 and rng.randf()>0.25:
+			continue
+		if ocupado(x,z):
+			continue
+		var p = pe(Vector3(x,0,z))
+		peca(p+Vector3.UP*tamanho*0.22,Vector3(tamanho,tamanho*0.7,tamanho*0.85),"4a4f48",1,giro,0.0,"rocha")
+		colocadas += 1
+
 # Pinheiros mortos (apenas visuais, sem colisão) na orla da floresta externa.
 func pinheiros():
 	if not modelo_disponivel("pinheiro_morto"):
@@ -1181,7 +1174,7 @@ func pinheiros():
 		instanciar_modelo("pinheiro_morto",p,rng.randf_range(-PI,PI),largura)
 		colocados += 1
 
-# Arena Secreta da Teresa: plataforma suspensa acessível só pelos teleportes.
+# Arena Secreta (evento do Dia 13: vampiro alado): plataforma suspensa acessível só pelos teleportes.
 func arena_teresa():
 	var lado = 34.0
 	peca(ARENA-Vector3.UP*.5,Vector3(lado,1,lado),"3b3540",2)
@@ -1286,7 +1279,7 @@ func gerar_relva():
 					continue
 				if ocupado(x,z):
 					continue
-				var topo = topo_voxel(x,z)
+				var topo = y_superficie(x,z)
 				if topo<-30.0:
 					continue
 				var c = cos(giro)*escala
