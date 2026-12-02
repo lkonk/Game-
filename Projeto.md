@@ -15,14 +15,19 @@
 - **Setor 3 (Epicentro / Topo Elevado da Cidadela):** Platô elevado revestido com lajes góticas nobres, contendo exclusivamente o **Castelão da Cidadela** e a **Capela Gótica**.
 
 ## 3. Estrutura de Arquivos (`res://`)
-- `res://modelos/` -> `castelao.glb`, `capela.glb`, `casa_enxaimel.glb`, `forja.glb`, `portao_fortaleza.glb`, `muralha.glb`, `pinheiro_morto.glb`
-- `res://texturas/` -> `chao_grama_floresta.png`, `chao_lama_pedra.png`, `chao_cidadela_gotica.png`
-- `res://sprites/` -> `personagens_dark_fantasy.png` (4 níveis de evolução do Vigia), `npcs_dark_fantasy.png`, `inimigos_peste.png`, `chefe_arcebispo.png` (Dia 13 - Lua de Sangue, escala 2.0x), `chefe_carcereiro.png` (escala 2.2x) e `chefe_teresa.png` (escala 1.8x)
-- `res://vfx/` -> `efeitos_combate_dark.png` (rastros de espada, esporos, fumaça e círculos rúnicos)
-- `res://scripts/` -> `terreno_voxel.gd`, `jogador.gd`, `game_manager.gd`
+Modelos 3D exclusivos gerados no Hunyuan 3D (`hy3d.tencent.ai`, ~37k–50k triângulos, PBR embutido) a partir das artes conceituais. O pacote *Medieval Village* foi descartado.
+- `res://modelos/` -> catálogo esperado: `castelao.glb`, `capela.glb` (Setor 3); `forja.glb`, `posto_medico.glb`, `portao_fortaleza.glb`, `muralha.glb`, `torre_vigia.glb` (Setor 2); `casa_enxaimel.glb`, `poco_vila.glb` (Setor 1); `teleporte.glb`, `altar_cinzas.glb`, `pinheiro_morto.glb` (sistemas especiais / floresta).
+  - **Presentes no repositório:** `casa_enxaimel.glb`, `forja.glb`, `poco_vila.glb` (descompactados de `EXT_meshopt_compression` para importar no Godot sem extensão extra).
+  - Modelos ausentes são substituídos automaticamente por peças voxel procedurais em `terreno_voxel.gd`; basta soltar o `.glb` com o nome do catálogo em `res://modelos/`.
+- `res://texturas/` -> `chao_grama_floresta.jpeg`, `chao_lama_pedra.jpeg`, `chao_cidadela_gotica.jpeg` (aceita também `.png`).
+- `res://sprites/` -> `personagens_dark_fantasy.jpeg` (4 níveis de armadura do Vigia, linhas 0–3), `npcs_dark_fantasy.jpeg`, `inimigos_peste.jpeg`, `chefe_arcebispo.jpeg` (Dia 13 - Lua de Sangue, escala 2.0x), `chefe_carcereiro.jpeg` (escala 2.2x) e `chefe_teresa.jpeg` (escala 1.8x, Arena Secreta). Fundo cinza neutro removido por shader.
+- `res://vfx/` -> `efeitos_combate_dark.jpeg` (opcional; grade 4x4 de rastros de espada, esporos, fumaça e círculos rúnicos).
+- Scripts na raiz: `terreno_voxel.gd`, `jogador.gd`, `game_manager.gd`.
 
 ## 4. Regras Obrigatórias de Código (GDScript)
-1. **Colisão 3D Física Real:** Usar `create_trimesh_collision()` nas construções `.glb` principais e `CharacterBody3D` nas entidades. Árvores distantes não usam colisão trimesh para preservar 60 FPS.
+1. **Colisão 3D Leve:** Nunca usar `create_trimesh_collision()` nos `.glb` (~50k triângulos). Cada construção recebe `StaticBody3D` + `CollisionShape3D` com `BoxShape3D` calculado pela AABB do modelo instanciado. `pinheiro_morto.glb` não tem colisão. Todo `MeshInstance3D` de modelo usa `visibility_range_end = 95.0`. Entidades usam `CharacterBody3D`.
 2. **Sintaxe Segura:** Nunca usar operadores ternários em uma única linha (`a if cond else b`); usar sempre blocos `if / else` explícitos.
 3. **Sem Abreviações:** Sempre entregar scripts completos e funcionais, sem omitir trechos com `...`.
-4. **Iluminação e Pós-Processamento:** `WorldEnvironment` com Fog escuro (`#141619`), Glow/Bloom suave (`0.45`), Tonemap ACES e `GPUParticles3D` de cinzas negras constantes. No Dia 13, ativar iluminação vermelha da Lua de Sangue.
+4. **Materiais `.glb`:** Ao instanciar, forçar `roughness = 0.92`, `metallic_specular = 0.08` e `albedo_color = Color(0.55, 0.53, 0.56)` (o Hunyuan exporta `specularColorFactor = 2.0`).
+5. **Iluminação e Pós-Processamento:** `WorldEnvironment` com Fog escuro (`#141619`), Glow/Bloom suave (`0.45`), Tonemap ACES e `GPUParticles3D` de cinzas negras constantes. No Dia 13, ativar iluminação vermelha da Lua de Sangue. Pós-processamento em `CanvasLayer` + `ColorRect` (`MOUSE_FILTER_IGNORE`): vinheta, dessaturação fria, grão de cinzas e `blood_moon_factor`.
+6. **Terreno:** Relevo voxel escalonado em `MultiMeshInstance3D` (1 draw call por bioma) com textura triplanar (`uv1_triplanar`); construções posicionadas na `y_superficie` do bloco.
