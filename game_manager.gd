@@ -15,11 +15,13 @@ const VENTO_HZ = 22050.0
 
 const SHADER_POS = """shader_type canvas_item;
 uniform sampler2D tela : hint_screen_texture, filter_linear;
-uniform float vinheta = 0.62;
-uniform float dessaturacao = 0.38;
-uniform float grao = 0.055;
+uniform float vinheta = 0.55;
+uniform float dessaturacao = 0.22;
+uniform float contraste = 1.12;
+uniform float gama = 1.08;
+uniform float grao = 0.04;
 uniform float blood_moon_factor = 0.0;
-uniform vec3 tom_frio : source_color = vec3(0.86, 0.92, 1.0);
+uniform vec3 tom_frio : source_color = vec3(0.9, 0.95, 1.0);
 
 float ruido(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -28,21 +30,29 @@ float ruido(vec2 p) {
 void fragment() {
 	vec3 c = texture(tela, SCREEN_UV).rgb;
 	float lum = dot(c, vec3(0.299, 0.587, 0.114));
+	// Dessaturação fria cadavérica sem lavar: contraste em torno do meio-tom escuro e gama > 1.
 	c = mix(c, vec3(lum), dessaturacao);
+	c = clamp((c - vec3(0.32)) * contraste + vec3(0.32), vec3(0.0), vec3(1.0));
+	c = pow(c, vec3(gama));
 	c *= tom_frio;
-	vec3 sangue = vec3(lum * 1.3, lum * 0.26, lum * 0.22);
-	c = mix(c, sangue, blood_moon_factor * 0.55);
+	vec3 sangue = vec3(lum * 1.15, lum * 0.22, lum * 0.2);
+	c = mix(c, sangue, blood_moon_factor * 0.5);
 	float raio = length(SCREEN_UV - vec2(0.5)) * 1.35;
-	float centro = 1.0 - smoothstep(0.2, 0.85, raio);
+	float centro = 1.0 - smoothstep(0.25, 0.9, raio);
 	c *= mix(1.0 - vinheta, 1.0, centro);
-	c = mix(c, c * vec3(1.0, 0.32, 0.28), blood_moon_factor * (1.0 - centro) * 0.6);
+	c = mix(c, c * vec3(1.0, 0.3, 0.26), blood_moon_factor * (1.0 - centro) * 0.6);
+	// Grão multiplicativo: não acinzenta os pretos.
 	float g = ruido(floor(FRAGCOORD.xy * 0.5) + floor(TIME * 24.0) * vec2(17.0, 31.0)) - 0.5;
-	c += g * grao;
+	c *= 1.0 + g * grao * 2.0;
+	// Cinzas escuras a cair.
 	vec2 celula = floor((SCREEN_UV + vec2(TIME * 0.006, -TIME * 0.03)) * vec2(90.0, 50.0));
 	float floco = step(0.997, ruido(celula));
-	c = mix(c, vec3(0.55, 0.53, 0.5), floco * 0.35);
+	c = mix(c, vec3(0.07, 0.065, 0.06), floco * 0.55);
 	COLOR = vec4(c, 1.0);
 }"""
+
+static var sons_partilhados = {}
+static var malha_espinho: CylinderMesh
 
 var terra:Mundo
 var jogador:Heroi
@@ -181,7 +191,7 @@ func _ready():
 	cam.current = true
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	cam.fov = 50
-	cam.far = 320
+	cam.far = 270
 	sol.shadow_enabled = true
 	sol.directional_shadow_max_distance = 32
 	jogador.terreno = terra
@@ -281,9 +291,9 @@ func atualizar_pos_processo(dt:float):
 	alvo = maxf(alvo,critico*0.85)
 	fator_sangue = lerpf(fator_sangue,alvo,1.0-exp(-2.5*dt))
 	pos_material.set_shader_parameter("blood_moon_factor",fator_sangue)
-	var frio = 0.38
+	var frio = 0.22
 	if noite:
-		frio = 0.5
+		frio = 0.32
 	pos_material.set_shader_parameter("dessaturacao",frio)
 
 func atualizar_vento_global():
@@ -504,8 +514,25 @@ func viajar_arena():
 
 func sair_arena():
 	for a in chefes:
-		a.s.queue_free()
+		if is_instance_valid(a.s):
+			a.s.queue_free()
+	var havia_chefe = not chefes.is_empty()
 	chefes.clear()
+	if havia_chefe:
+		Heroi.liberar_folha("chefe_teresa")
+
+# Liberta a folha de um chefe quando nenhum ator vivo a usa (poupa ~5 MB por folha).
+func liberar_folha_se_sem_uso(tipo:String):
+	var folhas_chefes = {"Carcereiro":"chefe_carcereiro","Arcebispo":"chefe_arcebispo","Teresa":"chefe_teresa"}
+	if not folhas_chefes.has(tipo):
+		return
+	for e in inimigos:
+		if e.tipo==tipo:
+			return
+	for e in chefes:
+		if e.tipo==tipo:
+			return
+	Heroi.liberar_folha(folhas_chefes[tipo])
 
 func interagir_altar_cinzas():
 	tela("altar","Altar de Cinzas · Cinzas: %d" % cinzas)
@@ -738,14 +765,19 @@ func instalar(id:int):
 	var g = terra.portoes[id]
 	var p:Vector3 = g.p+g.n*3
 	var l = Vector3(g.n.z,0,-g.n.x)
-	var mesh = CylinderMesh.new()
-	mesh.top_radius = 0
-	mesh.bottom_radius = .2
-	mesh.height = .85
-	mesh.radial_segments = 5
+	if malha_espinho==null:
+		malha_espinho = CylinderMesh.new()
+		malha_espinho.top_radius = 0
+		malha_espinho.bottom_radius = .2
+		malha_espinho.height = .85
+		malha_espinho.radial_segments = 5
+		var mat_espinho = StandardMaterial3D.new()
+		mat_espinho.albedo_color = Color("#3a332c")
+		mat_espinho.roughness = 0.9
+		malha_espinho.material = mat_espinho
 	var m = MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.mesh = mesh
+	m.mesh = malha_espinho
 	m.instance_count = 12
 	for i in 12:
 		m.set_instance_transform(i,Transform3D(Basis(),l*(i%6-2.5)*.95+g.n*floori(i/6.0)+Vector3.UP*.42))
@@ -817,6 +849,7 @@ func ferir(a:Dictionary,dano:int):
 			if a.classe==3:
 				notificar("%s tombou! +10 cinzas." % a.tipo)
 		a.s.queue_free()
+		liberar_folha_se_sem_uso(a.tipo)
 
 func golpear():
 	tocar("corte")
@@ -1032,6 +1065,7 @@ func defesa_tick(dt:float):
 				a.ataque_t = .4
 				var f = MeshInstance3D.new()
 				f.mesh = terra.formas.bloco
+				f.material_override = terra.formas.madeira
 				f.scale = Vector3(.08,.08,.85)
 				add_child(f)
 				f.position = a.p+Vector3.UP
@@ -1101,46 +1135,106 @@ func amanhecer():
 func finalizar(t:String):
 	estado = "fim"
 	tela("fim",t)
-	opcao("Novo jogo",get_tree().reload_current_scene)
+	opcao("Novo jogo",reiniciar)
 
+# Reinício limpo: liberta atores, flechas, chefes e áudio antes de recarregar a cena.
+func reiniciar():
+	limpar_estado()
+	get_tree().call_deferred("reload_current_scene")
+
+func limpar_estado():
+	set_physics_process(false)
+	set_process(false)
+	sair_arena()
+	for lista_atores in [inimigos,guardas,moradores]:
+		for a in lista_atores:
+			if is_instance_valid(a.s):
+				a.s.queue_free()
+		lista_atores.clear()
+	for f in flechas:
+		if is_instance_valid(f[0]):
+			f[0].queue_free()
+	flechas.clear()
+	for id in espinhos:
+		if is_instance_valid(espinhos[id]):
+			espinhos[id].queue_free()
+	espinhos.clear()
+	for nome in ["chefe_teresa","chefe_carcereiro","chefe_arcebispo"]:
+		Heroi.liberar_folha(nome)
+	parar_audio()
+
+# Paletas Dark Fantasy (1349): céu de cinza, névoa escura e luz fria; nada de branco lavado.
 func clima():
 	var est = mini(3,floori((dia-1)/4.0))
 	terra.clima.set_shader_parameter("clima_intensidade",float(est>0))
 	terra.clima.set_shader_parameter("geada_fator",float(est==2))
 	terra.clima.set_shader_parameter("cinza_sangue_fator",float(est==3))
-	var cor = Color("#b0a28a")
-	sol.light_color = Color("#ffe0ac")
-	sol.light_energy = 1.05
+	var ceu = Color("#45474a")
+	var nevoa = Color("#3a3e3d")
+	var ambiente_cor = Color("#565a58")
+	var energia_ambiente = 0.38
+	var densidade = 0.011
+	sol.light_color = Color("#d8cdb6")
+	sol.light_energy = 0.95
 	if est==1:
-		cor = Color("#8d9987")
+		ceu = Color("#3b4238")
+		nevoa = Color("#363e2f")
+		ambiente_cor = Color("#4d5646")
+		densidade = 0.016
+		sol.light_color = Color("#c9c7a4")
 	if est==2:
-		cor = Color("#a1b5c2")
+		ceu = Color("#434d55")
+		nevoa = Color("#39434a")
+		ambiente_cor = Color("#55606a")
+		densidade = 0.013
+		sol.light_color = Color("#c4d0dc")
 	if noite:
-		cor = Color("#141619")
-		sol.light_color = Color("#99b9de")
-		sol.light_energy = .45
+		ceu = Color("#0b0d10")
+		nevoa = Color("#141619")
+		ambiente_cor = Color("#1f2836")
+		energia_ambiente = 0.34
+		densidade = 0.014
+		sol.light_color = Color("#7b90b4")
+		sol.light_energy = 0.32
 	if est==3:
-		cor = Color("#501b24")
-		sol.light_color = Color("#fa6351")
+		ceu = Color("#2e1416")
+		nevoa = Color("#3a1518")
+		ambiente_cor = Color("#4a2224")
+		densidade = 0.015
+		sol.light_color = Color("#c0563f")
+		sol.light_energy = 0.8
+		if noite:
+			ceu = Color("#1a0507")
+			nevoa = Color("#3b0c10")
+			ambiente_cor = Color("#3a1214")
+			energia_ambiente = 0.36
+			sol.light_color = Color("#c22a1e")
+			sol.light_energy = 0.55
+	sol.shadow_opacity = 0.85
 	ambiente.background_mode = Environment.BG_COLOR
-	ambiente.background_color = cor
+	ambiente.background_color = ceu
 	ambiente.fog_enabled = true
-	ambiente.fog_density = .009+float(est==1)*.008
-	ambiente.fog_light_color = cor
-	ambiente.fog_height_density = .08
+	ambiente.fog_density = densidade
+	ambiente.fog_light_color = nevoa
+	ambiente.fog_light_energy = 0.7
+	ambiente.fog_sun_scatter = 0.0
+	ambiente.fog_height_density = 0.02
 	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	ambiente.ambient_light_color = cor.lightened(.32)
-	ambiente.ambient_light_energy = .85
+	ambiente.ambient_light_color = ambiente_cor
+	ambiente.ambient_light_energy = energia_ambiente
 	ambiente.tonemap_mode = Environment.TONE_MAPPER_ACES
+	ambiente.tonemap_exposure = 1.05
 	ambiente.glow_enabled = true
 	ambiente.glow_intensity = 0.45
-	ambiente.glow_bloom = 0.1
+	ambiente.glow_bloom = 0.0
+	ambiente.glow_hdr_threshold = 1.0
+	ambiente.adjustment_enabled = false
 	particulas.emitting = true
-	particulas.color = Color("#2a2724")
+	particulas.color = Color("#1c1a18")
 	if est==1:
-		particulas.color = Color("#bccc81")
+		particulas.color = Color("#59603f")
 	if est==3:
-		particulas.color = Color("#ff9859")
+		particulas.color = Color("#a8452c")
 	atualizar_vento_global()
 	var faixa = ""
 	if noite:
@@ -1236,8 +1330,11 @@ func passada(piso:bool):
 func preparar_audio():
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 731
-	for nome in ["vento","grilos","uivo","pedra","terra","rangido","batida","corte","impacto","portal","forja","sino","trombeta","fera0","fera1","fera2","fera3"]:
-		som_cache[nome] = sintetizar(nome,rng)
+	# Os sons sintetizados ficam em cache estática: reiniciar a partida não os volta a gerar.
+	if sons_partilhados.is_empty():
+		for nome in ["grilos","uivo","pedra","terra","rangido","batida","corte","impacto","portal","forja","sino","trombeta","fera0","fera1","fera2","fera3"]:
+			sons_partilhados[nome] = sintetizar(nome,rng)
+	som_cache = sons_partilhados
 	add_child(trilha)
 	trilha.volume_db = -21
 	var gerador = AudioStreamGenerator.new()
@@ -1363,6 +1460,9 @@ func tocar(nome:String):
 	canal.play()
 
 func _exit_tree():
+	parar_audio()
+
+func parar_audio():
 	for canal in canais:
 		if is_instance_valid(canal):
 			canal.stop()
@@ -1373,7 +1473,6 @@ func _exit_tree():
 	if is_instance_valid(vento_audio):
 		vento_audio.stop()
 	vento_reprodutor = null
-	som_cache.clear()
 
 # ---------------------------------------------------------------------------
 # Salvamento
