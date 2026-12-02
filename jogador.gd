@@ -1,71 +1,101 @@
 # jogador.gd
-# O Vigia de Oakhaven + sistema partilhado de personagens 2.5D (HD-2D) de A Cinza de Oakhaven (1349).
-# Folhas PNG com transparência em res://sprites/: grade 4 x 2 (hframes = 4, vframes = 2) com as
-# 8 direções reais: linha 0 = S, SO, O, NO; linha 1 = N, NE, L, SE.
-# Um único ShaderMaterial por folha (partilhado); por Sprite3D só mudam "instance uniforms":
-# quadro, inclinação, escala, rotação, pivô, flash e dissolução. O shader faz billboard em Y.
-# Estados de animação: idle, move, run, attack, hurt, dead. Espadas são Sprite3D filhos.
+# O Vigia de Oakhaven + o RIG 2.5D partilhado por todos os personagens de A Cinza de Oakhaven (1349).
+#
+# Estrutura do rig (o mesmo modelo para Vigia, defensores, moradores, inimigos e chefes):
+#   Rig (Node3D na posição dos PÉS, assente no chão)
+#    ├─ Sombra  : camada de chão (sombra de contacto que ancora a figura ao terreno)
+#    ├─ Corpo   : malha deformável partilhada (quad subdividido 3 x 11 vértices) com "ossos" por
+#    │            pesos de altura: pés, joelhos, pelve, peito, coluna/ombros, cabeça e bainha da roupa
+#    └─ Espada  : camada de equipamento separada (folha de 8 direções própria), presa à mão por IK
+#                 de 2 ossos (ombro-cotovelo-mão) e com ordem de desenho dinâmica (à frente/atrás)
+# Controlador: ângulo de viragem contínuo (falsa paralaxe: cabeça antecipa a volta, tronco segue,
+# pernas por último), fase de passo medida pela distância percorrida (sem deslizar), IK dos pés pela
+# altura real do chão em cada pé e estados idle/move/run/attack/hurt/dead.
+# Folhas PNG com transparência em res://sprites/, grade 4 x 2 (hframes = 4, vframes = 2) com as
+# 8 direções reais: linha 0 = S, SO, O, NO; linha 1 = N, NE, L, SE (sem espelhar: flip_h estável).
+# Memória: malhas, shaders e materiais (1 por folha) partilhados; por personagem só mudam
+# "instance uniforms". Sem ternários de uma linha.
 extends CharacterBody3D
 
 signal golpe
 signal passo(pedra:bool)
 signal caiu
 
-const SHADER_SPRITE = """shader_type spatial;
+const SHADER_CORPO = """shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque, diffuse_lambert_wrap, specular_disabled;
 
 uniform sampler2D folha : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tinta : source_color = vec3(0.96, 0.94, 0.92);
-uniform float luz_minima = 0.24;
+uniform float luz_minima = 0.26;
 instance uniform vec4 quadro_uv = vec4(0.0, 0.0, 1.0, 1.0);
+instance uniform vec2 tamanho = vec2(1.4, 1.9);
+instance uniform float pelve = 0.0;
+instance uniform float passada = 0.0;
+instance uniform float perfil = 0.0;
+instance uniform vec2 pes = vec2(0.0, 0.0);
+instance uniform float tronco = 0.0;
+instance uniform float respirar = 0.0;
+instance uniform vec2 cabeca = vec2(0.0, 0.0);
+instance uniform float giro = 0.0;
+instance uniform float rotacao = 0.0;
 instance uniform float vento = 0.3;
 instance uniform float flash = 0.0;
-instance uniform float inclinacao = 0.0;
-instance uniform vec2 escala_anim = vec2(1.0, 1.0);
-instance uniform float rotacao = 0.0;
-instance uniform vec2 pivo = vec2(0.0, -0.9);
 instance uniform float dissolver = 0.0;
 
-varying float semente;
-
-float ruido(vec2 p) {
-	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+float ruido(vec2 q) {
+	return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 void vertex() {
-	// Deformação no plano do quad com pivô (pés ou punho da espada): escala, inclinação e rotação.
-	vec2 p = VERTEX.xy - pivo;
-	p *= escala_anim;
-	p.x += p.y * inclinacao;
+	// Malha 0..1 na vertical (pés -> topo) e -0.5..0.5 na horizontal.
+	float t = clamp(VERTEX.y, 0.0, 1.0);
+	float u = VERTEX.x;
+	float altura = tamanho.y;
+	// Pesos dos "ossos" (deformação suave em vez de retângulos rígidos).
+	float w_pelve = smoothstep(0.04, 0.46, t);
+	float w_tronco = smoothstep(0.44, 0.86, t);
+	float w_cabeca = smoothstep(0.80, 0.93, t);
+	float w_peito = smoothstep(0.50, 0.64, t) * (1.0 - smoothstep(0.70, 0.84, t));
+	float w_joelho = smoothstep(0.06, 0.22, t) * (1.0 - smoothstep(0.28, 0.46, t));
+	float w_bainha = 1.0 - smoothstep(0.05, 0.42, t);
+	float lado = smoothstep(-0.12, 0.12, u);
+	vec2 p = vec2(u * tamanho.x, t * altura);
+	// Respiração (peito) e escorço da viragem (a cabeça escorça menos: falsa paralaxe).
+	p.x *= 1.0 + respirar * w_peito;
+	p.x *= 1.0 - giro * 0.3 * (1.0 - 0.5 * w_cabeca);
+	// IK dos pés: cada lado segue a altura do chão; a pelve sobe/desce e as pernas dobram.
+	p.y += mix(pes.x, pes.y, lado) * (1.0 - w_pelve);
+	p.y += pelve * w_pelve;
+	// Passada: o joelho do lado que avança levanta (vistas de frente/costas) e as pernas
+	// balançam para a frente/trás nas vistas de perfil.
+	float sobe = max(passada * (lado * 2.0 - 1.0), 0.0);
+	p.y += sobe * w_joelho * altura * 0.05 * (1.0 - perfil);
+	p.x += passada * (1.0 - w_pelve) * altura * 0.07 * perfil;
+	// Coluna curva até aos ombros e cabeça/elmo com paralaxe e aceno próprios.
+	p.x += tronco * w_tronco * w_tronco;
+	p += cabeca * w_cabeca;
+	// Bainha da roupa, capa e trapos ao vento.
+	float semente = MODEL_MATRIX[3].x * 0.7 + MODEL_MATRIX[3].z * 0.3;
+	p.x += sin(TIME * 2.3 + semente + t * 5.0) * vento * 0.015 * altura * w_bainha;
+	// Queda (rotação em torno dos pés).
 	float c = cos(rotacao);
 	float s = sin(rotacao);
 	p = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
-	VERTEX.xy = p + pivo;
+	VERTEX = vec3(p, 0.0);
 	// Billboard com eixo Y fixo (equivalente a BILLBOARD_FIXED_Y).
 	vec3 cima = vec3(0.0, 1.0, 0.0);
 	vec3 eixo_x = normalize(cross(cima, INV_VIEW_MATRIX[2].xyz));
 	vec3 eixo_z = normalize(cross(INV_VIEW_MATRIX[0].xyz, cima));
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(eixo_x, 0.0), vec4(cima, 0.0), vec4(eixo_z, 0.0), MODEL_MATRIX[3]);
-	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(
-		vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
-		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0),
-		vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0),
-		vec4(0.0, 0.0, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-	semente = MODEL_MATRIX[3].x * 0.7 + MODEL_MATRIX[3].z * 0.3;
 }
 
 void fragment() {
-	vec2 tamanho = quadro_uv.zw - quadro_uv.xy;
-	vec2 local = (UV - quadro_uv.xy) / tamanho;
-	float veste = smoothstep(0.5, 1.0, local.y);
-	local.x += sin(TIME * 2.6 + local.y * 18.0 + semente) * 0.004 * vento * veste;
-	local = clamp(local, vec2(0.002), vec2(0.998));
-	vec4 c = texture(folha, quadro_uv.xy + local * tamanho);
+	vec4 c = texture(folha, quadro_uv.xy + UV * (quadro_uv.zw - quadro_uv.xy));
 	if (c.a < 0.5) {
 		discard;
 	}
-	if (dissolver > 0.0 && ruido(floor(local * 64.0)) < dissolver) {
+	if (dissolver > 0.0 && ruido(floor(UV * 64.0)) < dissolver) {
 		discard;
 	}
 	vec3 cor = c.rgb * tinta;
@@ -75,13 +105,61 @@ void fragment() {
 	ROUGHNESS = 0.95;
 }"""
 
+const SHADER_ESPADA = """shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque, diffuse_lambert_wrap, specular_disabled;
+
+uniform sampler2D folha : source_color, filter_linear_mipmap, repeat_disable;
+uniform float luz_minima = 0.3;
+instance uniform vec4 quadro_uv = vec4(0.0, 0.0, 1.0, 1.0);
+instance uniform vec2 tamanho = vec2(0.6, 1.2);
+instance uniform float rotacao = 0.0;
+instance uniform float flash = 0.0;
+instance uniform float dissolver = 0.0;
+
+void vertex() {
+	// Origem da malha no punho: a lâmina roda em torno da mão.
+	vec2 p = VERTEX.xy * tamanho;
+	float c = cos(rotacao);
+	float s = sin(rotacao);
+	p = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+	VERTEX = vec3(p, 0.0);
+	vec3 cima = vec3(0.0, 1.0, 0.0);
+	vec3 eixo_x = normalize(cross(cima, INV_VIEW_MATRIX[2].xyz));
+	vec3 eixo_z = normalize(cross(INV_VIEW_MATRIX[0].xyz, cima));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(eixo_x, 0.0), vec4(cima, 0.0), vec4(eixo_z, 0.0), MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+
+void fragment() {
+	vec4 c = texture(folha, quadro_uv.xy + UV * (quadro_uv.zw - quadro_uv.xy));
+	if (c.a < 0.5 || dissolver > 0.5) {
+		discard;
+	}
+	ALBEDO = mix(c.rgb, vec3(0.9, 0.1, 0.07), flash * 0.6);
+	EMISSION = c.rgb * luz_minima;
+	ROUGHNESS = 0.6;
+	METALLIC = 0.3;
+}"""
+
+const SHADER_SOMBRA = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+instance uniform float forca = 0.5;
+
+void fragment() {
+	float d = length(UV - vec2(0.5)) * 2.0;
+	ALBEDO = vec3(0.02, 0.015, 0.012);
+	ALPHA = (1.0 - smoothstep(0.3, 1.0, d)) * forca;
+}"""
+
 # Ordem das 8 direções na grade 4 x 2 (índice = hframe + 4 * vframe).
 const GRADE = Vector2i(4,2)
 const NOMES_DIRECAO = ["S","SO","O","NO","N","NE","L","SE"]
-# Fração da célula ocupada pela figura (topo da cabeça aos pés) e folga sob os pés.
+# Fração da célula ocupada pela figura e folga sob os pés; proporção da célula (384 x 512).
 const OCUPACAO = 0.93
 const FOLGA_PES = 0.04
+const PROPORCAO_CELULA = 0.75
 const LADO_MAXIMO_PADRAO = 640
+const VELOCIDADE_GIRO = 12.0
 
 # Ficheiros originais de res://sprites/ por tipo de personagem (variantes) e espadas.
 const VISUAIS = {
@@ -103,8 +181,9 @@ const DOR_DURACAO = 0.3
 
 static var atlas = {}
 static var folhas_cache = {}
-static var materiais_folha = {}
-static var shader_sprite: Shader
+static var materiais_corpo = {}
+static var materiais_espada = {}
+static var recursos_rig = {}
 
 var terreno
 var ativo = false
@@ -123,34 +202,57 @@ var runa = 0
 var golpe_t = 0.0
 var golpe_emitido = true
 var impulso = Vector3.ZERO
-var passo_atual = 0
 var recarga = 0.0
 var dor = 0.0
 var vento = 0.3
-var sprite = Sprite3D.new()
-var espada_sprite: Sprite3D
+var rig: Node3D
 var estado_anim = {}
+var pes_alvo = Vector2.ZERO
 var lanterna:OmniLight3D
 var poeira = CPUParticles3D.new()
 var corte = MeshInstance3D.new()
 var seta = MeshInstance3D.new()
 
 # ---------------------------------------------------------------------------
-# Folhas e materiais partilhados
+# Recursos partilhados do rig (malhas, shaders, materiais)
 # ---------------------------------------------------------------------------
 
-static func shader_compartilhado()->Shader:
-	if shader_sprite==null:
-		shader_sprite = Shader.new()
-		shader_sprite.code = SHADER_SPRITE
-	return shader_sprite
+static func recurso(nome:String):
+	if recursos_rig.is_empty():
+		var sh_corpo = Shader.new()
+		sh_corpo.code = SHADER_CORPO
+		var sh_espada = Shader.new()
+		sh_espada.code = SHADER_ESPADA
+		var sh_sombra = Shader.new()
+		sh_sombra.code = SHADER_SOMBRA
+		# Corpo: quad subdividido (3 x 11 vértices) com origem nos pés, para deformar por ossos.
+		var corpo = QuadMesh.new()
+		corpo.size = Vector2.ONE
+		corpo.subdivide_width = 1
+		corpo.subdivide_depth = 9
+		corpo.center_offset = Vector3(0,0.5,0)
+		# Espada: origem no punho (82% da altura da célula a partir do topo).
+		var lamina = QuadMesh.new()
+		lamina.size = Vector2.ONE
+		lamina.center_offset = Vector3(0,0.32,0)
+		var chao = PlaneMesh.new()
+		chao.size = Vector2.ONE
+		var mat_sombra = ShaderMaterial.new()
+		mat_sombra.shader = sh_sombra
+		recursos_rig["shader_corpo"] = sh_corpo
+		recursos_rig["shader_espada"] = sh_espada
+		recursos_rig["malha_corpo"] = corpo
+		recursos_rig["malha_espada"] = lamina
+		recursos_rig["malha_sombra"] = chao
+		recursos_rig["material_sombra"] = mat_sombra
+	return recursos_rig[nome]
 
 # Reduz folhas grandes não comprimidas (1536 x 1024 -> lado_maximo) com mipmaps: ~1/5 da memória.
 static func textura_reduzida(caminho:String,lado_maximo:int)->Texture2D:
-	var recurso = load(caminho)
-	if not recurso is Texture2D:
+	var carregado = load(caminho)
+	if not carregado is Texture2D:
 		return null
-	var tex:Texture2D = recurso
+	var tex:Texture2D = carregado
 	var maior = maxi(tex.get_width(),tex.get_height())
 	if maior<=lado_maximo:
 		return tex
@@ -173,22 +275,29 @@ static func folha(nome:String,lado_maximo:=LADO_MAXIMO_PADRAO)->Texture2D:
 	folhas_cache[nome] = tex
 	return tex
 
-static func material_folha(nome:String)->ShaderMaterial:
-	if materiais_folha.has(nome):
-		return materiais_folha[nome]
-	var tex = folha(nome)
-	if tex==null:
-		return null
+static func material_corpo(nome:String,tex:Texture2D)->ShaderMaterial:
+	if materiais_corpo.has(nome):
+		return materiais_corpo[nome]
 	var mat = ShaderMaterial.new()
-	mat.shader = shader_compartilhado()
+	mat.shader = recurso("shader_corpo")
 	mat.set_shader_parameter("folha",tex)
-	materiais_folha[nome] = mat
+	materiais_corpo[nome] = mat
 	return mat
 
-# Liberta uma folha (ex.: chefe derrotado). Sprites vivos mantêm a referência até serem libertados.
+static func material_espada(nome:String,tex:Texture2D)->ShaderMaterial:
+	if materiais_espada.has(nome):
+		return materiais_espada[nome]
+	var mat = ShaderMaterial.new()
+	mat.shader = recurso("shader_espada")
+	mat.set_shader_parameter("folha",tex)
+	materiais_espada[nome] = mat
+	return mat
+
+# Liberta uma folha (ex.: chefe derrotado). Rigs vivos mantêm a referência até serem libertados.
 static func liberar_folha(nome:String):
 	folhas_cache.erase(nome)
-	materiais_folha.erase(nome)
+	materiais_corpo.erase(nome)
+	materiais_espada.erase(nome)
 
 static func nome_folha(tipo:String,variante:int)->String:
 	if not VISUAIS.has(tipo):
@@ -277,133 +386,113 @@ static func imagem(tipo:String,pose:int)->Texture2D:
 
 
 # ---------------------------------------------------------------------------
-# Montagem dos sprites
+# Montagem do rig (modelo partilhado por todas as classes de personagem)
 # ---------------------------------------------------------------------------
 
-static func usa_folha(s:Sprite3D)->bool:
-	return str(s.get_meta("folha","")) != ""
-
-# Altura do centro do quad acima dos pés, para uma figura de altura h.
-static func centro(h:float)->float:
-	var quad = h/OCUPACAO
-	return quad*(0.5-FOLGA_PES)
-
-# Prepara um Sprite3D (grade 4 x 2) para o tipo e variante. Devolve o nome da folha usada.
-static func vestir(s:Sprite3D,tipo:String,h:float,variante:=0)->String:
-	s.set_meta("tipo",tipo)
-	s.set_meta("altura",h)
-	s.set_meta("direcao",-1)
-	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	s.flip_h = false
+static func criar_rig(tipo:String,h:float,variante:=0)->Node3D:
+	var raiz = Node3D.new()
+	raiz.name = "Rig"
 	var nome = nome_folha(tipo,variante)
 	var lado = LADO_MAXIMO_PADRAO
 	if VISUAIS.has(tipo):
 		lado = int(VISUAIS[tipo].get("lado_maximo",LADO_MAXIMO_PADRAO))
 	var tex:Texture2D = null
+	var grade = GRADE
 	if nome!="":
 		tex = folha(nome,lado)
 	if tex==null:
-		s.set_meta("folha","")
-		s.material_override = null
-		s.hframes = 1
-		s.vframes = 1
-		s.texture = imagem(tipo,0)
-		s.shaded = true
-		s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		s.pixel_size = h/29
-		return ""
-	s.set_meta("folha",nome)
-	s.texture = tex
-	s.region_enabled = false
-	s.frame = 0
-	s.hframes = GRADE.x
-	s.vframes = GRADE.y
-	s.shaded = true
-	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-	s.material_override = material_folha(nome)
-	var altura_celula = tex.get_height()/float(GRADE.y)
-	s.pixel_size = h/(altura_celula*OCUPACAO)
-	var quad = h/OCUPACAO
-	s.set_instance_shader_parameter("pivo",Vector2(0.0,-quad*0.5+quad*FOLGA_PES))
-	s.set_instance_shader_parameter("escala_anim",Vector2.ONE)
-	s.set_instance_shader_parameter("inclinacao",0.0)
-	s.set_instance_shader_parameter("rotacao",0.0)
-	s.set_instance_shader_parameter("flash",0.0)
-	s.set_instance_shader_parameter("dissolver",0.0)
-	definir_direcao(s,0)
-	return nome
+		# Reserva sem folhas: o gerador procedural antigo na mesma malha deformável.
+		nome = "procedural_"+tipo
+		tex = imagem(tipo,0)
+		grade = Vector2i(1,1)
+	var altura_quad = h/OCUPACAO
+	var largura_quad = altura_quad*PROPORCAO_CELULA
+	# Camada de chão: sombra de contacto (ancora a figura ao terreno).
+	var sombra = MeshInstance3D.new()
+	sombra.name = "Sombra"
+	sombra.mesh = recurso("malha_sombra")
+	sombra.material_override = recurso("material_sombra")
+	sombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sombra.scale = Vector3(largura_quad*0.62,1.0,largura_quad*0.42)
+	sombra.position = Vector3(0,0.04,0)
+	sombra.set_instance_shader_parameter("forca",0.55)
+	raiz.add_child(sombra)
+	# Camada do corpo: malha deformável com ossos por pesos.
+	var corpo = MeshInstance3D.new()
+	corpo.name = "Corpo"
+	corpo.mesh = recurso("malha_corpo")
+	corpo.material_override = material_corpo(nome,tex)
+	corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	corpo.position = Vector3(0,-altura_quad*FOLGA_PES,0)
+	# A malha é 1 x 1 e o shader dá-lhe o tamanho real: a AABB tem de cobrir a figura e a queda.
+	corpo.custom_aabb = AABB(Vector3(-altura_quad,-0.5,-altura_quad),Vector3(altura_quad*2.0,altura_quad+1.0,altura_quad*2.0))
+	corpo.set_instance_shader_parameter("tamanho",Vector2(largura_quad,altura_quad))
+	raiz.add_child(corpo)
+	raiz.set_meta("tipo",tipo)
+	raiz.set_meta("folha",nome)
+	raiz.set_meta("altura",h)
+	raiz.set_meta("grade",grade)
+	raiz.set_meta("corpo",corpo)
+	raiz.set_meta("sombra",sombra)
+	raiz.set_meta("direcao",-1)
+	definir_direcao(raiz,0)
+	# Camada de equipamento: espada com a sua própria folha de 8 direções.
+	var nome_lamina = nome_espada(tipo,variante)
+	if nome_lamina!="" and grade==GRADE:
+		var tex_lamina = folha(nome_lamina,LADO_MAXIMO_PADRAO)
+		if tex_lamina:
+			var lamina = MeshInstance3D.new()
+			lamina.name = "Espada"
+			lamina.mesh = recurso("malha_espada")
+			lamina.material_override = material_espada(nome_lamina,tex_lamina)
+			lamina.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var comprimento = h*0.62/0.93
+			lamina.custom_aabb = AABB(Vector3(-comprimento,-comprimento,-comprimento),Vector3.ONE*comprimento*2.0)
+			lamina.set_instance_shader_parameter("tamanho",Vector2(comprimento*PROPORCAO_CELULA,comprimento))
+			raiz.add_child(lamina)
+			raiz.set_meta("espada",lamina)
+			definir_direcao(raiz,0)
+	return raiz
 
-# Espada como Sprite3D filho do personagem (mesma grade 4 x 2 de 8 direções).
-static func equipar_espada(dono:Sprite3D,tipo:String,variante:int,h:float)->Sprite3D:
-	var nome = nome_espada(tipo,variante)
-	if nome=="" or not usa_folha(dono):
-		return null
-	var tex = folha(nome,LADO_MAXIMO_PADRAO)
-	if tex==null:
-		return null
-	var e = Sprite3D.new()
-	e.name = "Espada"
-	e.set_meta("folha",nome)
-	e.texture = tex
-	e.hframes = GRADE.x
-	e.vframes = GRADE.y
-	e.frame = 0
-	e.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	e.material_override = material_folha(nome)
-	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var comprimento = h*0.62
-	var altura_celula = tex.get_height()/float(GRADE.y)
-	e.pixel_size = comprimento/(altura_celula*0.93)
-	var quad = comprimento/0.93
-	# Punho a ~82% da altura da célula (lâmina para cima, pomo em baixo).
-	var pivo_y = quad*(0.5-0.82)
-	e.set_meta("pivo_y",pivo_y)
-	e.set_instance_shader_parameter("pivo",Vector2(0.0,pivo_y))
-	e.set_instance_shader_parameter("vento",0.0)
-	e.set_instance_shader_parameter("flash",0.0)
-	e.set_instance_shader_parameter("dissolver",0.0)
-	e.set_instance_shader_parameter("escala_anim",Vector2.ONE)
-	e.set_instance_shader_parameter("inclinacao",0.0)
-	definir_direcao(e,0)
-	dono.add_child(e)
-	dono.set_meta("espada",e)
-	return e
-
-static func definir_direcao(s:Sprite3D,indice:int):
-	if int(s.get_meta("direcao",-1))==indice:
+static func definir_direcao(rig:Node3D,indice:int):
+	if int(rig.get_meta("direcao",-1))==indice:
 		return
-	s.set_meta("direcao",indice)
-	if s.hframes!=GRADE.x:
-		return
-	s.frame = indice
-	var col = indice%GRADE.x
-	var lin = int(indice/GRADE.x)
-	var u0 = float(col)/GRADE.x
-	var v0 = float(lin)/GRADE.y
-	s.set_instance_shader_parameter("quadro_uv",Vector4(u0,v0,u0+1.0/GRADE.x,v0+1.0/GRADE.y))
+	rig.set_meta("direcao",indice)
+	var grade:Vector2i = rig.get_meta("grade",GRADE)
+	var quadro = Vector4(0,0,1,1)
+	if grade==GRADE:
+		var u0 = float(indice%GRADE.x)/GRADE.x
+		var v0 = float(int(indice/GRADE.x))/GRADE.y
+		quadro = Vector4(u0,v0,u0+1.0/GRADE.x,v0+1.0/GRADE.y)
+	var corpo:MeshInstance3D = rig.get_meta("corpo")
+	corpo.set_instance_shader_parameter("quadro_uv",quadro)
+	var lamina = rig.get_meta("espada",null)
+	if lamina is MeshInstance3D:
+		lamina.set_instance_shader_parameter("quadro_uv",quadro)
 
-# Direção de 8 vias pela orientação relativa à câmera, com histerese (sem tremer em ângulos limite).
-static func direcao_8(rumo_mundo:Vector3,base_camera:Basis,atual:int)->int:
-	var dx = rumo_mundo.dot(base_camera.x)
-	var dz = rumo_mundo.dot(base_camera.z)
-	if absf(dx)+absf(dz)<0.001:
-		return maxi(atual,0)
-	var angulo = atan2(dx,dz)
+# Índice de direção a partir de um ângulo no espaço do ecrã (0 = virado para a câmera, +90° = L),
+# com histerese para não tremer nas fronteiras entre direções.
+static func indice_por_angulo(angulo:float,atual:int)->int:
 	if atual>=0:
-		var centro_atual = -atual*PI/4.0
-		var diferenca = wrapf(angulo-centro_atual,-PI,PI)
-		if absf(diferenca)<PI/8.0+0.14:
+		var diferenca = wrapf(angulo+atual*PI/4.0,-PI,PI)
+		if absf(diferenca)<PI/8.0+0.12:
 			return atual
 	return posmod(roundi(-angulo/(PI/4.0)),8)
 
+static func angulo_ecra(rumo_mundo:Vector3,base_camera:Basis)->float:
+	return atan2(rumo_mundo.dot(base_camera.x),rumo_mundo.dot(base_camera.z))
+
+static func direcao_8(rumo_mundo:Vector3,base_camera:Basis,atual:int)->int:
+	return indice_por_angulo(angulo_ecra(rumo_mundo,base_camera),atual)
+
 # ---------------------------------------------------------------------------
-# Animação partilhada (todos os personagens)
+# Controlador de animação partilhado
 # ---------------------------------------------------------------------------
 
 static func novo_estado(h:float,semente:float,vel_ref:float)->Dictionary:
-	return {"h":h,"dir":0,"fase":0.0,"t":0.0,"acao":"idle","t_acao":0.0,"dur":0.0,
-		"rumo":Vector3.BACK,"vel":0.0,"vel_ref":vel_ref,"semente":semente,"passos":0}
+	return {"h":h,"dir":0,"giro":0.0,"fase":0.0,"t":0.0,"acao":"idle","t_acao":0.0,"dur":0.0,
+		"rumo":Vector3.BACK,"vel":0.0,"vel_ref":vel_ref,"semente":semente,"passos":0,
+		"pes":Vector2.ZERO,"pes_alvo":Vector2.ZERO}
 
 static func iniciar_acao(est:Dictionary,acao:String,duracao:float):
 	if est.acao=="dead":
@@ -419,9 +508,33 @@ static func suavizar(t:float)->float:
 	var x = clampf(t,0.0,1.0)
 	return x*x*(3.0-2.0*x)
 
-# Anima um personagem: escolhe a direção, avança o estado e aplica a deformação e a espada.
-# base = posição do sprite sem animação (relativa ao pai). Devolve true quando um passo acontece.
-static func animar(s:Sprite3D,est:Dictionary,base:Vector3,dt:float,base_camera:Basis,vento_atual:=0.3)->bool:
+# IK dos pés pelo terreno: altura do chão sob o pé esquerdo e direito do ecrã, relativa aos pés.
+static func pes_no_terreno(est:Dictionary,mundo:Vector3,base_camera:Basis,terra):
+	var largura = est.h*0.11
+	var lado = Vector3(base_camera.x.x,0,base_camera.x.z).normalized()
+	var esquerdo = terra.obter_altura_terreno(mundo.x-lado.x*largura,mundo.z-lado.z*largura)-mundo.y
+	var direito = terra.obter_altura_terreno(mundo.x+lado.x*largura,mundo.z+lado.z*largura)-mundo.y
+	est.pes_alvo = Vector2(clampf(esquerdo,-0.45,0.45),clampf(direito,-0.45,0.45))
+
+# IK analítico de 2 ossos (ombro -> cotovelo -> mão) no plano do ecrã.
+# Devolve [cotovelo, mão] relativos ao ombro; o cotovelo dobra para o lado de "polo".
+static func ik_dois_ossos(alvo:Vector2,osso1:float,osso2:float,polo:float)->Array:
+	var alcance = osso1+osso2-0.001
+	var d = alvo.length()
+	var direcao = Vector2.DOWN
+	if d>0.0001:
+		direcao = alvo/d
+	d = clampf(d,absf(osso1-osso2)+0.001,alcance)
+	var cos_a = clampf((osso1*osso1+d*d-osso2*osso2)/(2.0*osso1*d),-1.0,1.0)
+	var a = acos(cos_a)*polo
+	var cotovelo = direcao.rotated(a)*osso1
+	var mao = direcao*d
+	return [cotovelo,mao]
+
+# Anima um rig: viragem com falsa paralaxe, passada medida pela distância, IK dos pés e do braço,
+# ordem de desenho dinâmica da espada e os estados idle/move/run/attack/hurt/dead.
+# base = posição dos pés relativa ao pai. Devolve true quando um passo assenta no chão.
+static func animar(rig:Node3D,est:Dictionary,base:Vector3,dt:float,base_camera:Basis,vento_atual:=0.3)->bool:
 	est.t += dt
 	var deu_passo = false
 	if em_acao(est):
@@ -438,111 +551,163 @@ static func animar(s:Sprite3D,est:Dictionary,base:Vector3,dt:float,base_camera:B
 	if rumo_plano.length_squared()<0.0001:
 		rumo_plano = Vector3.BACK
 	rumo_plano = rumo_plano.normalized()
-	if est.acao!="dead" and (est.vel>0.25 or est.acao=="attack" or est.dir<0):
-		est.dir = direcao_8(rumo_plano,base_camera,est.dir)
-	definir_direcao(s,est.dir)
+	var h:float = est.h
+	var altura_quad = h/OCUPACAO
+	# Controlador de viragem: um ângulo contínuo persegue o rumo; a folha usa o ângulo do controlador.
+	var alvo_angulo = angulo_ecra(rumo_plano,base_camera)
+	if est.acao=="dead":
+		alvo_angulo = est.giro
+	var falta = wrapf(alvo_angulo-est.giro,-PI,PI)
+	est.giro = wrapf(est.giro+clampf(falta,-VELOCIDADE_GIRO*dt,VELOCIDADE_GIRO*dt),-PI,PI)
+	falta = wrapf(alvo_angulo-est.giro,-PI,PI)
+	est.dir = indice_por_angulo(est.giro,est.dir)
+	definir_direcao(rig,est.dir)
+	var escorco = clampf(absf(falta)/(PI*0.5),0.0,1.0)
+	var antecipa = clampf(falta/(PI*0.25),-1.0,1.0)
+	var perfil = absf(sin(est.giro))
 	var direita_camera = base_camera.x
 	var sinal = 1.0
 	if rumo_plano.dot(direita_camera)<0.0:
 		sinal = -1.0
-	var h:float = est.h
-	var escala_h = h/1.8
-	var inclinacao = 0.0
-	var escala = Vector2.ONE
-	var rotacao = 0.0
-	var deslocamento = Vector3.ZERO
-	var flash = 0.0
-	var dissolver = 0.0
-	var avanco_mao = 0.0
-	var angulo_espada = 0.0
 	var direita_dono = rumo_plano.cross(Vector3.UP)
 	var lado_mao = 1.0
 	if direita_dono.dot(direita_camera)<0.0:
 		lado_mao = -1.0
 	if absf(direita_dono.dot(direita_camera))<0.25:
 		lado_mao = sinal
+	# Valores dos ossos (metros, no plano do ecrã).
+	var pelve = 0.0
+	var passada = 0.0
+	var tronco = 0.0
+	var respirar = 0.0
+	var cabeca = Vector2.ZERO
+	var rotacao = 0.0
+	var deslocamento = Vector3.ZERO
+	var flash = 0.0
+	var dissolver = 0.0
+	var forca_sombra = 0.55
+	# Alvo da mão (relativo ao ombro) e ângulo da lâmina.
+	var mao_alvo = Vector2(lado_mao*0.04*h,-0.3*h)
+	var angulo_espada = -lado_mao*0.3
+	var espada_frente = direita_dono.dot(base_camera.z)>-0.15
 	match est.acao:
 		"idle":
 			var respira = sin(est.t*2.2+est.semente)
-			escala = Vector2(1.0-0.008*respira,1.0+0.014*respira)
-			inclinacao = 0.012*sin(est.t*1.05+est.semente)
-			angulo_espada = -lado_mao*0.3+0.03*respira
+			respirar = 0.012*respira
+			pelve = -0.004*h*(respira+1.0)
+			cabeca = Vector2(0.006*h*sin(est.t*0.6+est.semente),0.004*h*respira)
+			angulo_espada += 0.03*respira
 		"move","run":
 			var intensidade = 1.0
+			var passo_comprimento = 0.55*h
 			if est.acao=="run":
 				intensidade = 1.5
+				passo_comprimento = 0.8*h
+			# Fase medida pela distância percorrida: cada passo assenta onde o pé toca (sem deslizar).
 			var anterior = int(est.fase/PI)
-			est.fase += dt*TAU*1.1*clampf(est.vel/maxf(est.vel_ref,0.1),0.35,1.8)
+			est.fase += est.vel*dt/passo_comprimento*PI
 			if int(est.fase/PI)!=anterior:
 				est.passos += 1
 				deu_passo = true
-			var contato = 1.0-absf(sin(est.fase))
-			deslocamento.y = absf(sin(est.fase))*0.045*h*intensidade
-			escala = Vector2(1.0+0.03*contato*intensidade,1.0-0.04*contato*intensidade)
-			inclinacao = sinal*0.045*intensidade+0.012*sin(est.fase)
+			var balanco = absf(sin(est.fase))
+			pelve = (balanco-0.55)*0.06*h*intensidade
+			passada = sin(est.fase)*intensidade
+			tronco = sinal*0.035*h*intensidade
+			cabeca = Vector2(0.0,-pelve*0.35)
+			forca_sombra = 0.55-balanco*0.12
+			mao_alvo = Vector2(lado_mao*0.05*h+sinal*sin(est.fase)*0.05*h,-0.29*h)
 			angulo_espada = -lado_mao*(0.35+0.1*sin(est.fase))
 		"attack":
 			var u = est.t_acao/maxf(est.dur,0.01)
 			if u<0.35:
+				# Antecipação: agacha, a coluna recua, a mão sobe atrás do ombro.
 				var k = suavizar(u/0.35)
-				inclinacao = -sinal*0.13*k
-				escala = Vector2(0.97,1.0+0.04*k)
+				pelve = -0.05*h*k
+				tronco = -sinal*0.06*h*k
+				cabeca = Vector2(-sinal*0.02*h*k,0.0)
+				mao_alvo = Vector2(lado_mao*0.04*h,-0.3*h).lerp(Vector2(-sinal*0.12*h,0.06*h),k)
 				angulo_espada = lerpf(-lado_mao*0.3,-lado_mao*1.55,k)
+				espada_frente = false
 			elif u<0.6:
+				# Golpe: estocada com a pelve a avançar, a espada passa à frente do corpo.
 				var k = suavizar((u-0.35)/0.25)
-				inclinacao = sinal*lerpf(0.22,0.12,k)
-				escala = Vector2(1.08,0.93+0.04*k)
-				deslocamento = rumo_plano*0.28*escala_h*(1.0-absf(k*2.0-1.0))
+				pelve = lerpf(-0.05,-0.02,k)*h
+				tronco = sinal*lerpf(0.02,0.08,k)*h
+				cabeca = Vector2(sinal*0.03*h*k,0.0)
+				deslocamento = rumo_plano*0.28*(h/1.8)*(1.0-absf(k*2.0-1.0))
+				mao_alvo = Vector2(-sinal*0.12*h,0.06*h).lerp(Vector2(sinal*0.36*h,-0.12*h),k)
 				angulo_espada = lerpf(-lado_mao*1.55,lado_mao*1.75,k)
-				avanco_mao = 0.32*escala_h
+				espada_frente = true
 			else:
+				# Recuperação: volta à guarda.
 				var k = suavizar((u-0.6)/0.4)
-				inclinacao = sinal*0.12*(1.0-k)
-				escala = Vector2(1.0+0.04*(1.0-k),0.97+0.03*k)
+				pelve = lerpf(-0.02,0.0,k)*h
+				tronco = sinal*0.08*h*(1.0-k)
+				mao_alvo = Vector2(sinal*0.36*h,-0.12*h).lerp(Vector2(lado_mao*0.04*h,-0.3*h),k)
 				angulo_espada = lerpf(lado_mao*1.75,-lado_mao*0.3,k)
-				avanco_mao = 0.32*escala_h*(1.0-k)
+				espada_frente = k<0.5
 		"hurt":
 			var u = est.t_acao/maxf(est.dur,0.01)
 			flash = 1.0-u
-			deslocamento = direita_camera*sin(est.t_acao*70.0)*0.05*escala_h*(1.0-u)
-			inclinacao = -sinal*0.16*(1.0-u)
-			escala = Vector2(1.04,0.96)
+			tronco = -sinal*0.07*h*(1.0-u)
+			cabeca = Vector2(-sinal*0.05*h*(1.0-u),0.0)
+			pelve = -0.03*h*(1.0-u)
+			deslocamento = direita_camera*sin(est.t_acao*70.0)*0.05*(h/1.8)*(1.0-u)
 			angulo_espada = -lado_mao*0.3+sin(est.t_acao*40.0)*0.25*(1.0-u)
 		"dead":
 			var u = suavizar(est.t_acao/0.55)
 			rotacao = -sinal*1.45*u
-			escala = Vector2(1.0,1.0-0.1*u)
+			pelve = -0.1*h*u
+			tronco = -sinal*0.05*h*u
 			if est.t_acao<0.15:
 				flash = 1.0
 			if est.t_acao>0.8:
 				dissolver = clampf((est.t_acao-0.8)/0.8,0.0,1.0)
+			forca_sombra = 0.55*(1.0-dissolver)
+			mao_alvo = Vector2(lado_mao*0.1*h,-0.2*h)
 			angulo_espada = lado_mao*1.57*u
-	s.position = base+deslocamento
-	s.set_instance_shader_parameter("inclinacao",inclinacao)
-	s.set_instance_shader_parameter("escala_anim",escala)
-	s.set_instance_shader_parameter("rotacao",rotacao)
-	s.set_instance_shader_parameter("flash",flash)
-	s.set_instance_shader_parameter("dissolver",dissolver)
-	s.set_instance_shader_parameter("vento",vento_atual)
-	var e = s.get_meta("espada",null)
-	if e is Sprite3D and is_instance_valid(e):
-		animar_espada(e,est,rumo_plano,direita_dono,direita_camera,inclinacao,angulo_espada,avanco_mao,flash,dissolver)
+	# Falsa paralaxe na viragem: a cabeça antecipa, o tronco segue a meio, as pernas por último.
+	cabeca.x += antecipa*0.05*h
+	tronco += antecipa*0.02*h
+	# IK dos pés: cada lado acompanha o chão; a pelve desce para o pé mais baixo.
+	est.pes = est.pes.lerp(est.pes_alvo,clampf(dt*12.0,0.0,1.0))
+	var pes:Vector2 = est.pes
+	if est.acao=="dead":
+		pes = Vector2.ZERO
+	pelve += minf(minf(pes.x,pes.y),0.0)
+	rig.position = base+deslocamento
+	var corpo:MeshInstance3D = rig.get_meta("corpo")
+	corpo.set_instance_shader_parameter("pelve",pelve)
+	corpo.set_instance_shader_parameter("passada",passada)
+	corpo.set_instance_shader_parameter("perfil",perfil)
+	corpo.set_instance_shader_parameter("pes",pes)
+	corpo.set_instance_shader_parameter("tronco",tronco)
+	corpo.set_instance_shader_parameter("respirar",respirar)
+	corpo.set_instance_shader_parameter("cabeca",cabeca)
+	corpo.set_instance_shader_parameter("giro",escorco)
+	corpo.set_instance_shader_parameter("rotacao",rotacao)
+	corpo.set_instance_shader_parameter("vento",vento_atual)
+	corpo.set_instance_shader_parameter("flash",flash)
+	corpo.set_instance_shader_parameter("dissolver",dissolver)
+	var sombra:MeshInstance3D = rig.get_meta("sombra")
+	sombra.set_instance_shader_parameter("forca",forca_sombra)
+	var lamina = rig.get_meta("espada",null)
+	if lamina is MeshInstance3D:
+		# IK do braço: o ombro do lado da mão (encurtado pela orientação) e o alvo da animação.
+		var ombro = Vector2(direita_dono.dot(direita_camera)*0.17*h,0.78*h+pelve*0.8)
+		ombro.x += tronco
+		var cadeia = ik_dois_ossos(mao_alvo,0.2*h,0.18*h,-lado_mao)
+		var mao:Vector2 = ombro+cadeia[1]
+		# Ordem de desenho dinâmica: deslocamento local em Z (para a câmera ou para trás do torso).
+		var profundidade = -0.14*(h/1.8)
+		if espada_frente:
+			profundidade = 0.14*(h/1.8)
+		var plano_camera = Vector3(base_camera.z.x,0,base_camera.z.z).normalized()
+		lamina.position = direita_camera*mao.x+Vector3.UP*mao.y+plano_camera*profundidade
+		lamina.set_instance_shader_parameter("rotacao",angulo_espada)
+		lamina.set_instance_shader_parameter("flash",flash)
+		lamina.set_instance_shader_parameter("dissolver",dissolver)
 	return deu_passo
-
-# A espada segue a mão: lado direito do personagem (fica atrás do corpo quando a mão está oculta),
-# acompanha a inclinação, a direção (mesmo quadro) e o arco do golpe.
-static func animar_espada(e:Sprite3D,est:Dictionary,rumo_plano:Vector3,direita_dono:Vector3,direita_camera:Vector3,inclinacao:float,angulo:float,avanco:float,flash:float,dissolver:float):
-	var h:float = est.h
-	var escala_h = h/1.8
-	definir_direcao(e,est.dir)
-	var altura_mao = 0.5*h-centro(h)
-	var mao = direita_dono*0.24*escala_h+rumo_plano*(0.12*escala_h+avanco)+Vector3.UP*altura_mao
-	mao += direita_camera*inclinacao*0.5*h
-	var pivo_y:float = e.get_meta("pivo_y",0.0)
-	e.position = mao-Vector3.UP*pivo_y
-	e.set_instance_shader_parameter("rotacao",angulo)
-	e.set_instance_shader_parameter("flash",flash)
-	e.set_instance_shader_parameter("dissolver",dissolver)
 
 # ---------------------------------------------------------------------------
 # Vigia
@@ -550,6 +715,12 @@ static func animar_espada(e:Sprite3D,est:Dictionary,rumo_plano:Vector3,direita_d
 
 func _ready():
 	add_to_group("vigia")
+	# Escadas e rampas: inclinação máxima e "snap" ao chão generosos para não ficar preso.
+	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 0.7
+	floor_stop_on_slope = true
+	floor_constant_speed = true
+	floor_block_on_wall = false
 	for m in find_children("*","MeshInstance3D",true,false):
 		m.hide()
 	if find_children("*","CollisionShape3D",true,false).is_empty():
@@ -559,19 +730,19 @@ func _ready():
 		col.shape.height = 1.8
 		col.position.y = .9
 		add_child(col)
-	add_child(sprite)
-	vestir(sprite,"Vigia",1.85,0)
-	sprite.position.y = centro(1.85)
-	espada_sprite = equipar_espada(sprite,"Vigia",0,1.85)
+	rig = criar_rig("Vigia",1.85,0)
+	add_child(rig)
 	estado_anim = novo_estado(1.85,0.0,7.5)
 	lanterna = find_child("Lanterna",true,false) as OmniLight3D
 	if not lanterna:
 		lanterna = OmniLight3D.new()
-		lanterna.position = Vector3(.3,1,0)
 		add_child(lanterna)
+	# Lanterna quente presa ao cinto do Vigia (à altura da anca, do lado esquerdo).
+	lanterna.position = Vector3(-0.32,1.0,0.12)
 	lanterna.shadow_enabled = false
 	lanterna.light_color = Color("#ffb45a")
-	lanterna.omni_range = 4.5
+	lanterna.omni_range = 5.0
+	lanterna.omni_attenuation = 1.2
 	poeira.amount = 10
 	poeira.lifetime = .35
 	poeira.direction = Vector3.UP
@@ -613,11 +784,12 @@ func _ready():
 	add_child(seta)
 	seta.hide()
 
-# Nível da armadura (nv.0 a nv.3): bónus de vida/vigor; a folha nova tem um só visual do Vigia.
+# Nível da armadura (nv.0 a nv.3): bónus de vida/vigor e brasa progressiva na armadura.
 func definir_nivel(n:int):
 	nivel = clampi(n,0,3)
 	var tons = [Color(0.96,0.94,0.92),Color(0.98,0.93,0.9),Color(1.0,0.9,0.86),Color(1.0,0.84,0.8)]
-	var mat = sprite.material_override as ShaderMaterial
+	var corpo:MeshInstance3D = rig.get_meta("corpo")
+	var mat = corpo.material_override as ShaderMaterial
 	if mat:
 		mat.set_shader_parameter("tinta",tons[nivel])
 
@@ -664,6 +836,25 @@ func base_camera()->Basis:
 		return cam.global_basis
 	return Basis(Vector3.UP,orbita)
 
+# IK dos pés do Vigia por raycast (acerta degraus, rampas e terreno real, não só o relevo).
+func medir_pes():
+	var espaco = get_world_3d().direct_space_state
+	var lado = base_camera().x
+	lado = Vector3(lado.x,0,lado.z).normalized()*0.2
+	var alturas = Vector2.ZERO
+	var k = 0
+	for deslocamento in [-lado,lado]:
+		var origem = global_position+deslocamento+Vector3.UP*0.8
+		var consulta = PhysicsRayQueryParameters3D.create(origem,origem+Vector3.DOWN*1.8)
+		consulta.exclude = [get_rid()]
+		var acerto = espaco.intersect_ray(consulta)
+		var valor = 0.0
+		if not acerto.is_empty():
+			valor = clampf(acerto.position.y-global_position.y,-0.45,0.45)
+		alturas[k] = valor
+		k += 1
+	estado_anim.pes_alvo = alturas
+
 func _physics_process(dt):
 	if not ativo:
 		poeira.emitting = false
@@ -701,8 +892,11 @@ func _physics_process(dt):
 		velocity.x = 0
 	if not terreno.livre(position+Vector3(velocity.x*dt,0,velocity.z*dt+signf(velocity.z)*.26)):
 		velocity.z = 0
+	if is_on_floor():
+		velocity.y = maxf(velocity.y,-1.0)
 	velocity.y -= 22*dt
 	move_and_slide()
+	medir_pes()
 	if d.length_squared()>.01 and golpe_t<=0:
 		rumo = d.normalized()
 	if Input.is_physical_key_pressed(KEY_SPACE):
@@ -727,33 +921,13 @@ func _process(dt):
 	var vento_capa = vento
 	if velocidade_plana>0.3:
 		vento_capa += 0.5
-	if usa_folha(sprite):
-		if animar(sprite,estado_anim,Vector3(0,centro(1.85),0),dt,base_camera(),vento_capa):
-			passo.emit(maxf(absf(position.x),absf(position.z))<114)
-	else:
-		animar_reserva(velocidade_plana>0.35,dt)
+	if animar(rig,estado_anim,Vector3.ZERO,dt,base_camera(),vento_capa):
+		passo.emit(maxf(absf(position.x),absf(position.z))<114)
+	# A lanterna segue o cinto: lado esquerdo do Vigia, ligeiramente à frente, balançando no passo.
+	var esquerda = -Vector3(rumo.x,0,rumo.z).normalized().cross(Vector3.UP)
+	lanterna.position = esquerda*0.32+rumo*0.1+Vector3.UP*(1.0+sin(estado_anim.fase)*0.03)
 	poeira.emitting = rapido and velocidade_plana>0.35 and is_on_floor()
 	var golpeando = golpe_t>0 and decorrido>=ATAQUE_DURACAO*0.35 and decorrido<ATAQUE_DURACAO*0.62
 	corte.visible = golpeando
 	corte.rotation.y = atan2(-rumo.x,-rumo.z)+(decorrido/ATAQUE_DURACAO-0.48)*-6.0
 	corte.scale = Vector3.ONE*(1+espada*.22)
-
-# Sem as folhas: poses do gerador procedural antigo.
-func animar_reserva(anda:bool,dt:float):
-	estado_anim.t += dt
-	var pose = 0
-	if fmod(estado_anim.t,2.8)>1.5:
-		pose = 7
-	if anda:
-		estado_anim.fase += dt*8.0
-		pose = 1+int(estado_anim.fase)%2
-		if rapido:
-			pose += 2
-	if golpe_t>0:
-		pose = 5
-	if dor>0:
-		pose = 6
-	sprite.texture = imagem("Vigia",pose)
-	var direita = frente_camera().cross(Vector3.UP)
-	if absf(rumo.dot(direita))>0.1:
-		sprite.flip_h = rumo.dot(direita)<0

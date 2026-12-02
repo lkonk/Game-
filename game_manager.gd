@@ -68,6 +68,7 @@ void fragment() {
 
 static var sons_partilhados = {}
 static var malha_espinho: CylinderMesh
+static var malha_brasa: SphereMesh
 
 var terra:Mundo
 var jogador:Heroi
@@ -96,6 +97,7 @@ var chefes = []
 var moradores = []
 var guardas = []
 var cadaveres = []
+var brasas = []
 var espinhos = {}
 var foco = Vector3.ZERO
 var dedo = -1
@@ -247,17 +249,16 @@ func _ready():
 # Atores 2.5D
 # ---------------------------------------------------------------------------
 
-# Cria um personagem 2.5D (folha 4 x 2 de 8 direções) com estado de animação próprio.
-# variante escolhe a folha (e a espada, nos defensores) dentro das variantes do tipo.
+# Cria um personagem com o rig 2.5D partilhado (sombra + corpo deformável + espada opcional)
+# e estado de animação próprio. A variante escolhe a folha (e a espada, nos defensores).
+# "s" é a raiz do rig, assente nos pés.
 func ator(tipo:String,p:Vector3,h:float,pv:int,variante:=-1)->Dictionary:
-	var s = Sprite3D.new()
 	var v = variante
 	if v<0:
 		v = randi()%8
-	Heroi.vestir(s,tipo,h,v)
+	var s = Heroi.criar_rig(tipo,h,v)
 	add_child(s)
-	Heroi.equipar_espada(s,tipo,v,h)
-	s.position = p+Vector3.UP*Heroi.centro(h)
+	s.position = p
 	var vel_ref = 2.6
 	match tipo:
 		"Aldeão":
@@ -296,7 +297,12 @@ func mover(a:Dictionary,p:Vector3,dt:float):
 	est.vel = lerpf(est.vel,velocidade,0.35)
 	a.flash = maxf(0,a.flash-dt)
 	if a.s.visible:
-		Heroi.animar(a.s,est,p+Vector3.UP*Heroi.centro(a.h),dt,cam.global_basis,forca_vento)
+		# IK dos pés pelo relevo (na arena suspensa o chão é a plataforma plana).
+		if a.has("chefe"):
+			est.pes_alvo = Vector2.ZERO
+		else:
+			Heroi.pes_no_terreno(est,p,cam.global_basis,terra)
+		Heroi.animar(a.s,est,p,dt,cam.global_basis,forca_vento)
 
 func atacar_ator(a:Dictionary,duracao:float,alvo:Vector3):
 	var olhar = Vector3(alvo.x-a.p.x,0,alvo.z-a.p.z)
@@ -314,6 +320,58 @@ func matar_ator(a:Dictionary,manter:bool):
 	a["morte_t"] = 1.6
 	a["manter"] = manter
 	cadaveres.append(a)
+
+# Brasas de cinza recolhíveis: caem dos inimigos derrotados, flutuam e são atraídas pelo Vigia.
+# Ao fim de 20 s voam sozinhas até ele, para nenhuma recompensa se perder.
+func soltar_brasas(p:Vector3,valor:int,no_chao:=true):
+	if valor<=0:
+		return
+	if malha_brasa==null:
+		malha_brasa = SphereMesh.new()
+		malha_brasa.radius = 0.11
+		malha_brasa.height = 0.22
+		malha_brasa.radial_segments = 6
+		malha_brasa.rings = 3
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color("#ff6a1a")
+		mat.emission_enabled = true
+		mat.emission = Color("#ff5a14")
+		mat.emission_energy_multiplier = 2.2
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		malha_brasa.material = mat
+	var quantidade = mini(valor,5)
+	var parte = int(valor/quantidade)
+	var resto = valor-parte*quantidade
+	for i in quantidade:
+		var no = MeshInstance3D.new()
+		no.mesh = malha_brasa
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(no)
+		var angulo = TAU*i/quantidade+randf()*0.6
+		var pos = p+Vector3(cos(angulo),0,sin(angulo))*randf_range(0.3,0.9)
+		if no_chao:
+			pos = terra.pe(pos)
+		pos += Vector3.UP*0.3
+		no.position = pos
+		var valor_brasa = parte
+		if i==0:
+			valor_brasa += resto
+		brasas.append({"n":no,"p":pos,"valor":valor_brasa,"t":0.0,"fase":randf()*TAU})
+
+func brasas_tick(dt:float):
+	for b in brasas.duplicate():
+		b.t += dt
+		var alvo = jogador.position+Vector3.UP*0.9
+		var distancia = b.p.distance_to(alvo)
+		if distancia<6.0 or b.t>20.0:
+			b.p = b.p.move_toward(alvo,(7.0+b.t*0.5)*dt)
+		var flutua = sin(b.t*3.0+b.fase)*0.08
+		b.n.position = b.p+Vector3.UP*flutua
+		if distancia<0.8:
+			cinzas += b.valor
+			b.n.queue_free()
+			brasas.erase(b)
+			tocar("pedra")
 
 func cadaveres_tick(dt:float):
 	for a in cadaveres.duplicate():
@@ -951,7 +1009,7 @@ func ferir(a:Dictionary,dano:int):
 	a.pv -= dano
 	a.flash = .18
 	if a.pv<=0:
-		cinzas += recompensa(a)
+		soltar_brasas(a.p,recompensa(a),not a.has("chefe"))
 		if a.has("chefe"):
 			chefes.erase(a)
 			teresa_derrotada = true
@@ -1221,10 +1279,13 @@ func moradores_tick(dt:float):
 				vel = 3.4
 			var t:Vector3 = a.p.move_toward(p,vel*dt)
 			var r:float = Mundo.R[j]
-			if a.alvo=="fuga" and absf(t.x-10)<1 and absf(t.z-r)<3:
+			if a.alvo=="fuga" and absf(t.x-10)<1.2 and absf(t.z-r)<16:
 				var v = Vector2(a.p.x,a.p.z).move_toward(q,vel*dt)
 				t = terra.pe(Vector3(v.x,0,v.y))
-				t.y += (6.5+j)*(1-smoothstep(0,3,absf(t.z-r)))
+			# Sobre as escadarias de muralha os moradores pisam os degraus.
+			var degrau = terra.altura_escada(t.x,t.z)
+			if degrau>t.y:
+				t.y = degrau
 			mover(a,t,dt)
 			if Vector2(t.x,t.z).distance_to(q)<.09:
 				a.rota.remove_at(0)
@@ -1276,7 +1337,6 @@ func vida_de_morador(a:Dictionary,dt:float):
 		if olhar.length_squared()>0.01:
 			a.rumo = olhar.normalized()
 			a.est.rumo = a.rumo
-			a.est.dir = Heroi.direcao_8(a.rumo,cam.global_basis,a.est.dir)
 
 # Defensores aliados: patrulham atrás do portão do setor atual, enfrentam inimigos ao alcance
 # com a espada (preparo, golpe e recuo) e recuam para o posto quando não há ameaça.
@@ -1398,6 +1458,10 @@ func limpar_estado():
 		if is_instance_valid(espinhos[id]):
 			espinhos[id].queue_free()
 	espinhos.clear()
+	for b in brasas:
+		if is_instance_valid(b.n):
+			b.n.queue_free()
+	brasas.clear()
 	for nome in ["IMG_2529","IMG_2530"]:
 		Heroi.liberar_folha(nome)
 	parar_audio()
@@ -1433,8 +1497,8 @@ func paleta(est:int,de_noite:bool)->Dictionary:
 		p.ceu = Color("#0b0d10")
 		p.nevoa = Color("#141619")
 		p.ambiente = Color("#2c3648")
-		p.energia_ambiente = 0.3
-		p.densidade = 0.011
+		p.energia_ambiente = 0.36
+		p.densidade = 0.009
 		p.sol_cor = Color("#7b90b4")
 		p.sol_energia = 0.28
 		if est==3:
@@ -1474,8 +1538,8 @@ func aplicar_iluminacao(dt:float):
 	sol.light_color = claro.sol_cor.lerp(escuro.sol_cor,m)
 	sol.light_energy = lerpf(claro.sol_energia,escuro.sol_energia,m)
 	if is_instance_valid(jogador.lanterna):
-		jogador.lanterna.light_energy = lerpf(0.35,1.6,m)
-		jogador.lanterna.omni_range = lerpf(4.0,7.5,m)+jogador.runa*1.5
+		jogador.lanterna.light_energy = lerpf(0.4,1.8,m)
+		jogador.lanterna.omni_range = lerpf(4.5,8.0,m)+jogador.runa*1.5
 		jogador.lanterna.light_color = Color("#ffb45a")
 	pos_material.set_shader_parameter("dessaturacao",lerpf(0.16,0.3,m))
 	pos_material.set_shader_parameter("gama",lerpf(1.0,1.06,m))
@@ -1560,6 +1624,7 @@ func _physics_process(dt):
 	defesa_tick(dt)
 	moradores_tick(dt)
 	cadaveres_tick(dt)
+	brasas_tick(dt)
 	var seguro = maxf(absf(jogador.position.x),absf(jogador.position.z))<Mundo.R[terra.setor]
 	var perto = false
 	for l in terra.luzes:
