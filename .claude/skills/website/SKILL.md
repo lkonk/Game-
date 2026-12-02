@@ -30,7 +30,7 @@ when there are several shorts, and a **Baixar vídeo** button.
 4. **Publish** with the artifacts `publish_files` tool, every file of `shorts/site/` (`index.html`, each
    `.mp4`, each `.jpg`), `as` = the bare file name.
    - First time: no slug, `title` "Como Sobreviver a Esse Dia · Vídeos", `icon` "video". Then call
-     `declare_capabilities` with `{downloads: true}` (a new page is published first, then declared).
+     `declare_capabilities` with `{"downloads": {}}` (a new page is published first, then declared).
      Save the returned slug in `$SKILL_DIR/site.json` as `{"slug": "..."}`.
    - Later: read the slug from `site.json`, call `list_files`, and republish with `slug` and
      `base_version` (from `get_artifact`). The capability is already declared.
