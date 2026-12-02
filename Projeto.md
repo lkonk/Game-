@@ -82,6 +82,8 @@ Rig (Node3D nos pés, assente no chão)
 - **Ordem de desenho dinâmica:** a espada desloca-se em Z local para a frente ou para trás do torso conforme o lado da mão e a fase do golpe.
 - **IK:** pés pela altura real do chão em cada lado (raycast no Vigia, relevo nos NPC), com a pelve a descer para o pé mais baixo; braço da espada com IK analítico de 2 ossos (ombro, cotovelo, mão).
 - **Sem deslizar:** a fase da passada avança pela distância percorrida (um passo a cada 0,55 h a andar, 0,8 h a correr).
+- **Espadas presas à mão:** cada folha armada (`IMG_2535`, `IMG_2552`, `IMG_2550`) tem âncoras da mão direita medidas por direção (`ANCORAS_MAO`, técnica dos `*_anchors.json` do pacote SovDigital); a âncora passa pela mesma deformação do corpo (`ponto_deformado`), por isso a espada segue a pelve, a coluna, a viragem e a queda. Nas vistas O, NO e N a mão fica atrás do corpo.
+- **Efeitos portados do Free Godot Sprite Shaders (SovDigital, MIT-0):** rampa de dano branco-quente → laranja → brasa (`damage_flash_ramp`) e morte a arder em cinzas dos pés para cima com frente incandescente (`burn_away`), adaptados de `canvas_item` para `spatial`.
 - **Camadas por arte separada:** as folhas atuais são renders de corpo inteiro; pescoço, ombreiras e capa não vêm em camadas próprias, por isso são articulados por pesos dentro do Corpo. Folhas por partes podem ser acrescentadas como novas camadas filhas do Rig.
 
 ## 7. Mundo
