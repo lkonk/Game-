@@ -1,11 +1,48 @@
 # game_manager.gd
+# A Cinza de Oakhaven - campanha de 13 dias, interface móvel, estruturas interativas,
+# chefes, pós-processamento gótico e áudio procedural.
+# Renderizador Mobile (Godot 4 / Xogot). Sem ternários de uma linha.
 extends Node3D
 
-const Mundo = preload("res://scripts/terreno_voxel.gd")
-const Heroi = preload("res://scripts/jogador.gd")
+const Mundo = preload("res://terreno_voxel.gd")
+const Heroi = preload("res://jogador.gd")
 const SAVE = "user://savegame.cfg"
 const TIPOS = ["Rastejador","Bruto","Xamã","Colosso"]
 const DISTRITOS = ["Vila Baixa","Praça Central","Cidadela"]
+const CUSTO_NIVEL = [8,16,28]
+const MAX_AGUA = 5
+const VENTO_HZ = 22050.0
+
+const SHADER_POS = """shader_type canvas_item;
+uniform sampler2D tela : hint_screen_texture, filter_linear;
+uniform float vinheta = 0.62;
+uniform float dessaturacao = 0.38;
+uniform float grao = 0.055;
+uniform float blood_moon_factor = 0.0;
+uniform vec3 tom_frio : source_color = vec3(0.86, 0.92, 1.0);
+
+float ruido(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void fragment() {
+	vec3 c = texture(tela, SCREEN_UV).rgb;
+	float lum = dot(c, vec3(0.299, 0.587, 0.114));
+	c = mix(c, vec3(lum), dessaturacao);
+	c *= tom_frio;
+	vec3 sangue = vec3(lum * 1.3, lum * 0.26, lum * 0.22);
+	c = mix(c, sangue, blood_moon_factor * 0.55);
+	float raio = length(SCREEN_UV - vec2(0.5)) * 1.35;
+	float centro = 1.0 - smoothstep(0.2, 0.85, raio);
+	c *= mix(1.0 - vinheta, 1.0, centro);
+	c = mix(c, c * vec3(1.0, 0.32, 0.28), blood_moon_factor * (1.0 - centro) * 0.6);
+	float g = ruido(floor(FRAGCOORD.xy * 0.5) + floor(TIME * 24.0) * vec2(17.0, 31.0)) - 0.5;
+	c += g * grao;
+	vec2 celula = floor((SCREEN_UV + vec2(TIME * 0.006, -TIME * 0.03)) * vec2(90.0, 50.0));
+	float floco = step(0.997, ruido(celula));
+	c = mix(c, vec3(0.55, 0.53, 0.5), floco * 0.35);
+	COLOR = vec4(c, 1.0);
+}"""
 
 var terra:Mundo
 var jogador:Heroi
@@ -20,11 +57,17 @@ var madeira = 10
 var pedra = 6
 var vida = 100.0
 var peste = 0.0
+var cinzas = 0
+var antidotos = 0
+var agua = 0
+var teresa_derrotada = false
+var carcereiro_dia = -1
 var ciclo = 0.0
 var tick = 0.0
 var onda = 0
 var proxima = 0.0
 var inimigos = []
+var chefes = []
 var moradores = []
 var guardas = []
 var flechas = []
@@ -41,18 +84,27 @@ var analogico = Panel.new()
 var cursor = Label.new()
 var acoes = VBoxContainer.new()
 var contexto = Button.new()
+var botao_antidoto: Button
 var pular = Button.new()
 var modal = PanelContainer.new()
 var lista = VBoxContainer.new()
 var menu = ""
-var altar_atual = -1
-var altar_cd = 0.0
+var zona_atual = {}
+var acao_contexto = ""
 var gate = -1
 var som_cache = {}
 var canais = []
 var voz = 0
-var vento = AudioStreamPlayer.new()
+var trilha = AudioStreamPlayer.new()
+var vento_audio = AudioStreamPlayer.new()
+var vento_reprodutor: AudioStreamGeneratorPlayback
+var vento_filtro = 0.0
+var vento_filtro2 = 0.0
+var vento_fase = 0.0
+var forca_vento = 0.3
 var particulas = CPUParticles3D.new()
+var pos_material = ShaderMaterial.new()
+var fator_sangue = 0.0
 var mapa = Mapa.new()
 
 class Mapa extends Control:
@@ -71,11 +123,20 @@ class Mapa extends Control:
 			if i<jogo.terra.setor:
 				cor = Color("#93473e")
 			draw_rect(Rect2(origem-Vector2.ONE*r,Vector2.ONE*r*2),cor,false)
+		for tipo in ["teleporte","altar_cinzas"]:
+			for item in jogo.terra.interativos.get(tipo,[]):
+				var q:Vector3 = item.p
+				var cor_ponto = Color("#d2141e")
+				if tipo=="altar_cinzas":
+					cor_ponto = Color("#ff9a3a")
+				draw_circle(origem+Vector2(q.x,q.z)*s,1.8,cor_ponto)
 		for a in jogo.moradores:
 			if a.pv>0:
 				draw_circle(origem+Vector2(a.p.x,a.p.z)*s,1.5,Color.AQUAMARINE)
 		for e in jogo.inimigos:
 			draw_circle(origem+Vector2(e.p.x,e.p.z)*s,2,Color.TOMATO)
+		for e in jogo.chefes:
+			draw_circle(origem+Vector2(e.p.x,e.p.z)*s,3,Color.MEDIUM_PURPLE)
 		draw_line(centro,centro+Vector2(-sin(jogo.jogador.orbita),-cos(jogo.jogador.orbita))*9,Color.GOLD,2)
 		draw_circle(centro,2,Color.WHITE)
 
@@ -129,14 +190,18 @@ func _ready():
 	jogador.passo.connect(passada)
 	terra.trava.connect(notificar.bind("Portão trancado: inimigos próximos!"))
 	terra.som.connect(tocar)
-	terra.altar.connect(abrir_altar)
+	terra.zona.connect(mudar_zona)
 	preparar_audio()
+	preparar_pos_processo()
 	interface_jogo()
 	for i in 6:
 		var casa:Vector3 = terra.casas[0][i%terra.casas[0].size()]
 		var p = terra.pe(casa+Vector3(0,0,2+i%2))
-		var a = ator("Aldeão",p,1.75,3)
-		a.merge({"casa":casa,"trabalho":p,"rota":PackedVector2Array(),
+		var a = ator("Aldeão",p,1.75,3,i%6)
+		var trabalho = p
+		if i<terra.pontos_npc[0].size():
+			trabalho = terra.pontos_npc[0][i]
+		a.merge({"casa":casa,"trabalho":trabalho,"rota":PackedVector2Array(),
 			"alvo":"","espera":0.0,"distrito":0})
 		moradores.append(a)
 	clima()
@@ -146,27 +211,95 @@ func _ready():
 		opcao("Continuar",continuar)
 	orbitar_menu()
 
-func ator(tipo:String,p:Vector3,h:float,pv:int)->Dictionary:
+# ---------------------------------------------------------------------------
+# Atores 2.5D
+# ---------------------------------------------------------------------------
+
+func ator(tipo:String,p:Vector3,h:float,pv:int,linha:=-1)->Dictionary:
 	var s = Sprite3D.new()
-	Heroi.vestir(s,tipo,h)
+	Heroi.vestir(s,tipo,h,linha)
 	add_child(s)
 	s.position = p+Vector3.UP*h*.5
-	return {"tipo":tipo,"s":s,"p":p,"h":h,"pv":pv,"anim":0.0,"cd":0.0,"flash":0.0}
+	return {"tipo":tipo,"s":s,"p":p,"h":h,"pv":pv,"anim":0.0,"cd":0.0,"flash":0.0,
+		"rumo":Vector3.BACK,"ataque_t":0.0}
+
+func frente_camera()->Vector3:
+	return -cam.global_basis.z
 
 func mover(a:Dictionary,p:Vector3,dt:float):
 	var dx:Vector3 = p-a.p
 	a.anim += dx.length()*4.6
 	a.p = p
 	a.s.position = p+Vector3.UP*a.h*.5
+	var andando = dx.length_squared()>.000001
 	if absf(dx.x)+absf(dx.z)>.001:
-		a.s.flip_h = dx.dot(Vector3.RIGHT.rotated(Vector3.UP,jogador.orbita))<0
+		a.rumo = Vector3(dx.x,0,dx.z).normalized()
 	var pose = 0
-	if dx.length_squared()>.000001:
+	var acao = "parado"
+	if andando:
 		pose = 1+int(a.anim)%2
+		acao = "andar"
 	a.flash = maxf(0,a.flash-dt)
+	a.ataque_t = maxf(0,a.ataque_t-dt)
+	var quadro = a.anim
+	if a.ataque_t>0:
+		acao = "ataque"
+		pose = 5
+		quadro = ciclo*6.0
 	if a.flash>0:
 		pose = 6
-	a.s.texture = Heroi.imagem(a.tipo,pose)
+		acao = "dor"
+	Heroi.animar(a.s,a.rumo,frente_camera(),andando,quadro,acao,pose,forca_vento)
+
+# ---------------------------------------------------------------------------
+# Pós-processamento e ambiente
+# ---------------------------------------------------------------------------
+
+func preparar_pos_processo():
+	var camada = CanvasLayer.new()
+	camada.layer = -1
+	add_child(camada)
+	var tela_cheia = ColorRect.new()
+	tela_cheia.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tela_cheia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh = Shader.new()
+	sh.code = SHADER_POS
+	pos_material.shader = sh
+	tela_cheia.material = pos_material
+	camada.add_child(tela_cheia)
+
+func vida_maxima()->float:
+	return 100.0+jogador.armadura*25+jogador.nivel*15
+
+func atualizar_pos_processo(dt:float):
+	var alvo = 0.0
+	if dia==13:
+		alvo = 0.55
+		if noite:
+			alvo = 1.0
+	var critico = 1.0-clampf(vida/(vida_maxima()*0.35),0.0,1.0)
+	alvo = maxf(alvo,critico*0.85)
+	fator_sangue = lerpf(fator_sangue,alvo,1.0-exp(-2.5*dt))
+	pos_material.set_shader_parameter("blood_moon_factor",fator_sangue)
+	var frio = 0.38
+	if noite:
+		frio = 0.5
+	pos_material.set_shader_parameter("dessaturacao",frio)
+
+func atualizar_vento_global():
+	var alvo = 0.3
+	if noite:
+		alvo = 0.55
+	if dia==13:
+		alvo = 0.9
+	var altitude = clampf(jogador.position.y/13.0,0.0,1.0)
+	forca_vento = alvo+altitude*0.25
+	terra.definir_vento(forca_vento)
+	jogador.vento = forca_vento
+
+# ---------------------------------------------------------------------------
+# Interface
+# ---------------------------------------------------------------------------
 
 func posicionar(c:Control,a:Vector2,p:Vector2,tam:Vector2):
 	c.anchor_left = a.x
@@ -199,19 +332,20 @@ func interface_jogo():
 	mapa.jogo = self
 	mapa.clip_contents = true
 	posicionar(mapa,Vector2(1,0),Vector2(-118,8),Vector2(110,110))
-	posicionar(barra,Vector2.ZERO,Vector2(12,6),Vector2(440,50))
-	posicionar(vigor,Vector2.ZERO,Vector2(12,60),Vector2(148,12))
+	posicionar(barra,Vector2.ZERO,Vector2(12,6),Vector2(460,70))
+	posicionar(vigor,Vector2.ZERO,Vector2(12,80),Vector2(148,12))
 	vigor.show_percentage = false
-	posicionar(aviso,Vector2.ZERO,Vector2(12,78),Vector2(380,40))
+	posicionar(aviso,Vector2.ZERO,Vector2(12,98),Vector2(380,40))
 	aviso.add_theme_constant_override("outline_size",4)
 	posicionar(analogico,Vector2(0,1),Vector2(16,-116),Vector2(100,100))
 	analogico.add_child(cursor)
 	cursor.text = "●"
 	joystick(Vector2.ZERO)
-	posicionar(acoes,Vector2.ONE,Vector2(-119,-105),Vector2(108,94))
+	posicionar(acoes,Vector2.ONE,Vector2(-119,-149),Vector2(108,138))
 	botao(acoes,"Atacar",jogador.atacar)
 	var sprint = botao(acoes,"Correr",alternar_corrida)
 	sprint.tooltip_text = "Toque para alternar a corrida"
+	botao_antidoto = botao(acoes,"Antídoto",tomar_antidoto)
 	posicionar(contexto,Vector2(.5,1),Vector2(-94,-54),Vector2(188,44))
 	contexto.pressed.connect(interagir)
 	posicionar(pular,Vector2(1,0),Vector2(-148,124),Vector2(140,40))
@@ -320,26 +454,181 @@ func notificar(t:String):
 	aviso.text = t
 	aviso_t = 3.0
 
-func abrir_altar(i:int):
-	if estado=="jogo" and menu=="" and altar_cd<=0:
-		altar_atual = i
-		interagir_altar()
+# ---------------------------------------------------------------------------
+# Zonas de interação (teleporte, altar de cinzas, forja, botica, poço)
+# ---------------------------------------------------------------------------
 
-func interagir_altar():
-	tela("altar","Altares da montanha")
+func mudar_zona(tipo:String,indice:int,dentro:bool):
+	if dentro:
+		zona_atual = {"tipo":tipo,"indice":indice}
+	elif zona_atual.get("tipo","")==tipo and zona_atual.get("indice",-1)==indice:
+		zona_atual = {}
+	if estado=="jogo":
+		atualizar_hud()
+
+func arena_liberada()->bool:
+	return (dia>=7 or jogador.nivel>=2) and not teresa_derrotada
+
+func interagir_teleporte():
+	var origem:int = zona_atual.get("indice",0)
+	tela("teleporte","Teleporte rúnico")
 	for i in 3:
-		if i!=altar_atual:
+		if i!=origem:
 			opcao(DISTRITOS[i],viajar.bind(i))
+	if origem<3 and arena_liberada():
+		opcao("Arena Secreta da Teresa",viajar_arena)
+	elif origem<3 and not teresa_derrotada:
+		opcao("(Selado: Dia 7 ou armadura nível 2)",fechar)
 	opcao("Voltar",fechar)
 
 func viajar(i:int):
-	altar_cd = 1.2
+	sair_arena()
 	jogador.velocity = Vector3.ZERO
-	jogador.position = Mundo.ALTARES[i]+Vector3(0,.22,2)
-	altar_atual = i
+	jogador.position = terra.pe(Mundo.ALTARES[i])+Vector3(0,.3,2.2)
 	tocar("portal")
 	fechar()
 	terra.atualizar(jogador.position,cam)
+
+func viajar_arena():
+	jogador.velocity = Vector3.ZERO
+	jogador.position = Mundo.ARENA_SAIDA+Vector3(0,.3,-3.0)
+	jogador.orbita = 0.0
+	tocar("portal")
+	if chefes.is_empty() and not teresa_derrotada:
+		var a = ator("Teresa",Mundo.ARENA_CHEFE,3.24,70)
+		a.merge({"chefe":true,"especial":5.0})
+		chefes.append(a)
+		notificar("Teresa, a Noiva Velada, desperta...")
+	fechar()
+	terra.atualizar(jogador.position,cam)
+
+func sair_arena():
+	for a in chefes:
+		a.s.queue_free()
+	chefes.clear()
+
+func interagir_altar_cinzas():
+	tela("altar","Altar de Cinzas · Cinzas: %d" % cinzas)
+	opcao("Descansar e salvar",descansar)
+	if jogador.nivel<3:
+		var custo:int = CUSTO_NIVEL[jogador.nivel]
+		opcao("Consagrar armadura → Nível %d · %d cinzas" % [jogador.nivel+1,custo],evoluir_armadura)
+	if not noite:
+		opcao("Passar o tempo até o anoitecer",passar_tempo)
+	opcao("Voltar",fechar)
+
+func descansar():
+	if noite and not inimigos.is_empty():
+		fechar()
+		notificar("Não há descanso sob a lua enquanto a peste avança.")
+		return
+	vida = vida_maxima()
+	jogador.vigor = 100.0
+	jogador.exausto = false
+	peste = maxf(0,peste-10)
+	if not noite:
+		tempo = maxf(1.0,tempo-25.0)
+	tocar("sino")
+	fechar()
+	if salvar():
+		notificar("As brasas restauram o Vigia. Progresso salvo.")
+
+func evoluir_armadura():
+	fechar()
+	if jogador.nivel>=3:
+		notificar("A armadura já é o Avatar da Lua de Sangue.")
+		return
+	var custo:int = CUSTO_NIVEL[jogador.nivel]
+	if cinzas<custo:
+		notificar("Faltam cinzas (%d/%d)." % [cinzas,custo])
+		return
+	cinzas -= custo
+	jogador.definir_nivel(jogador.nivel+1)
+	vida = vida_maxima()
+	tocar("forja")
+	notificar("Armadura consagrada: nível %d." % jogador.nivel)
+	atualizar_hud()
+
+func passar_tempo():
+	fechar()
+	anoitecer()
+
+func interagir_posto_medico():
+	tela("botica","Enfermaria da Peste · Antídotos: %d · Água: %d" % [antidotos,agua])
+	opcao("Tratar ferimentos · 2 madeira (+35 vida)",tratar)
+	opcao("Destilar antídoto · 1 água + 1 madeira",destilar)
+	if antidotos>0:
+		opcao("Tomar antídoto (-40 peste)",tomar_antidoto)
+	opcao("Voltar",fechar)
+
+func tratar():
+	fechar()
+	if vida>=vida_maxima():
+		notificar("Sem ferimentos a tratar.")
+		return
+	if madeira<2:
+		notificar("Faltam materiais.")
+		return
+	madeira -= 2
+	vida = minf(vida_maxima(),vida+35)
+	notificar("Ferimentos cauterizados.")
+	atualizar_hud()
+
+func destilar():
+	fechar()
+	if agua<1 or madeira<1:
+		notificar("Precisa de 1 água do poço e 1 madeira.")
+		return
+	agua -= 1
+	madeira -= 1
+	antidotos += 1
+	notificar("Antídoto destilado.")
+	atualizar_hud()
+
+func tomar_antidoto():
+	if menu!="":
+		fechar()
+	if antidotos<=0:
+		notificar("Sem antídotos.")
+		return
+	antidotos -= 1
+	peste = maxf(0,peste-40)
+	notificar("O antídoto queima a peste nas veias.")
+	atualizar_hud()
+
+func interagir_poco():
+	tela("poco","Poço da Vila Baixa · Água: %d/%d" % [agua,MAX_AGUA])
+	opcao("Coletar água contaminada (+3 peste)",coletar_agua)
+	opcao("Purificar com cinzas · 2 cinzas (+1 antídoto)",purificar_agua)
+	opcao("Voltar",fechar)
+
+func coletar_agua():
+	fechar()
+	if agua>=MAX_AGUA:
+		notificar("Os odres estão cheios.")
+		return
+	agua += 1
+	peste = minf(100,peste+3)
+	tocar("terra")
+	notificar("Água turva coletada. Leve-a à enfermaria.")
+	atualizar_hud()
+
+func purificar_agua():
+	fechar()
+	if agua<1 or cinzas<2:
+		notificar("Precisa de 1 água e 2 cinzas.")
+		return
+	agua -= 1
+	cinzas -= 2
+	antidotos += 1
+	notificar("As cinzas sagradas purificam a água.")
+	atualizar_hud()
+
+func interagir_forja():
+	tela("forja","Forja do Ferreiro")
+	for item in ["Espada","Armadura","Lanterna"]:
+		opcao("%s · 5 madeira + 3 pedra" % item,comprar.bind(item,5,3))
+	opcao("Voltar",fechar)
 
 func perto_portao()->int:
 	for i in range(terra.setor*4,12):
@@ -354,39 +643,47 @@ func atualizar_hud():
 	if dia==13:
 		fase = "Lua de Sangue"
 	var setor = mini(2,terra.setor)
-	barra.text = "%s %d · %02ds · Vida %d/%d · Peste %d\nMadeira %d · Pedra %d · Muralha %d/%d" % [
-		fase,dia,ceili(tempo),ceili(vida),100+jogador.armadura*25,ceili(peste),
-		madeira,pedra,terra.hp[setor],terra.max_hp[setor]]
+	barra.text = "%s %d · %02ds · Vida %d/%d · Peste %d\nMadeira %d · Pedra %d · Muralha %d/%d\nCinzas %d · Antídotos %d · Água %d · Armadura nv.%d" % [
+		fase,dia,ceili(tempo),ceili(vida),ceili(vida_maxima()),ceili(peste),
+		madeira,pedra,terra.hp[setor],terra.max_hp[setor],
+		cinzas,antidotos,agua,jogador.nivel]
 	vigor.value = jogador.vigor
 	pular.visible = not noite
+	botao_antidoto.text = "Antídoto (%d)" % antidotos
 	gate = perto_portao()
 	contexto.hide()
+	acao_contexto = ""
 	if gate>=0:
 		contexto.text = "Defesas do portão"
+		acao_contexto = "portao"
 		contexto.show()
-	if jogador.position.distance_to(Mundo.FORJA)<4:
-		contexto.text = "Usar forja"
+	var tipo:String = zona_atual.get("tipo","")
+	var textos = {"teleporte":"Usar teleporte","altar_cinzas":"Descansar no altar",
+		"forja":"Usar forja","posto_medico":"Entrar na enfermaria","poco":"Usar o poço"}
+	if textos.has(tipo):
+		contexto.text = textos[tipo]
+		acao_contexto = tipo
 		contexto.show()
-	for i in 3:
-		if jogador.position.distance_to(Mundo.ALTARES[i])<2.8:
-			altar_atual = i
-			contexto.text = "Usar altar"
-			contexto.show()
 	mapa.queue_redraw()
 
 func interagir():
-	if contexto.text=="Usar altar":
-		interagir_altar()
-	elif contexto.text=="Usar forja":
-		tela("forja","Forja da Praça Central")
-		for item in ["Espada","Armadura","Lanterna"]:
-			opcao("%s · 5 madeira + 3 pedra" % item,comprar.bind(item,5,3))
-		opcao("Voltar",fechar)
-	elif gate>=0:
-		tela("defesa","Guarnição · "+DISTRITOS[floori(gate/4.0)])
-		for it in [["Reparar",2,0],["Reforçar",4,3],["Barricada",3,1],["Espinhos",3,2],["Arqueiro",5,3]]:
-			opcao("%s · %d madeira + %d pedra"%it,comprar.bind(it[0],it[1],it[2]))
-		opcao("Voltar",fechar)
+	match acao_contexto:
+		"teleporte":
+			interagir_teleporte()
+		"altar_cinzas":
+			interagir_altar_cinzas()
+		"forja":
+			interagir_forja()
+		"posto_medico":
+			interagir_posto_medico()
+		"poco":
+			interagir_poco()
+		"portao":
+			if gate>=0:
+				tela("defesa","Guarnição · "+DISTRITOS[floori(gate/4.0)])
+				for it in [["Reparar",2,0],["Reforçar",4,3],["Barricada",3,1],["Espinhos",3,2],["Arqueiro",5,3]]:
+					opcao("%s · %d madeira + %d pedra"%it,comprar.bind(it[0],it[1],it[2]))
+				opcao("Voltar",fechar)
 
 func comprar(item:String,m:int,p:int):
 	fechar()
@@ -465,6 +762,10 @@ func recrutar(id:int):
 	a.t = guardas.size()*3
 	guardas.append(a)
 
+# ---------------------------------------------------------------------------
+# Inimigos e chefes
+# ---------------------------------------------------------------------------
+
 func onda_nova():
 	if inimigos.size()>=28:
 		return
@@ -479,26 +780,57 @@ func onda_nova():
 func invocar(classe:int,face:int):
 	var n:Vector3 = Mundo.N[face]
 	var p = terra.pe(n*(135+randf_range(0,8))+Vector3(n.z,0,-n.x)*randf_range(-3,3))
-	var a = ator(TIPOS[classe],p,[1.6,2.6,2.1,5.2][classe],[3,8,4,45][classe]+floori(dia/3.0))
+	var visual:String = TIPOS[classe]
+	var altura:float = [1.6,2.6,2.1,5.2][classe]
+	if classe==1 and dia>=9:
+		visual = "Elite"
+	if classe==3:
+		if dia==13:
+			visual = "Arcebispo"
+			altura = 3.6
+		else:
+			visual = "Carcereiro"
+			altura = 3.96
+	var a = ator(visual,p,altura,[3,8,4,45][classe]+floori(dia/3.0))
 	a.merge({"classe":classe,"face":face,"setor":-1,"rota":PackedVector2Array(),
 		"passo":0,"rosnou":false,"espinho":0.0})
 	inimigos.append(a)
+
+func recompensa(a:Dictionary)->int:
+	if a.has("chefe"):
+		return 30
+	return [1,2,1,10][a.classe]
 
 func ferir(a:Dictionary,dano:int):
 	a.pv -= dano
 	a.flash = .12
 	if a.pv<=0:
-		inimigos.erase(a)
+		cinzas += recompensa(a)
+		if a.has("chefe"):
+			chefes.erase(a)
+			teresa_derrotada = true
+			vida = vida_maxima()
+			tocar("sino")
+			notificar("Teresa se desfaz em cinzas. +30 cinzas.")
+		else:
+			inimigos.erase(a)
+			if a.classe==3:
+				notificar("%s tombou! +10 cinzas." % a.tipo)
 		a.s.queue_free()
 
 func golpear():
 	tocar("corte")
 	var atingiu = false
-	for a in inimigos.duplicate():
+	var alvos = inimigos.duplicate()
+	alvos.append_array(chefes)
+	for a in alvos:
 		var d:Vector3 = a.p-jogador.position
-		if d.length()<2.5+.55*jogador.espada and jogador.rumo.dot(d.normalized())>-.2:
+		var alcance = 2.5+.55*jogador.espada
+		if a.has("chefe"):
+			alcance += 0.8
+		if d.length()<alcance and jogador.rumo.dot(d.normalized())>-.2:
 			ferir(a,2+jogador.espada)
-			if a.pv>0:
+			if a.pv>0 and not a.has("chefe"):
 				var q = terra.pe(a.p+d.normalized()*.65)
 				if not terra.caminho(a.p,q).is_empty():
 					a.p = q
@@ -536,6 +868,8 @@ func atualizar_inimigo(a:Dictionary,dt:float):
 	if distancia<alcance and exposto and a.cd<=0:
 		dano_vigia([6,10,3,15][a.classe],[1,0,8,4][a.classe])
 		a.cd = 2
+		a.ataque_t = .5
+		a.rumo = (jogador.position-a.p).normalized()
 	elif distancia<8 and exposto and a.classe==0 and distancia>1.2:
 		var q = terra.pe(a.p.move_toward(jogador.position,5.3*dt))
 		if terra.livre(q) and terra.nav.is_in_boundsv(terra.cel(q)) and not terra.nav.is_point_solid(terra.cel(q)):
@@ -549,6 +883,7 @@ func atualizar_inimigo(a:Dictionary,dt:float):
 			a.passo += 1
 	elif a.p.distance_to(destino)<2 and a.cd<=0:
 		a.cd = 2.4
+		a.ataque_t = .5
 		var dano:int = [2,8,2,14][a.classe]
 		var absorvido = mini(g.extra,dano)
 		g.extra -= absorvido
@@ -572,6 +907,37 @@ func atualizar_inimigo(a:Dictionary,dt:float):
 		a.espinho = 1.3
 		ferir(a,3)
 
+# Teresa: flutua atrás do Vigia dentro da arena, golpeia de perto e solta um lamento em área.
+func chefe_tick(a:Dictionary,dt:float):
+	var alvo = Vector3(jogador.position.x,Mundo.ARENA.y,jogador.position.z)
+	var distancia:float = a.p.distance_to(alvo)
+	a.cd = maxf(0,a.cd-dt)
+	a.especial -= dt
+	var nova:Vector3 = a.p
+	if jogador.position.distance_to(Mundo.ARENA)>30:
+		mover(a,nova,dt)
+		return
+	if distancia>2.2:
+		nova = a.p.move_toward(alvo,2.8*dt)
+		nova.x = clampf(nova.x,Mundo.ARENA.x-15,Mundo.ARENA.x+15)
+		nova.z = clampf(nova.z,Mundo.ARENA.z-15,Mundo.ARENA.z+15)
+		nova.y = Mundo.ARENA.y
+	if distancia<2.8 and a.cd<=0:
+		dano_vigia(9,4)
+		a.cd = 1.7
+		a.ataque_t = .6
+		tocar("fera2")
+	if a.especial<=0:
+		a.especial = 7.0
+		a.ataque_t = .9
+		tocar("portal")
+		if distancia<7:
+			dano_vigia(6,8)
+			notificar("O lamento de Teresa corrói sua alma!")
+	mover(a,nova,dt)
+	if a.ataque_t>0:
+		a.rumo = (alvo-a.p).normalized()
+
 func moradores_tick(dt:float):
 	for i in moradores.size():
 		var a = moradores[i]
@@ -582,6 +948,8 @@ func moradores_tick(dt:float):
 			a.distrito = j
 			var casa:Vector3 = terra.casas[j][i%terra.casas[j].size()]
 			a.trabalho = terra.pe(casa+Vector3(0,0,2.5))
+			if i<terra.pontos_npc[j].size():
+				a.trabalho = terra.pontos_npc[j][i]
 			a.alvo = "fuga"
 			a.s.show()
 			var r:float = Mundo.R[j]
@@ -635,6 +1003,7 @@ func moradores_tick(dt:float):
 				a.alvo = ""
 		elif a.alvo=="trabalho":
 			a.espera += dt
+			mover(a,a.p,dt)
 			if a.espera>=3:
 				a.espera = 0
 				a.alvo = "entrega"
@@ -660,6 +1029,7 @@ func defesa_tick(dt:float):
 			var alvo = proximo(a.p,19)
 			if not alvo.is_empty():
 				a.cd = 2.1
+				a.ataque_t = .4
 				var f = MeshInstance3D.new()
 				f.mesh = terra.formas.bloco
 				f.scale = Vector3(.08,.08,.85)
@@ -689,6 +1059,10 @@ func proximo(p:Vector3,dist:float)->Dictionary:
 			alvo = a
 	return alvo
 
+# ---------------------------------------------------------------------------
+# Ciclo de dia e noite
+# ---------------------------------------------------------------------------
+
 func anoitecer():
 	if noite or estado!="jogo":
 		return
@@ -701,6 +1075,11 @@ func anoitecer():
 	notificar("A noite cai sobre Oakhaven...")
 	if dia==13:
 		invocar(3,0)
+		notificar("A Lua de Sangue ergue o Arcebispo!")
+	elif dia==7 and carcereiro_dia!=dia:
+		carcereiro_dia = dia
+		invocar(3,2)
+		notificar("Os sinos do Carcereiro ecoam pela Vila Baixa!")
 	onda_nova()
 
 func amanhecer():
@@ -714,7 +1093,7 @@ func amanhecer():
 		if a.pv>0 and not a.s.visible:
 			madeira += 2
 			pedra += 1
-	vida = minf(100+jogador.armadura*25,vida+10)
+	vida = minf(vida_maxima(),vida+10)
 	clima()
 	if salvar():
 		notificar("Amanheceu. Progresso salvo.")
@@ -737,7 +1116,7 @@ func clima():
 	if est==2:
 		cor = Color("#a1b5c2")
 	if noite:
-		cor = Color("#0b1d2e")
+		cor = Color("#141619")
 		sol.light_color = Color("#99b9de")
 		sol.light_energy = .45
 	if est==3:
@@ -752,22 +1131,37 @@ func clima():
 	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	ambiente.ambient_light_color = cor.lightened(.32)
 	ambiente.ambient_light_energy = .85
-	particulas.emitting = est==1 or est==3
-	particulas.color = Color("#bccc81")
+	ambiente.tonemap_mode = Environment.TONE_MAPPER_ACES
+	ambiente.glow_enabled = true
+	ambiente.glow_intensity = 0.45
+	ambiente.glow_bloom = 0.1
+	particulas.emitting = true
+	particulas.color = Color("#2a2724")
+	if est==1:
+		particulas.color = Color("#bccc81")
 	if est==3:
 		particulas.color = Color("#ff9859")
-	var faixa = "vento"
+	atualizar_vento_global()
+	var faixa = ""
 	if noite:
 		faixa = "grilos"
 	if est>=2:
 		faixa = "uivo"
 	if DisplayServer.get_name()!="headless":
-		vento.stream = som_cache[faixa]
-		vento.play()
+		if faixa=="":
+			trilha.stop()
+		else:
+			trilha.stream = som_cache[faixa]
+			trilha.play()
+
+func _process(dt):
+	alimentar_vento()
+	atualizar_pos_processo(dt)
 
 func _physics_process(dt):
 	ciclo += dt
 	tick -= dt
+	terra.pulsar(ciclo)
 	if estado=="menu":
 		orbitar_menu()
 		if tick<=0:
@@ -776,7 +1170,6 @@ func _physics_process(dt):
 		return
 	if estado!="jogo" or menu!="":
 		return
-	altar_cd = maxf(0,altar_cd-dt)
 	aviso_t -= dt
 	if aviso_t<=0:
 		aviso.text = ""
@@ -786,17 +1179,21 @@ func _physics_process(dt):
 		atualizar_inimigo(a,dt)
 		if estado=="fim":
 			return
+	for a in chefes.duplicate():
+		chefe_tick(a,dt)
 	defesa_tick(dt)
 	moradores_tick(dt)
 	var seguro = maxf(absf(jogador.position.x),absf(jogador.position.z))<Mundo.R[terra.setor]
 	var perto = false
-	for luz in terra.luzes:
-		if luz.position.distance_to(jogador.position)<4.5+jogador.runa:
+	for l in terra.luzes:
+		if l.position.distance_to(jogador.position)<4.5+jogador.runa:
 			perto = true
 	if perto or jogador.runa>0:
 		peste = maxf(0,peste-(2.2*int(perto)+.45*jogador.runa)*dt)
 	if noite and not seguro and not perto:
 		peste = minf(100,peste+1.2*dt)
+	if jogador.position.y<-30:
+		vida = 0
 	if vida<=0 or peste>=100 or moradores.all(func(a): return a.pv<=0):
 		finalizar("Oakhaven foi consumida pela peste.")
 		return
@@ -816,12 +1213,19 @@ func _physics_process(dt):
 		tick = .25
 		terra.atualizar(jogador.position,cam)
 		ambiente.fog_height = jogador.position.y-3
+		atualizar_vento_global()
 		var a = proximo(jogador.position,999)
+		if not chefes.is_empty():
+			a = chefes[0]
 		if a.is_empty():
 			jogador.seta.hide()
 		else:
 			jogador.apontar(a.p)
 		atualizar_hud()
+
+# ---------------------------------------------------------------------------
+# Áudio
+# ---------------------------------------------------------------------------
 
 func passada(piso:bool):
 	if piso:
@@ -834,14 +1238,23 @@ func preparar_audio():
 	rng.seed = 731
 	for nome in ["vento","grilos","uivo","pedra","terra","rangido","batida","corte","impacto","portal","forja","sino","trombeta","fera0","fera1","fera2","fera3"]:
 		som_cache[nome] = sintetizar(nome,rng)
-	add_child(vento)
-	vento.volume_db = -19
+	add_child(trilha)
+	trilha.volume_db = -21
+	var gerador = AudioStreamGenerator.new()
+	gerador.mix_rate = VENTO_HZ
+	gerador.buffer_length = 0.3
+	vento_audio.stream = gerador
+	vento_audio.volume_db = -12
+	add_child(vento_audio)
+	if DisplayServer.get_name()!="headless":
+		vento_audio.play()
+		vento_reprodutor = vento_audio.get_stream_playback() as AudioStreamGeneratorPlayback
 	for i in 10:
 		var s = AudioStreamPlayer.new()
 		add_child(s)
 		s.volume_db = -12
 		canais.append(s)
-	particulas.amount = 22
+	particulas.amount = 26
 	particulas.lifetime = 2.7
 	particulas.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	particulas.emission_box_extents = Vector3(5,2,5)
@@ -853,6 +1266,34 @@ func preparar_audio():
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	particulas.mesh.material = mat
 	add_child(particulas)
+
+# Vento procedural contínuo: ruído filtrado com rajadas; mais forte e brilhante no topo da Cidadela.
+func alimentar_vento():
+	if vento_reprodutor==null:
+		return
+	var quantidade = vento_reprodutor.get_frames_available()
+	if quantidade<=0:
+		return
+	var altura = cam.position.y/57.0
+	if estado!="menu":
+		altura = jogador.position.y/13.0
+	altura = clampf(altura,0.0,1.3)
+	var intensidade = 0.3+altura*0.55
+	if noite:
+		intensidade += 0.15
+	if dia==13:
+		intensidade += 0.3
+	var corte = lerpf(0.018,0.085,clampf(altura,0.0,1.0))+intensidade*0.015
+	var bloco = PackedVector2Array()
+	bloco.resize(quantidade)
+	for i in quantidade:
+		vento_fase += 1.0/VENTO_HZ
+		var rajada = 0.62+0.38*sin(vento_fase*0.7)*sin(vento_fase*0.23+1.3)
+		vento_filtro = lerpf(vento_filtro,randf()*2.0-1.0,corte)
+		vento_filtro2 = lerpf(vento_filtro2,vento_filtro,corte*1.6)
+		var amostra = vento_filtro2*intensidade*rajada*3.2
+		bloco[i] = Vector2(amostra,amostra*0.94)
+	vento_reprodutor.push_buffer(bloco)
 
 func sintetizar(nome:String,rng:RandomNumberGenerator)->AudioStreamWAV:
 	const HZ = 11025
@@ -926,19 +1367,31 @@ func _exit_tree():
 		if is_instance_valid(canal):
 			canal.stop()
 			canal.stream = null
-	if is_instance_valid(vento):
-		vento.stop()
-		vento.stream = null
+	if is_instance_valid(trilha):
+		trilha.stop()
+		trilha.stream = null
+	if is_instance_valid(vento_audio):
+		vento_audio.stop()
+	vento_reprodutor = null
 	som_cache.clear()
+
+# ---------------------------------------------------------------------------
+# Salvamento
+# ---------------------------------------------------------------------------
 
 func salvar()->bool:
 	var c = ConfigFile.new()
+	var posicao = jogador.position
+	if posicao.distance_to(Mundo.ARENA)<40:
+		posicao = terra.pe(Mundo.ALTARES[2])+Vector3(0,.3,2.2)
 	var dados = {
 		"dia":dia,"madeira":madeira,"pedra":pedra,"vida":vida,"peste":peste,
-		"p":jogador.position,"vigor":jogador.vigor,"espada":jogador.espada,
+		"p":posicao,"vigor":jogador.vigor,"espada":jogador.espada,
 		"armadura":jogador.armadura,"runa":jogador.runa,"setor":terra.setor,
 		"hp":terra.hp,"max":terra.max_hp,"cortes":terra.cortadas.keys(),
-		"armadilhas":espinhos.keys(),"guardas":[],"moradores":[],"extras":[]}
+		"armadilhas":espinhos.keys(),"guardas":[],"moradores":[],"extras":[],
+		"nivel":jogador.nivel,"cinzas":cinzas,"antidotos":antidotos,"agua":agua,
+		"teresa":teresa_derrotada,"carcereiro":carcereiro_dia}
 	for a in guardas:
 		dados.guardas.append(a.id)
 	for a in moradores:
@@ -947,11 +1400,11 @@ func salvar()->bool:
 		dados.extras.append(g.extra)
 	c.set_value("campanha","amanhecer",dados)
 	if c.save(SAVE+".tmp")!=OK:
-		notificar("Falha ao gravar o amanhecer.")
+		notificar("Falha ao gravar o progresso.")
 		return false
 	var err = DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
 	if err!=OK:
-		notificar("Falha ao gravar o amanhecer.")
+		notificar("Falha ao gravar o progresso.")
 	return err==OK
 
 func continuar():
@@ -972,8 +1425,14 @@ func continuar():
 	pedra = d.pedra
 	vida = d.vida
 	peste = d.peste
+	cinzas = d.get("cinzas",0)
+	antidotos = d.get("antidotos",0)
+	agua = d.get("agua",0)
+	teresa_derrotada = d.get("teresa",false)
+	carcereiro_dia = d.get("carcereiro",-1)
 	for k in ["espada","armadura","runa","vigor"]:
 		jogador.set(k,d[k])
+	jogador.definir_nivel(d.get("nivel",0))
 	jogador.lanterna.omni_range = 4.5+jogador.runa*1.5
 	jogador.position = d.p
 	for i in d.setor:
