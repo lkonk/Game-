@@ -1,29 +1,80 @@
 # terreno_voxel.gd
-# Campanha, portões, evacuação e save testados na Godot 4.7.2 em modo headless.
-# A meta de 60 FPS ainda precisa ser medida no iPhone com o renderizador Mobile.
+# A Cinza de Oakhaven - relevo voxel escalonado, construções .glb exclusivas (Hunyuan 3D),
+# zonas de interação, vegetação com vento e arena secreta.
+# Alvo: renderizador Mobile (Godot 4 / Xogot), 60 FPS no iPhone 12 e Android.
+# Regras: sem ternários de uma linha, sem create_trimesh_collision() nos .glb (BoxShape3D pela AABB).
 extends Node3D
 
-signal altar(indice: int)
+signal zona(tipo: String, indice: int, dentro: bool)
 signal som(tipo: String)
 signal trava
 
 const R = [113.75, 68.25, 29.25]
 const N = [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
+# Teleportes rúnicos (um por setor). O índice 3 é a saída da Arena Secreta da Teresa.
 const ALTARES = [Vector3(6,0,101), Vector3(6,6,55), Vector3(6,13,19)]
+const ARENA = Vector3(0,48,-250)
+const ARENA_SAIDA = Vector3(0,48,-238)
+const ARENA_CHEFE = Vector3(0,48,-258)
+const ALTARES_CINZAS = [Vector3(-5,0,104), Vector3(-6,6,52), Vector3(-10,13,12)]
 const FORJA = Vector3(-12,6,54)
 const FOGO = Vector3(-6,6,52)
+const POSTO_MEDICO = Vector3(-18,6,38)
+const POCO_VILA = Vector3(-9,0,88)
+const LAMPIAO = Vector3(5,6,58)
+const CASTELAO = Vector3(0,13,-12)
+const CAPELA = Vector3(19,13,-8)
 const ROCHA = [Vector3(12,0,126), Vector3(-12,0,-126), Vector3(126,0,-12), Vector3(-126,0,12)]
+
+# Relevo voxel: blocos de 2 m na região habitada e de 6 m na floresta distante.
+const VOXEL_INTERNO = 2.0
+const LIMITE_INTERNO = 132.0
+const N_INTERNO = 132
+const VOXEL_EXTERNO = 6.0
+const LIMITE_EXTERNO = 450.0
+const N_EXTERNO = 150
+const ALCANCE_VOXEL = 330.0
+const DEGRAU = 0.5
+const FUNDO_MINIMO = -40.0
+
+const COR_MATERIAL_GLB = Color(0.55, 0.53, 0.56)
+const ALCANCE_VISIBILIDADE = 95.0
+const COR_FORJA = Color("#ff5a14")
+const COR_TELEPORTE = Color("#d2141e")
+const COR_BRASA = Color("#ff7a2a")
+
+# Catálogo dos modelos exclusivos em res://modelos/.
+# "largura" é a maior dimensão horizontal desejada em metros (escala relativa a um módulo de 8 m).
+const CATALOGO = {
+	"castelao": {"largura": 19.2, "colisao": true, "sombra": true},
+	"capela": {"largura": 12.8, "colisao": true, "sombra": true},
+	"forja": {"largura": 8.0, "colisao": true, "sombra": true},
+	"posto_medico": {"largura": 8.0, "colisao": true, "sombra": true},
+	"portao_fortaleza": {"largura": 13.0, "colisao": false, "sombra": true},
+	"muralha": {"largura": 14.0, "colisao": false, "sombra": true},
+	"torre_vigia": {"largura": 5.5, "colisao": true, "sombra": true},
+	"casa_enxaimel": {"largura": 7.0, "colisao": true, "sombra": true},
+	"poco_vila": {"largura": 3.2, "colisao": true, "sombra": true},
+	"teleporte": {"largura": 3.6, "colisao": false, "sombra": false},
+	"altar_cinzas": {"largura": 2.6, "colisao": true, "sombra": false},
+	"pinheiro_morto": {"largura": 5.5, "colisao": false, "sombra": false},
+}
 
 var hp = [110,145,185]
 var max_hp = [110,145,185]
 var setor = 0
 var portoes = []
 var casas = [[],[],[]]
+var pontos_npc = [[],[],[]]
 var lotes: Array[Rect2] = []
 var luzes = []
+var luzes_extra = []
+var luzes_pulsantes = []
 var clima = ShaderMaterial.new()
+var relva_material = ShaderMaterial.new()
 var ruido = FastNoiseLite.new()
-var alturas = PackedFloat32Array()
+var topo_interno = PackedFloat32Array()
+var topo_externo = PackedFloat32Array()
 var nav = AStarGrid2D.new()
 var lotacao = {}
 var grupos = {}
@@ -33,6 +84,10 @@ var fila: Array[Vector2i] = []
 var arvores = {}
 var cortadas = {}
 var formas = {}
+var cenas = {}
+var materiais_ajustados = {}
+var modelos_usados = {}
+var interativos = {}
 var camera_stream: Camera3D
 
 func _ready():
@@ -46,10 +101,15 @@ func _ready():
 	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	nav.update()
 	preparar_arte()
-	montanha()
+	gerar_relevo_voxel()
 	construir()
 	enviar()
+	gerar_relva()
 	set_process(false)
+
+# ---------------------------------------------------------------------------
+# Arte procedural de apoio (árvores billboard, blocos de construção)
+# ---------------------------------------------------------------------------
 
 func preparar_arte():
 	var atlas = Image.create(72,40,false,Image.FORMAT_RGBA8)
@@ -91,6 +151,7 @@ uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
 uniform float clima_intensidade;
 uniform float geada_fator;
 uniform float cinza_sangue_fator;
+uniform float forca_vento = 0.3;
 varying flat float especie;
 
 void vertex() {
@@ -106,7 +167,7 @@ void vertex() {
 		);
 		MODELVIEW_MATRIX = VIEW_MATRIX * face;
 		MODELVIEW_NORMAL_MATRIX = mat3(VIEW_MATRIX) * mat3(right, up, cross(right, up));
-		VERTEX.x += sin(TIME * 1.7 + MODEL_MATRIX[3].x) * 0.025 * (1.0 - UV.y);
+		VERTEX.x += sin(TIME * 1.7 + MODEL_MATRIX[3].x) * (0.025 + forca_vento * 0.05) * (1.0 - UV.y);
 	}
 }
 
@@ -139,7 +200,12 @@ void fragment() {
 			img.set_pixel(x,y,Color.WHITE.darkened(posmod(x*17+y*7+x*y,13)*0.012))
 	m.albedo_texture = ImageTexture.create_from_image(img)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.roughness = 0.92
 	formas.bloco.material = m
+
+# ---------------------------------------------------------------------------
+# Relevo voxel escalonado (MultiMesh: 1 draw call por bioma, textura triplanar)
+# ---------------------------------------------------------------------------
 
 func amostra(x:float,z:float)->float:
 	var r = maxf(absf(x),absf(z))
@@ -152,17 +218,24 @@ func amostra(x:float,z:float)->float:
 		h -= 4
 	return lerpf(h,-36,smoothstep(360,420,r))
 
+func quantizar(h:float)->float:
+	return roundf(h/DEGRAU)*DEGRAU
+
+# Altura do topo do bloco voxel que contém (x, z): é a "y_superficie" usada para posicionar tudo.
+func topo_voxel(x:float,z:float)->float:
+	if absf(x)<LIMITE_INTERNO and absf(z)<LIMITE_INTERNO:
+		var ix = clampi(floori((x+LIMITE_INTERNO)/VOXEL_INTERNO),0,N_INTERNO-1)
+		var iz = clampi(floori((z+LIMITE_INTERNO)/VOXEL_INTERNO),0,N_INTERNO-1)
+		return topo_interno[iz*N_INTERNO+ix]
+	var ex = clampi(floori((x+LIMITE_EXTERNO)/VOXEL_EXTERNO),0,N_EXTERNO-1)
+	var ez = clampi(floori((z+LIMITE_EXTERNO)/VOXEL_EXTERNO),0,N_EXTERNO-1)
+	return topo_externo[ez*N_EXTERNO+ex]
+
+func y_superficie(x:float,z:float)->float:
+	return topo_voxel(x,z)
+
 func obter_altura_terreno(x:float,z:float)->float:
-	var u = clampf((x+450)/3,0,299.999)
-	var v = clampf((z+450)/3,0,299.999)
-	var k = floori(v)*301+floori(u)
-	var a = u-floorf(u)
-	var b = v-floorf(v)
-	var h:float
-	if a+b<=1:
-		h = alturas[k]+a*(alturas[k+1]-alturas[k])+b*(alturas[k+301]-alturas[k])
-	else:
-		h = alturas[k+302]+(1-a)*(alturas[k+301]-alturas[k+302])+(1-b)*(alturas[k+1]-alturas[k+302])
+	var h = topo_voxel(x,z)
 	var r = maxf(absf(x),absf(z))
 	if minf(absf(x),absf(z))<=6 and ((r>=39 and r<=57) or (r>=78 and r<=96)):
 		h += 0.12
@@ -173,6 +246,185 @@ func obter_altura_terreno(x:float,z:float)->float:
 func pe(p:Vector3)->Vector3:
 	p.y = obter_altura_terreno(p.x,p.z)
 	return p
+
+func bioma(x:float,z:float,degrau_lateral:float)->String:
+	var r = maxf(absf(x),absf(z))
+	if r<39.0:
+		return "cidadela"
+	if degrau_lateral>1.2:
+		return "floresta"
+	if r<117.0:
+		return "lama"
+	if minf(absf(x),absf(z))<7.0 and r<135.0:
+		return "lama"
+	return "floresta"
+
+func malha_coluna()->ArrayMesh:
+	# Caixa unitária sem a face inferior (nunca visível): 10 triângulos por coluna.
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces = [
+		[Vector3.UP, Vector3.RIGHT, Vector3.FORWARD],
+		[Vector3.RIGHT, Vector3.UP, Vector3.BACK],
+		[Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
+		[Vector3.BACK, Vector3.RIGHT, Vector3.UP],
+		[Vector3.FORWARD, Vector3.RIGHT, Vector3.DOWN],
+	]
+	for face in faces:
+		var n:Vector3 = face[0]
+		var u:Vector3 = face[1]*0.5
+		var v:Vector3 = face[2]*0.5
+		var c:Vector3 = n*0.5
+		var p0 = c-u-v
+		var p1 = c+u-v
+		var p2 = c+u+v
+		var p3 = c-u+v
+		for q in [[p0,Vector2(0,1)],[p2,Vector2(1,0)],[p1,Vector2(1,1)],[p0,Vector2(0,1)],[p3,Vector2(0,0)],[p2,Vector2(1,0)]]:
+			st.set_normal(n)
+			st.set_uv(q[1])
+			st.add_vertex(q[0])
+	return st.commit()
+
+func carregar_textura(nome:String)->Texture2D:
+	for extensao in [".png",".jpeg",".jpg",".webp"]:
+		var caminho = "res://texturas/"+nome+extensao
+		if ResourceLoader.exists(caminho):
+			var tex = load(caminho)
+			if tex is Texture2D:
+				return tex
+	return null
+
+func material_bioma(nome_textura:String,cor_reserva:Color)->StandardMaterial3D:
+	var m = StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.92
+	m.metallic_specular = 0.08
+	var tex = carregar_textura(nome_textura)
+	if tex:
+		m.albedo_texture = tex
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_triplanar_sharpness = 4.0
+		m.uv1_scale = Vector3.ONE*0.22
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	else:
+		m.albedo_texture = formas.bloco.material.albedo_texture
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.albedo_color = cor_reserva
+	return m
+
+func gerar_relevo_voxel():
+	topo_interno.resize(N_INTERNO*N_INTERNO)
+	for iz in N_INTERNO:
+		for ix in N_INTERNO:
+			var cx = -LIMITE_INTERNO+(ix+0.5)*VOXEL_INTERNO
+			var cz = -LIMITE_INTERNO+(iz+0.5)*VOXEL_INTERNO
+			topo_interno[iz*N_INTERNO+ix] = quantizar(amostra(cx,cz))
+	topo_externo.resize(N_EXTERNO*N_EXTERNO)
+	for iz in N_EXTERNO:
+		for ix in N_EXTERNO:
+			var cx = -LIMITE_EXTERNO+(ix+0.5)*VOXEL_EXTERNO
+			var cz = -LIMITE_EXTERNO+(iz+0.5)*VOXEL_EXTERNO
+			topo_externo[iz*N_EXTERNO+ix] = quantizar(amostra(cx,cz))
+
+	var listas = {"floresta":[],"lama":[],"cidadela":[]}
+	for iz in N_INTERNO:
+		for ix in N_INTERNO:
+			var cx = -LIMITE_INTERNO+(ix+0.5)*VOXEL_INTERNO
+			var cz = -LIMITE_INTERNO+(iz+0.5)*VOXEL_INTERNO
+			adicionar_coluna(listas,cx,cz,VOXEL_INTERNO)
+	for iz in N_EXTERNO:
+		for ix in N_EXTERNO:
+			var cx = -LIMITE_EXTERNO+(ix+0.5)*VOXEL_EXTERNO
+			var cz = -LIMITE_EXTERNO+(iz+0.5)*VOXEL_EXTERNO
+			if absf(cx)<LIMITE_INTERNO and absf(cz)<LIMITE_INTERNO:
+				continue
+			if maxf(absf(cx),absf(cz))>ALCANCE_VOXEL:
+				continue
+			adicionar_coluna(listas,cx,cz,VOXEL_EXTERNO)
+
+	var coluna = malha_coluna()
+	var materiais = {
+		"floresta": material_bioma("chao_grama_floresta",Color("#455b49")),
+		"lama": material_bioma("chao_lama_pedra",Color("#76684e")),
+		"cidadela": material_bioma("chao_cidadela_gotica",Color("#8a8a86")),
+	}
+	for nome in listas:
+		var lista:Array = listas[nome]
+		if lista.is_empty():
+			continue
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = coluna
+		mm.instance_count = lista.size()
+		for i in lista.size():
+			mm.set_instance_transform(i,lista[i][0])
+			mm.set_instance_color(i,lista[i][1])
+		var mmi = MultiMeshInstance3D.new()
+		mmi.name = "Relevo_"+nome
+		mmi.multimesh = mm
+		mmi.material_override = materiais[nome]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+
+	# Colisão: dois HeightMapShape3D gerados a partir dos topos voxel
+	# (bordas dos degraus viram rampas curtas para o CharacterBody3D subir).
+	var externo = HeightMapShape3D.new()
+	externo.map_width = 301
+	externo.map_depth = 301
+	var dados_externo = PackedFloat32Array()
+	dados_externo.resize(301*301)
+	for j in 301:
+		for i in 301:
+			var x = i*3.0-LIMITE_EXTERNO
+			var z = j*3.0-LIMITE_EXTERNO
+			var h = altura_colisao(x,z,0.5)
+			if absf(x)<LIMITE_INTERNO-3 and absf(z)<LIMITE_INTERNO-3:
+				h -= 2.0
+			dados_externo[j*301+i] = h/3.0
+	externo.map_data = dados_externo
+	colisao(externo,Vector3.ZERO).scale = Vector3.ONE*3
+	var lado_interno = int(LIMITE_INTERNO*2)+1
+	var interno = HeightMapShape3D.new()
+	interno.map_width = lado_interno
+	interno.map_depth = lado_interno
+	var dados_interno = PackedFloat32Array()
+	dados_interno.resize(lado_interno*lado_interno)
+	for j in lado_interno:
+		for i in lado_interno:
+			dados_interno[j*lado_interno+i] = altura_colisao(i-LIMITE_INTERNO,j-LIMITE_INTERNO,0.25)
+	interno.map_data = dados_interno
+	colisao(interno,Vector3.ZERO)
+	peca(Vector3(0,-36.65,0),Vector3(5000,1,5000),"405749",2)
+
+func altura_colisao(x:float,z:float,meio:float)->float:
+	var h = -INF
+	for dz in [-meio,meio]:
+		for dx in [-meio,meio]:
+			h = maxf(h,topo_voxel(x+dx,z+dz))
+	return h
+
+func adicionar_coluna(listas:Dictionary,cx:float,cz:float,tamanho:float):
+	var topo = topo_voxel(cx,cz)
+	if topo<-35.0:
+		return
+	var menor = topo
+	for d in [Vector2(tamanho,0),Vector2(-tamanho,0),Vector2(0,tamanho),Vector2(0,-tamanho)]:
+		menor = minf(menor,topo_voxel(cx+d.x,cz+d.y))
+	var base = maxf(menor-DEGRAU,FUNDO_MINIMO)
+	var altura = maxf(topo-base,DEGRAU)
+	var nome = bioma(cx,cz,topo-menor)
+	var variacao = 0.86+0.14*float(posmod(int(cx*7.0+cz*13.0),11))/10.0
+	var cor = Color(variacao,variacao,variacao)
+	if topo-menor>1.2:
+		cor = cor.darkened(0.18)
+	var t = Transform3D(Basis.from_scale(Vector3(tamanho,altura,tamanho)),Vector3(cx,topo-altura*0.5,cz))
+	listas[nome].append([t,cor])
+
+# ---------------------------------------------------------------------------
+# Utilidades de construção procedural (muralhas, portões, peças de apoio)
+# ---------------------------------------------------------------------------
 
 func colisao(forma:Shape3D,p:Vector3)->StaticBody3D:
 	var corpo = StaticBody3D.new()
@@ -187,50 +439,6 @@ func caixa(p:Vector3,s:Vector3)->StaticBody3D:
 	var f = BoxShape3D.new()
 	f.size = s
 	return colisao(f,p)
-
-func montanha():
-	alturas.resize(301*301)
-	for j in 301:
-		for i in 301:
-			alturas[j*301+i] = amostra(i*3-450,j*3-450)
-	var f = HeightMapShape3D.new()
-	f.map_width = 301
-	f.map_depth = 301
-	var dados = alturas.duplicate()
-	for k in dados.size():
-		dados[k] /= 3
-	f.map_data = dados
-	colisao(f,Vector3.ZERO).scale = Vector3.ONE*3
-	for j in 10:
-		for i in 10:
-			var st = SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			st.set_material(formas.bloco.material)
-			for z in 31:
-				for x in 31:
-					var ix = i*30+x
-					var iz = j*30+z
-					var k = iz*301+ix
-					var p = Vector3(ix*3-450,alturas[k],iz*3-450)
-					var nx = alturas[iz*301+maxi(0,ix-1)]-alturas[iz*301+mini(300,ix+1)]
-					var nz = alturas[maxi(0,iz-1)*301+ix]-alturas[mini(300,iz+1)*301+ix]
-					var cor = Color("#455b49")
-					if minf(absf(p.x),absf(p.z))<6 and maxf(absf(p.x),absf(p.z))<114:
-						cor = Color("#a2977e")
-					elif absf(p.x-14*sin(p.z*.035))<4 or absf(p.z-12*sin(p.x*.029))<4:
-						cor = Color("#76684e")
-					st.set_color(cor)
-					st.set_normal(Vector3(nx,6,nz).normalized())
-					st.set_uv(Vector2(p.x,p.z)/3)
-					st.add_vertex(p)
-					if x<30 and z<30:
-						for d in [0,1,31,1,32,31]:
-							st.add_index(z*31+x+d)
-			var mi = MeshInstance3D.new()
-			mi.mesh = st.commit()
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mi)
-	peca(Vector3(0,-36.65,0),Vector3(5000,1,5000),"405749",2)
 
 func chave(p:Vector3)->Vector2i:
 	return Vector2i(floori(p.x/30),floori(p.z/30))
@@ -277,9 +485,222 @@ func enviar():
 func bloquear(p:Vector3,s:Vector3):
 	for z in range(floori(p.z-s.z*.5),ceili(p.z+s.z*.5)):
 		for x in range(floori(p.x-s.x*.5),ceili(p.x+s.x*.5)):
-			nav.set_point_solid(Vector2i(x,z))
+			var c = Vector2i(x,z)
+			if nav.is_in_boundsv(c):
+				nav.set_point_solid(c)
 
-func casa(p:Vector3,anel:int):
+func bloquear_rotacionado(p:Vector3,s:Vector3,giro:float):
+	var c = absf(cos(giro))
+	var si = absf(sin(giro))
+	bloquear(p,Vector3(c*s.x+si*s.z,s.y,si*s.x+c*s.z))
+
+func ocupado(x:float,z:float)->bool:
+	for lote in lotes:
+		if lote.has_point(Vector2(x,z)):
+			return true
+	return false
+
+# ---------------------------------------------------------------------------
+# Modelos .glb exclusivos (Hunyuan 3D): carga, materiais, colisão por AABB
+# ---------------------------------------------------------------------------
+
+func carregar_cena(nome:String)->PackedScene:
+	if cenas.has(nome):
+		return cenas[nome]
+	var cena:PackedScene = null
+	var caminho = "res://modelos/"+nome+".glb"
+	if ResourceLoader.exists(caminho):
+		var recurso = load(caminho)
+		if recurso is PackedScene:
+			cena = recurso
+	cenas[nome] = cena
+	return cena
+
+func modelo_disponivel(nome:String)->bool:
+	return carregar_cena(nome)!=null
+
+func transform_relativo(no:Node,raiz:Node)->Transform3D:
+	var t = Transform3D.IDENTITY
+	var atual = no
+	while atual and atual!=raiz:
+		if atual is Node3D:
+			t = (atual as Node3D).transform*t
+		atual = atual.get_parent()
+	return t
+
+func malhas_do_modelo(modelo:Node)->Array:
+	var lista = []
+	if modelo is MeshInstance3D:
+		lista.append(modelo)
+	for filho in modelo.find_children("*","MeshInstance3D",true,false):
+		lista.append(filho)
+	return lista
+
+func aabb_combinado(modelo:Node3D)->AABB:
+	var total = AABB()
+	var primeiro = true
+	for mi:MeshInstance3D in malhas_do_modelo(modelo):
+		if mi.mesh==null:
+			continue
+		var caixa_local = transform_relativo(mi,modelo)*mi.mesh.get_aabb()
+		if primeiro:
+			total = caixa_local
+			primeiro = false
+		else:
+			total = total.merge(caixa_local)
+	if primeiro:
+		total = AABB(Vector3(-0.5,0,-0.5),Vector3.ONE)
+	return total
+
+func ajustar_material(mat:Material)->Material:
+	# Os .glb do Hunyuan saem com specularColorFactor 2.0: força o acabamento úmido e sombrio.
+	if not mat is BaseMaterial3D:
+		return mat
+	var id = mat.get_instance_id()
+	if materiais_ajustados.has(id):
+		return materiais_ajustados[id]
+	var novo:BaseMaterial3D = mat.duplicate()
+	novo.roughness = 0.92
+	novo.metallic_specular = 0.08
+	novo.albedo_color = COR_MATERIAL_GLB
+	materiais_ajustados[id] = novo
+	return novo
+
+func preparar_malhas(modelo:Node3D,nome:String):
+	var sombra = CATALOGO[nome].sombra
+	for mi:MeshInstance3D in malhas_do_modelo(modelo):
+		mi.visibility_range_end = ALCANCE_VISIBILIDADE
+		mi.visibility_range_end_margin = 4.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if sombra:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		else:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.mesh==null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var original = mi.get_surface_override_material(s)
+			if original==null:
+				original = mi.mesh.surface_get_material(s)
+			if original:
+				mi.set_surface_override_material(s,ajustar_material(original))
+
+# Instancia um .glb na altura exata do bloco voxel (y_superficie) ou numa altura forçada.
+# Retorna null se o modelo não existe em res://modelos/ (o chamador usa a peça procedural).
+func instanciar_modelo(nome:String,p:Vector3,giro:=0.0,largura:=0.0,altura_forcada:=INF)->Node3D:
+	var cena = carregar_cena(nome)
+	if cena==null:
+		return null
+	var instancia = cena.instantiate()
+	if not instancia is Node3D:
+		instancia.free()
+		return null
+	var modelo:Node3D = instancia
+	var raiz = Node3D.new()
+	raiz.name = nome.capitalize().replace(" ","")
+	raiz.add_child(modelo)
+	var caixa_local = aabb_combinado(modelo)
+	var alvo = largura
+	if alvo<=0.0:
+		alvo = CATALOGO[nome].largura
+	var maior = maxf(caixa_local.size.x,caixa_local.size.z)
+	if maior<0.001:
+		maior = 1.0
+	var escala = alvo/maior
+	var centro = caixa_local.get_center()
+	modelo.scale = Vector3.ONE*escala
+	modelo.position = Vector3(-centro.x*escala,-caixa_local.position.y*escala,-centro.z*escala)
+	var y = y_superficie(p.x,p.z)
+	if not is_inf(altura_forcada):
+		y = altura_forcada
+	raiz.position = Vector3(p.x,y,p.z)
+	raiz.rotation.y = giro
+	add_child(raiz)
+	preparar_malhas(modelo,nome)
+	var tamanho = caixa_local.size*escala
+	raiz.set_meta("tamanho",tamanho)
+	if CATALOGO[nome].colisao:
+		var corpo = StaticBody3D.new()
+		corpo.name = "Colisao"
+		var col = CollisionShape3D.new()
+		var forma = BoxShape3D.new()
+		forma.size = tamanho
+		col.shape = forma
+		col.position = Vector3(0,tamanho.y*0.5,0)
+		corpo.add_child(col)
+		raiz.add_child(corpo)
+		bloquear_rotacionado(raiz.position,tamanho,giro)
+	var c = absf(cos(giro))
+	var si = absf(sin(giro))
+	var ex = c*tamanho.x+si*tamanho.z
+	var ez = si*tamanho.x+c*tamanho.z
+	lotes.append(Rect2(Vector2(p.x-ex*0.5,p.z-ez*0.5),Vector2(ex,ez)))
+	modelos_usados[nome] = int(modelos_usados.get(nome,0))+1
+	return raiz
+
+# ---------------------------------------------------------------------------
+# Zonas de interação e luzes
+# ---------------------------------------------------------------------------
+
+func criar_zona(tipo:String,indice:int,p:Vector3,raio:float):
+	var area = Area3D.new()
+	area.name = "Zona_"+tipo+"_"+str(indice)
+	area.position = p+Vector3.UP*1.4
+	area.monitorable = false
+	var col = CollisionShape3D.new()
+	var cilindro = CylinderShape3D.new()
+	cilindro.radius = raio
+	cilindro.height = 3.2
+	col.shape = cilindro
+	area.add_child(col)
+	add_child(area)
+	area.body_entered.connect(_corpo_na_zona.bind(tipo,indice,true))
+	area.body_exited.connect(_corpo_na_zona.bind(tipo,indice,false))
+	if not interativos.has(tipo):
+		interativos[tipo] = []
+	interativos[tipo].append({"p":p,"raio":raio})
+
+func _corpo_na_zona(body:Node,tipo:String,indice:int,dentro:bool):
+	if body.is_in_group("vigia"):
+		zona.emit(tipo,indice,dentro)
+
+func luz(p:Vector3,cor:Color,alcance:float,energia:float,pulso:float,frequencia:float,tremula:bool,de_fogo:bool)->OmniLight3D:
+	var l = OmniLight3D.new()
+	l.position = p
+	l.light_color = cor
+	l.omni_range = alcance
+	l.light_energy = energia
+	l.shadow_enabled = false
+	add_child(l)
+	if de_fogo:
+		luzes.append(l)
+	else:
+		luzes_extra.append(l)
+	if pulso>0.0:
+		luzes_pulsantes.append({"luz":l,"base":energia,"amp":pulso,"freq":frequencia,
+			"fase":p.x*0.37+p.z*0.11,"tremula":tremula})
+	return l
+
+func pulsar(t:float):
+	for item in luzes_pulsantes:
+		var l:OmniLight3D = item.luz
+		if not l.visible:
+			continue
+		var onda = sin(t*item.freq+item.fase)
+		var tremor = 0.0
+		if item.tremula:
+			tremor = 0.5*sin(t*17.0+item.fase*3.1)+0.5*sin(t*31.0+item.fase)
+		l.light_energy = item.base*(1.0+item.amp*onda+0.12*tremor)
+
+# ---------------------------------------------------------------------------
+# Construção do mapa
+# ---------------------------------------------------------------------------
+
+func giro_casa(x:float,z:float)->float:
+	var giros = [0.0,PI*0.5,PI,-PI*0.5]
+	return giros[posmod(int(absf(x)*3.0+absf(z)*7.0),4)]
+
+func casa(p:Vector3,anel:int,giro:=0.0):
 	var s = Vector3(5,3.3,6)
 	if anel==1:
 		s = Vector3(7,4.8,8)
@@ -287,6 +708,15 @@ func casa(p:Vector3,anel:int):
 	for outro in lotes:
 		if lote.intersects(outro):
 			return
+	if modelo_disponivel("casa_enxaimel"):
+		var largura = 7.0
+		if anel==1:
+			largura = 9.0
+		var modelo = instanciar_modelo("casa_enxaimel",p,giro,largura)
+		var tamanho:Vector3 = modelo.get_meta("tamanho")
+		var frente = Vector3.BACK.rotated(Vector3.UP,giro)
+		casas[anel].append(pe(p+frente*(tamanho.z*0.5+0.85)))
+		return
 	lotes.append(lote)
 	var z = s.z/2
 	peca(p,Vector3(s.x+2,.14,s.z+2),"827d6d")
@@ -304,6 +734,7 @@ func casa(p:Vector3,anel:int):
 	casas[anel].append(p+Vector3(0,0,z+.85))
 
 func construir():
+	var cidadela_modelada = modelo_disponivel("castelao") or modelo_disponivel("capela")
 	for j in 3:
 		var r:float = R[j]
 		var h = 5.5+j*1.25
@@ -323,6 +754,7 @@ func construir():
 			var folhas = []
 			var mat = StandardMaterial3D.new()
 			mat.albedo_color = Color("#78563c")
+			mat.roughness = 0.92
 			for lado in [-1,1]:
 				var pivot = Node3D.new()
 				add_child(pivot)
@@ -349,29 +781,18 @@ func construir():
 			bloquear(p,barra)
 			portoes.append({"p":p,"n":n,"yaw":yaw,"folhas":folhas,"corpo":corpo,
 				"a":0.0,"aberto":false,"trava":false,"extra":0,"barricada":barreira})
+		if j==2:
+			cidadela(cidadela_modelada)
 		for lado in [-1,1]:
 			if j==0:
 				for v:Vector2 in [Vector2(16,99),Vector2(35,99),Vector2(55,-101),Vector2(86,24)]:
-					casa(pe(Vector3(v.x*lado,0,v.y)),j)
+					casa(pe(Vector3(v.x*lado,0,v.y)),j,giro_casa(v.x*lado,v.y))
 			elif j==1:
 				for z in [-59,59]:
-					casa(pe(Vector3(lado*33,0,z)),j)
-			else:
+					casa(pe(Vector3(lado*33,0,z)),j,giro_casa(lado*33,z))
+			elif not cidadela_modelada:
 				for z in [-16,16]:
 					casa(pe(Vector3(lado*16,0,z)),j)
-		var area = Area3D.new()
-		area.position = ALTARES[j]
-		var col = CollisionShape3D.new()
-		var cilindro = CylinderShape3D.new()
-		cilindro.radius = 1.5
-		cilindro.height = 2.4
-		col.shape = cilindro
-		area.add_child(col)
-		add_child(area)
-		area.body_entered.connect(entrada_altar.bind(j))
-		peca(area.position,Vector3(3,.25,3),"659598")
-		for lado in [-1,1]:
-			peca(area.position+Vector3(lado*1.3,.85,0),Vector3(.45,1.7,.55),"73969a")
 
 	for j in [1,2]:
 		var r:float = R[j]
@@ -408,27 +829,318 @@ func construir():
 		peca(Vector3(0,.025,z+.5),Vector3(10,.13,.98),"8f674d")
 	caixa(Vector3(0,-.01,123.5),Vector3(10,.2,15))
 	peca(Vector3(0,-1.6,123),Vector3(48,.18,12),"1d6f5f")
-	peca(Vector3(0,21,-6),Vector3(9,16,9),"747b78",2)
-	peca(Vector3(0,29,-6),Vector3(10,.9,10),"999789",2)
-	caixa(Vector3(0,21,-6),Vector3(9,16,9))
-	bloquear(Vector3(0,21,-6),Vector3(9,16,9))
-	for p:Vector3 in [FOGO,FORJA,Vector3(-5,0,104),Vector3(5,6,58)]:
-		peca(p+Vector3.UP*.5,Vector3(1,1,1),"674d3d",0)
-		peca(p+Vector3.UP*1.1,Vector3(.65,.45,.65),"ffaa33",0)
-		var luz = OmniLight3D.new()
-		luz.position = p+Vector3.UP*1.5
-		luz.light_color = Color("#ffaa33")
-		luz.omni_range = 4.5
-		luz.shadow_enabled = false
-		add_child(luz)
-		luzes.append(luz)
 	for p:Vector3 in ROCHA:
 		peca(pe(p)+Vector3.UP*.6,Vector3(2.5,1.2,2),"858c83")
-	peca(FORJA+Vector3(1.1,1,0),Vector3(1.6,.45,.7),"444c52")
+	defesas_portao_principal()
+	teleportes()
+	altares_cinzas()
+	forja()
+	posto_medico()
+	poco_vila()
+	pinheiros()
+	arena_teresa()
+	var lamp = pe(LAMPIAO)
+	peca(lamp+Vector3.UP*.5,Vector3(1,1,1),"674d3d",0)
+	peca(lamp+Vector3.UP*1.1,Vector3(.65,.45,.65),"ffaa33",0)
+	luz(lamp+Vector3.UP*1.5,Color("#ffaa33"),4.5,1.0,0.0,0.0,false,true)
 
-func entrada_altar(body:Node,indice:int):
-	if body.is_in_group("vigia"):
-		altar.emit(indice)
+# Setor 3: Castelão e Capela gótica no platô elevado (ou a torre procedural de reserva).
+func cidadela(modelada:bool):
+	if not modelada:
+		peca(Vector3(0,21,-6),Vector3(9,16,9),"747b78",2)
+		peca(Vector3(0,29,-6),Vector3(10,.9,10),"999789",2)
+		caixa(Vector3(0,21,-6),Vector3(9,16,9))
+		bloquear(Vector3(0,21,-6),Vector3(9,16,9))
+		lotes.append(Rect2(Vector2(-5,-11),Vector2(10,10)))
+		return
+	var castelo = instanciar_modelo("castelao",CASTELAO,0.0)
+	if castelo:
+		var t:Vector3 = castelo.get_meta("tamanho")
+		var porta = pe(CASTELAO+Vector3(0,0,t.z*0.5+1.2))
+		casas[2].append(porta)
+		pontos_npc[2].append(porta+Vector3(2.5,0,0.6))
+	else:
+		peca(Vector3(0,21,-6),Vector3(9,16,9),"747b78",2)
+		caixa(Vector3(0,21,-6),Vector3(9,16,9))
+		bloquear(Vector3(0,21,-6),Vector3(9,16,9))
+		casas[2].append(pe(Vector3(0,0,-0.6)))
+	var capela_no = instanciar_modelo("capela",CAPELA,-PI*0.5)
+	if capela_no:
+		var tc:Vector3 = capela_no.get_meta("tamanho")
+		var porta_capela = pe(CAPELA+Vector3(-(tc.z*0.5+1.0),0,0))
+		casas[2].append(porta_capela)
+		pontos_npc[2].append(porta_capela+Vector3(-1.5,0,2.0))
+	else:
+		casas[2].append(pe(Vector3(14,0,4)))
+
+# Portão principal de ferro e pedra entre Setor 1 e Setor 2 (face sul do anel 2).
+func defesas_portao_principal():
+	var n:Vector3 = Vector3.BACK
+	var p = pe(n*R[1])
+	var l = Vector3(n.z,0,-n.x)
+	var yaw = atan2(n.x,n.z)
+	instanciar_modelo("portao_fortaleza",p,yaw)
+	for lado in [-1,1]:
+		instanciar_modelo("muralha",p+l*lado*11.0,yaw)
+		var torre = instanciar_modelo("torre_vigia",p+l*lado*18.5,yaw)
+		if torre:
+			var t:Vector3 = torre.get_meta("tamanho")
+			luz(torre.position+Vector3.UP*(t.y*0.85),Color("#ffaa33"),6.0,0.8,0.18,2.3,true,false)
+
+func teleportes():
+	var lista = ALTARES.duplicate()
+	for i in lista.size():
+		var p = pe(lista[i])
+		construir_teleporte(p,i,INF)
+
+func construir_teleporte(p:Vector3,indice:int,altura:float):
+	var base = p
+	if not is_inf(altura):
+		base.y = altura
+	var modelo = instanciar_modelo("teleporte",base,0.0,0.0,altura)
+	var raio = 1.6
+	if modelo:
+		var t:Vector3 = modelo.get_meta("tamanho")
+		raio = maxf(t.x,t.z)*0.5+0.6
+	else:
+		peca(base,Vector3(3,.25,3),"659598",2)
+		for lado in [-1,1]:
+			peca(base+Vector3(lado*1.3,.85,0),Vector3(.45,1.7,.55),"73969a",2)
+		peca(base+Vector3(0,1.85,0),Vector3(3.05,.3,.6),"3d2a2c",2)
+		peca(base+Vector3(0,.2,0),Vector3(1.6,.08,1.6),"7a1015",2)
+	luz(base+Vector3.UP*1.6,COR_TELEPORTE,5.5,1.6,0.55,2.4,false,false)
+	criar_zona("teleporte",indice,base,raio)
+
+# Fogueira com espada cravada: descanso, salvamento e evolução da armadura do Vigia.
+func altares_cinzas():
+	for i in ALTARES_CINZAS.size():
+		var p = pe(ALTARES_CINZAS[i])
+		var modelo = instanciar_modelo("altar_cinzas",p,0.0)
+		var raio = 2.2
+		if modelo:
+			var t:Vector3 = modelo.get_meta("tamanho")
+			raio = maxf(t.x,t.z)*0.5+1.6
+		else:
+			peca(p+Vector3.UP*.25,Vector3(1.4,.5,1.4),"3a3330",0)
+			peca(p+Vector3.UP*.62,Vector3(.75,.3,.75),"ff6a1a",0)
+			peca(p+Vector3(0,1.25,0),Vector3(.12,1.4,.08),"b9b6ad",0,0.0,0.12)
+			peca(p+Vector3(0,1.55,0),Vector3(.5,.08,.1),"6b5a3c",0,0.0,0.12)
+			caixa(p+Vector3.UP*.4,Vector3(1.4,.8,1.4))
+			bloquear(p,Vector3(1.4,1,1.4))
+		luz(p+Vector3.UP*1.4,COR_BRASA,4.8,1.2,0.22,5.0,true,true)
+		criar_zona("altar_cinzas",i,p,raio)
+
+func forja():
+	var p = pe(FORJA)
+	var modelo = instanciar_modelo("forja",p,PI*0.5)
+	var raio = 4.0
+	if modelo:
+		var t:Vector3 = modelo.get_meta("tamanho")
+		raio = maxf(t.x,t.z)*0.5+2.2
+	else:
+		peca(p+Vector3.UP*.5,Vector3(1,1,1),"674d3d",0)
+		peca(p+Vector3.UP*1.1,Vector3(.65,.45,.65),"ffaa33",0)
+		peca(p+Vector3(1.1,1,0),Vector3(1.6,.45,.7),"444c52")
+	luz(p+Vector3(0,2.2,0),COR_FORJA,7.0,1.8,0.35,3.2,true,true)
+	criar_zona("forja",0,p,raio)
+
+# Botica / Enfermaria da Peste: cura e antídotos.
+func posto_medico():
+	var p = pe(POSTO_MEDICO)
+	var modelo = instanciar_modelo("posto_medico",p,PI*0.5)
+	var raio = 3.6
+	var frente = Vector3.BACK.rotated(Vector3.UP,PI*0.5)
+	var distancia = 3.2
+	if modelo:
+		var t:Vector3 = modelo.get_meta("tamanho")
+		raio = maxf(t.x,t.z)*0.5+2.2
+		distancia = t.z*0.5+1.0
+	else:
+		var s = Vector3(4.5,3,4)
+		peca(p+Vector3.UP*s.y/2,s,"6e6259")
+		peca(p+Vector3(0,s.y+.2,0),Vector3(5.1,.4,4.6),"3f332d")
+		peca(p+Vector3(2.29,1.9,0),Vector3(.1,.9,.25),"b31212",0)
+		peca(p+Vector3(2.29,1.9,0),Vector3(.1,.25,.9),"b31212",0)
+		caixa(p+Vector3.UP*s.y/2,s)
+		bloquear(p,s)
+		lotes.append(Rect2(Vector2(p.x-s.x/2,p.z-s.z/2),Vector2(s.x,s.z)))
+	luz(p+frente*distancia+Vector3.UP*2.0,Color("#c9d18a"),4.0,0.7,0.1,1.3,false,true)
+	criar_zona("posto_medico",0,p,raio)
+	pontos_npc[1].append(pe(p+frente*(distancia+0.6)))
+
+# Poço de pedra contaminado no centro da Vila Baixa.
+func poco_vila():
+	var p = pe(POCO_VILA)
+	var modelo = instanciar_modelo("poco_vila",p,0.0)
+	var raio = 2.4
+	if modelo:
+		var t:Vector3 = modelo.get_meta("tamanho")
+		raio = maxf(t.x,t.z)*0.5+1.6
+	else:
+		for i in 10:
+			var a = TAU*i/10
+			peca(p+Vector3(cos(a)*1.1,.45,sin(a)*1.1),Vector3(.55,.9,.4),"6f706a",0,-a)
+		peca(p+Vector3.UP*.3,Vector3(1.6,.1,1.6),"2f4a2c",0)
+		for lado in [-1,1]:
+			peca(p+Vector3(lado*1.15,1.3,0),Vector3(.18,2.6,.18),"5a4330",0)
+		peca(p+Vector3(0,2.65,0),Vector3(2.8,.15,1.6),"6b5236",0,0.0,0.0,"telha")
+		caixa(p+Vector3.UP*.5,Vector3(2.6,1,2.6))
+		bloquear(p,Vector3(2.6,1,2.6))
+		lotes.append(Rect2(Vector2(p.x-1.3,p.z-1.3),Vector2(2.6,2.6)))
+	criar_zona("poco",0,p,raio)
+	pontos_npc[0].append(pe(p+Vector3(1.8,0,1.8)))
+	pontos_npc[0].append(pe(p+Vector3(-1.8,0,1.6)))
+
+# Pinheiros mortos (apenas visuais, sem colisão) na orla da floresta externa.
+func pinheiros():
+	if not modelo_disponivel("pinheiro_morto"):
+		return
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 1349
+	var colocados = 0
+	var tentativas = 0
+	while colocados<28 and tentativas<400:
+		tentativas += 1
+		var a = rng.randf_range(-PI,PI)
+		var raio = rng.randf_range(124,165)
+		var p = Vector3(cos(a)*raio,0,sin(a)*raio)
+		if minf(absf(p.x),absf(p.z))<11:
+			continue
+		var c = cel(p)
+		cortadas[c] = true
+		var largura = rng.randf_range(4.2,6.8)
+		instanciar_modelo("pinheiro_morto",p,rng.randf_range(-PI,PI),largura)
+		colocados += 1
+
+# Arena Secreta da Teresa: plataforma suspensa acessível só pelos teleportes.
+func arena_teresa():
+	var lado = 34.0
+	peca(ARENA-Vector3.UP*.5,Vector3(lado,1,lado),"3b3540",2)
+	caixa(ARENA-Vector3.UP*.5,Vector3(lado,1,lado))
+	for i in 4:
+		var n:Vector3 = N[i]
+		var l = Vector3(n.z,0,-n.x)
+		var centro = ARENA+n*(lado*0.5)
+		var s = Vector3(lado,4,1)
+		if absf(n.x)>.5:
+			s = Vector3(1,4,lado)
+		peca(centro+Vector3.UP*.6,Vector3(s.x,1.2,s.z),"2a2630",2)
+		caixa(centro+Vector3.UP*2,s)
+		for k in [-1,1]:
+			var coluna = centro+l*k*(lado*0.32)
+			peca(coluna+Vector3.UP*2.5,Vector3(1,5,1),"2f2a33",2)
+			luz(coluna+Vector3.UP*5.4,Color("#7a8fd6"),7.0,1.1,0.3,1.1,true,false)
+	for i in 16:
+		var a = TAU*i/16
+		peca(ARENA+Vector3(cos(a)*9,.06,sin(a)*9),Vector3(1.8,.12,.5),"6b1018",2,-a)
+	construir_teleporte(ARENA_SAIDA,3,ARENA_SAIDA.y)
+
+# ---------------------------------------------------------------------------
+# Relva seca com vento procedural (MultiMesh por bloco de 40 m, sem colisão)
+# ---------------------------------------------------------------------------
+
+func malha_tufo()->ArrayMesh:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for giro in [0.0,PI*0.5]:
+		var u = Vector3(cos(giro),0,sin(giro))*0.45
+		var a = -u
+		var b = u
+		var c = u+Vector3.UP*0.7
+		var d = -u+Vector3.UP*0.7
+		for q in [[a,Vector2(0,1)],[c,Vector2(1,0)],[b,Vector2(1,1)],[a,Vector2(0,1)],[d,Vector2(0,0)],[c,Vector2(1,0)]]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(q[1])
+			st.add_vertex(q[0])
+	return st.commit()
+
+func gerar_relva():
+	var sh = Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
+uniform float forca_vento = 0.35;
+uniform float velocidade_vento = 1.6;
+uniform vec3 cor_base : source_color = vec3(0.16, 0.14, 0.09);
+uniform vec3 cor_ponta : source_color = vec3(0.55, 0.47, 0.30);
+uniform float laminas = 5.0;
+
+void vertex() {
+	float alt = 1.0 - UV.y;
+	vec3 mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float onda = sin(TIME * velocidade_vento + mundo.x * 0.35 + mundo.z * 0.21);
+	onda += 0.45 * sin(TIME * velocidade_vento * 2.3 + mundo.x * 1.3 + mundo.z * 0.7);
+	vec3 desloca = vec3(onda, 0.0, onda * 0.45) * forca_vento * alt * alt * 0.4;
+	mat3 m = mat3(MODEL_MATRIX);
+	float escala2 = max(dot(m[0], m[0]), 0.0001);
+	VERTEX += (transpose(m) * desloca) / escala2;
+}
+
+void fragment() {
+	float coluna = abs(fract(UV.x * laminas) - 0.5);
+	if (coluna > 0.5 * UV.y) {
+		discard;
+	}
+	ALBEDO = mix(cor_ponta, cor_base, UV.y) * COLOR.rgb;
+	ROUGHNESS = 1.0;
+}"""
+	relva_material.shader = sh
+	var tufo = malha_tufo()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 7349
+	var tamanho_bloco = 40.0
+	var alcance = 200.0
+	var blocos = int(alcance*2/tamanho_bloco)
+	for bz in blocos:
+		for bx in blocos:
+			var origem = Vector2(-alcance+bx*tamanho_bloco,-alcance+bz*tamanho_bloco)
+			var transformacoes = []
+			var cores = []
+			for i in 120:
+				var x = origem.x+rng.randf()*tamanho_bloco
+				var z = origem.y+rng.randf()*tamanho_bloco
+				var r = maxf(absf(x),absf(z))
+				if r<45.0:
+					continue
+				if minf(absf(x),absf(z))<7.5 and r<135.0:
+					continue
+				if r<117.0 and rng.randf()>0.35:
+					continue
+				if ocupado(x,z):
+					continue
+				var topo = topo_voxel(x,z)
+				if topo<-30.0:
+					continue
+				var escala = rng.randf_range(0.7,1.45)
+				var b = Basis(Vector3.UP,rng.randf_range(-PI,PI)).scaled(Vector3(escala,escala*rng.randf_range(0.8,1.3),escala))
+				transformacoes.append(Transform3D(b,Vector3(x,topo,z)))
+				var tom = rng.randf_range(0.75,1.1)
+				cores.append(Color(tom,tom*rng.randf_range(0.92,1.02),tom*0.9))
+			if transformacoes.is_empty():
+				continue
+			var mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = tufo
+			mm.instance_count = transformacoes.size()
+			for i in transformacoes.size():
+				mm.set_instance_transform(i,transformacoes[i])
+				mm.set_instance_color(i,cores[i])
+			var mmi = MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = relva_material
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = 70.0
+			mmi.visibility_range_end_margin = 5.0
+			add_child(mmi)
+
+func definir_vento(forca:float):
+	relva_material.set_shader_parameter("forca_vento",forca)
+	relva_material.set_shader_parameter("velocidade_vento",1.2+forca*1.6)
+	clima.set_shader_parameter("forca_vento",forca)
+
+# ---------------------------------------------------------------------------
+# Floresta procedural (árvores billboard que podem ser cortadas)
+# ---------------------------------------------------------------------------
 
 func floresta(ch:Vector2i):
 	florestas[ch] = true
@@ -480,8 +1192,10 @@ func atualizar(p:Vector3,cam:Camera3D):
 				grupos.erase(ch)
 	for ch in grupos:
 		visao(ch)
-	for luz in luzes:
-		luz.visible = luz.position.distance_squared_to(p)<=1024
+	for l in luzes:
+		l.visible = l.position.distance_squared_to(p)<=1024
+	for l in luzes_extra:
+		l.visible = l.position.distance_squared_to(p)<=1600
 	for i in range(setor*4,12):
 		var g = portoes[i]
 		var perto = g.p.distance_squared_to(p)<=75*75
