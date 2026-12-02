@@ -65,3 +65,28 @@ Modelos 3D exclusivos gerados no Hunyuan 3D (`hy3d.tencent.ai`, ~37k–50k triâ
 | `IMG_2533.png` | Figura de casaco longo, máscara e garras flutuantes | Elite (Bruto a partir do Dia 9) |
 | `IMG_2530.png` | Lobisomem negro | Chefe do Dia 13 nas muralhas |
 | `IMG_2529.png` | Humanoide alado acinzentado com garras | Chefe do Dia 13 na Arena Secreta |
+
+## 6. Rig 2.5D partilhado (`jogador.gd`)
+Todas as classes (Vigia, defensores, moradores, inimigos e chefes) usam o mesmo modelo de rig, criado por `criar_rig()` e animado por `animar()`:
+
+```
+Rig (Node3D nos pés, assente no chão)
+ ├─ Sombra : sombra de contacto (camada de chão, partilhada)
+ ├─ Corpo  : quad subdividido 3 x 11 vértices (malha partilhada) deformado por "ossos" com pesos de altura
+ │           pés · joelhos · pelve · peito · coluna/ombros · cabeça · bainha da roupa
+ └─ Espada : camada de equipamento com folha própria de 8 direções, presa à mão por IK de 2 ossos
+```
+
+- **Deformação com pesos:** a pelve sobe e desce dobrando as pernas (os pés ficam fixos), a coluna curva-se até aos ombros, o peito respira, a cabeça acena e a bainha ondula; nada roda como um retângulo rígido.
+- **Falsa paralaxe de viragem:** um ângulo contínuo persegue o rumo (12 rad/s); a folha muda pelo ângulo do controlador com histerese, a cabeça antecipa a volta, o tronco segue a meio e há escorço horizontal durante a viragem.
+- **Ordem de desenho dinâmica:** a espada desloca-se em Z local para a frente ou para trás do torso conforme o lado da mão e a fase do golpe.
+- **IK:** pés pela altura real do chão em cada lado (raycast no Vigia, relevo nos NPC), com a pelve a descer para o pé mais baixo; braço da espada com IK analítico de 2 ossos (ombro, cotovelo, mão).
+- **Sem deslizar:** a fase da passada avança pela distância percorrida (um passo a cada 0,55 h a andar, 0,8 h a correr).
+- **Camadas por arte separada:** as folhas atuais são renders de corpo inteiro; pescoço, ombreiras e capa não vêm em camadas próprias, por isso são articulados por pesos dentro do Corpo. Folhas por partes podem ser acrescentadas como novas camadas filhas do Rig.
+
+## 7. Mundo
+- Escadarias de pedra transitáveis nas muralhas dos anéis 2 e 3 (x = 10), com patamar e colisão em rampa de ~32°; `floor_max_angle` do Vigia a 50°.
+- Tochas presas por suportes de ferro aos pilares dos portões; lampião com poste e braço; luzes de colunas da arena sobre braseiros.
+- Altares, teleportes e lampião fora das estradas; edifícios `.glb` assentes pela altura mínima da pegada.
+- Brasas de cinza recolhíveis caem dos inimigos e são atraídas pelo Vigia.
+

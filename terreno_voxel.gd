@@ -13,16 +13,15 @@ signal trava
 const R = [113.75, 68.25, 29.25]
 const N = [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
 # Teleportes rúnicos (um por setor). O índice 3 é a saída da Arena Secreta (evento do Dia 13: vampiro alado).
-const ALTARES = [Vector3(6,0,101), Vector3(6,6,55), Vector3(6,13,19)]
+const ALTARES = [Vector3(8.5,0,101), Vector3(14,6,55), Vector3(-8.5,13,19)]
 const ARENA = Vector3(0,48,-250)
 const ARENA_SAIDA = Vector3(0,48,-238)
 const ARENA_CHEFE = Vector3(0,48,-258)
-const ALTARES_CINZAS = [Vector3(-5,0,104), Vector3(-6,6,52), Vector3(-10,13,12)]
+const ALTARES_CINZAS = [Vector3(-8.5,0,104), Vector3(-8.5,6,46), Vector3(-10,13,12)]
 const FORJA = Vector3(-12,6,54)
-const FOGO = Vector3(-6,6,52)
 const POSTO_MEDICO = Vector3(-18,6,38)
 const POCO_VILA = Vector3(-9,0,88)
-const LAMPIAO = Vector3(5,6,58)
+const LAMPIAO = Vector3(-7.5,6,62)
 const CASTELAO = Vector3(0,13,-6)
 const CAPELA = Vector3(19,13,-8)
 const ROCHA = [Vector3(12,0,126), Vector3(-12,0,-126), Vector3(126,0,-12), Vector3(-126,0,12)]
@@ -110,6 +109,7 @@ var cortadas = {}
 var formas = {}
 var modelos_usados = {}
 var interativos = {}
+var escadas = []
 var camera_stream: Camera3D
 
 func _ready():
@@ -202,7 +202,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = COLOR.rgb;
+	// As cores das peças vêm em sRGB (hex): converter para linear evita telhados esbranquiçados.
+	vec3 c = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), COLOR.rgb));
 	float borda = 1.0 - smoothstep(0.05, 0.52, UV.y);
 	if (especie > 0.5) {
 		vec2 uv = vec2((clamp(UV.x, 0.022, 0.978) + especie - 1.0) / 3.0, UV.y);
@@ -744,14 +745,14 @@ func instanciar_modelo(nome:String,p:Vector3,giro:=0.0,largura:=0.0,altura_forca
 	var centro = caixa_local.get_center()
 	modelo.scale = Vector3.ONE*escala
 	modelo.position = Vector3(-centro.x*escala,-caixa_local.position.y*escala,-centro.z*escala)
-	var y = y_superficie(p.x,p.z)
+	var tamanho = caixa_local.size*escala
+	var y = altura_assentamento(p,tamanho,giro)
 	if not is_inf(altura_forcada):
 		y = altura_forcada
 	raiz.position = Vector3(p.x,y,p.z)
 	raiz.rotation.y = giro
 	add_child(raiz)
 	preparar_malhas(modelo,nome)
-	var tamanho = caixa_local.size*escala
 	raiz.set_meta("tamanho",tamanho)
 	if CATALOGO[nome].colisao:
 		var corpo = StaticBody3D.new()
@@ -771,6 +772,17 @@ func instanciar_modelo(nome:String,p:Vector3,giro:=0.0,largura:=0.0,altura_forca
 	lotes.append(Rect2(Vector2(p.x-ex*0.5,p.z-ez*0.5),Vector2(ex,ez)))
 	modelos_usados[nome] = int(modelos_usados.get(nome,0))+1
 	return raiz
+
+# Altura de assentamento: a mais baixa entre o centro e os quatro cantos da pegada (ligeiramente
+# enterrada), para nenhum canto do edifício ficar no ar em terreno irregular.
+func altura_assentamento(p:Vector3,tamanho:Vector3,giro:float)->float:
+	var menor = y_superficie(p.x,p.z)
+	var meio = Vector3(tamanho.x*0.45,0,tamanho.z*0.45)
+	for sx in [-1.0,1.0]:
+		for sz in [-1.0,1.0]:
+			var canto = Vector3(meio.x*sx,0,meio.z*sz).rotated(Vector3.UP,giro)
+			menor = minf(menor,y_superficie(p.x+canto.x,p.z+canto.z))
+	return menor-0.06
 
 # ---------------------------------------------------------------------------
 # Zonas de interação e luzes
@@ -912,11 +924,11 @@ func construir():
 			barreira.hide()
 			var corpo = caixa(p+Vector3.UP*2.3,barra)
 			bloquear(p,barra)
-			# Tocha sobre cada portão: guia o jogador à noite (desligada à distância).
-			var tocha = p+n*1.3+Vector3.UP*(h+0.6)
-			peca(tocha,Vector3(.22,.5,.22),"2e211b",1)
-			peca(tocha+Vector3.UP*.35,Vector3(.3,.25,.3),"c96a1e",1)
-			luz(tocha+Vector3.UP*.6,Color("#ff9a3a"),7.0,1.1,0.2,4.5,true,true)
+			# Tochas presas por suportes de ferro à face exterior dos dois pilares do portão.
+			var altura_tocha = h*0.6
+			for lado in [-1,1]:
+				tocha_parede(p+l*lado*4.8+n*1.0+Vector3.UP*altura_tocha,n,yaw)
+			luz(p+n*1.35+Vector3.UP*(altura_tocha+0.55),Color("#ff9a3a"),8.0,1.15,0.2,4.5,true,true)
 			portoes.append({"p":p,"n":n,"yaw":yaw,"folhas":folhas,"corpo":corpo,
 				"a":0.0,"aberto":false,"trava":false,"extra":0,"barricada":barreira})
 		if j==2:
@@ -933,12 +945,7 @@ func construir():
 					casa(pe(Vector3(lado*16,0,z)),j)
 
 	for j in [1,2]:
-		var r:float = R[j]
-		for lado in [-1,1]:
-			for i in 6:
-				var q = pe(Vector3(10,0,r+lado*(i+.5)*.5))
-				var h = (6.5+j)*(1-smoothstep(0,3,(i+.5)*.5))
-				peca(q+Vector3.UP*h,Vector3(2.2,.2,.54),"3a383c",1,0.0,0.0,"pedra")
+		escada_muralha(j)
 	for horta in [Vector3(-72,0,85),Vector3(78,0,-85)]:
 		for x in 4:
 			peca(pe(horta)+Vector3(x*.5,.09,0),Vector3(.4,.15,2.4),"3a2c1f",0)
@@ -979,9 +986,69 @@ func construir():
 	arena_teresa()
 	rochas_dispersas()
 	var lamp = pe(LAMPIAO)
-	peca(lamp+Vector3.UP*.5,Vector3(1,1,1),"3d2c22",0)
-	peca(lamp+Vector3.UP*1.1,Vector3(.65,.45,.65),"c97a26",0)
-	luz(lamp+Vector3.UP*1.5,Color("#ffaa33"),4.5,1.0,0.0,0.0,false,true)
+	peca(lamp+Vector3.UP*1.4,Vector3(.22,2.8,.22),"2e211b",0)
+	peca(lamp+Vector3(.3,2.72,0),Vector3(.7,.1,.1),"1e1a17",0)
+	peca(lamp+Vector3(.58,2.45,0),Vector3(.3,.38,.3),"c97a26",0)
+	caixa(lamp+Vector3.UP*1.4,Vector3(.3,2.8,.3))
+	luz(lamp+Vector3(.58,2.45,0),Color("#ffaa33"),5.0,1.0,0.12,5.0,true,true)
+
+# Tocha de parede: suporte de ferro preso à face, haste de madeira e chama (sem luz própria:
+# a OmniLight3D fica no conjunto para poupar luzes no mobile).
+func tocha_parede(face:Vector3,normal:Vector3,giro:float):
+	peca(face+normal*0.18,Vector3(.1,.1,.36),"1e1a17",1,giro)
+	peca(face+normal*0.34+Vector3.UP*0.16,Vector3(.11,.5,.11),"2e211b",1,giro)
+	peca(face+normal*0.34+Vector3.UP*0.48,Vector3(.22,.24,.22),"e0761e",1,giro)
+
+# Escadaria de pedra que sobe à muralha e desce do outro lado (x = 10, face sul do anel j):
+# degraus de 25 cm com base até ao chão, patamar sobre a muralha e colisão em rampa suave (~32°).
+func escada_muralha(j:int):
+	var r:float = R[j]
+	var x = 10.0
+	var largura = 2.2
+	var altura_muro = 5.5+j*1.25
+	var y0 = obter_altura_terreno(x,r)
+	var topo = y0+altura_muro+0.05
+	var declive = 1.6
+	peca(Vector3(x,topo-0.2,r),Vector3(largura,0.4,1.8),"3a383c",1,0.0,0.0,"pedra")
+	caixa(Vector3(x,topo-0.2,r),Vector3(largura,0.4,1.8))
+	for lado in [-1,1]:
+		var comprimento = altura_muro*declive
+		var chao = obter_altura_terreno(x,r+lado*comprimento)
+		comprimento = maxf((topo-chao)*declive,2.0)
+		chao = obter_altura_terreno(x,r+lado*comprimento)
+		comprimento = maxf((topo-chao)*declive,2.0)
+		var degraus = maxi(4,ceili((topo-chao)/0.25))
+		var piso = (comprimento-0.9)/degraus
+		for i in degraus:
+			var d = 0.9+(i+0.5)*piso
+			var altura_degrau = topo-(i+1)*(topo-chao)/degraus
+			var solo = obter_altura_terreno(x,r+lado*d)-0.2
+			var alto = maxf(altura_degrau-solo,0.12)
+			peca(Vector3(x,solo+alto*0.5,r+lado*d),Vector3(largura,alto,piso+0.02),"3a383c",1,0.0,0.0,"pedra")
+		var pts = PackedVector3Array()
+		var fundo = minf(chao,y0)-1.5
+		for xx in [x-largura*0.5,x+largura*0.5]:
+			pts.append(Vector3(xx,topo,r+lado*0.9))
+			pts.append(Vector3(xx,chao,r+lado*comprimento))
+			pts.append(Vector3(xx,fundo,r+lado*0.9))
+			pts.append(Vector3(xx,fundo,r+lado*comprimento))
+		var forma = ConvexPolygonShape3D.new()
+		forma.points = pts
+		colisao(forma,Vector3.ZERO)
+		escadas.append({"x":x,"r":r,"lado":lado,"comprimento":comprimento,"topo":topo,"chao":chao,"largura":largura})
+
+# Altura da superfície das escadarias de muralha em (x, z), ou -INF fora delas (usada pelos NPC).
+func altura_escada(x:float,z:float)->float:
+	var resultado = -INF
+	for e in escadas:
+		if absf(x-e.x)>e.largura*0.5:
+			continue
+		var d = (z-e.r)*e.lado
+		if absf(z-e.r)<=0.9:
+			resultado = maxf(resultado,e.topo)
+		elif d>0.9 and d<=e.comprimento:
+			resultado = maxf(resultado,lerpf(e.topo,e.chao,(d-0.9)/(e.comprimento-0.9)))
+	return resultado
 
 # Setor 3: Castelão e Capela gótica no platô elevado (ou a torre procedural de reserva).
 func cidadela(modelada:bool):
@@ -1191,7 +1258,9 @@ func arena_teresa():
 		for k in [-1,1]:
 			var coluna = centro+l*k*(lado*0.32)
 			peca(coluna+Vector3.UP*2.5,Vector3(1,5,1),"2f2a33",2)
-			luz(coluna+Vector3.UP*5.4,Color("#7a8fd6"),7.0,1.1,0.3,1.1,true,false)
+			peca(coluna+Vector3.UP*5.12,Vector3(.7,.24,.7),"1e1a17",2)
+			peca(coluna+Vector3.UP*5.36,Vector3(.36,.3,.36),"5b74c9",2)
+			luz(coluna+Vector3.UP*5.5,Color("#7a8fd6"),7.0,1.1,0.3,1.1,true,false)
 	for i in 16:
 		var a = TAU*i/16
 		peca(ARENA+Vector3(cos(a)*9,.06,sin(a)*9),Vector3(1.8,.12,.5),"6b1018",2,-a)
