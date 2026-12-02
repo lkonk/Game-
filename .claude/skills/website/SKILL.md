@@ -20,6 +20,14 @@ when there are several shorts, and a **Baixar vídeo** button.
    It takes about 12 s of work per second of video (a 55 s short ≈ 11 min). Run it in the background and
    do step 2 meanwhile. `--poster <s>` also saves `<name>.jpg`, the cover; choose a second where the
    title and the main drawing are both on screen. `--from/--to` render a stretch, useful for a quick check.
+   **Narration:** when a short has a voice track in `shorts/audio/<name>.mp3` (the slice of the narration
+   that this part covers), add `--audio shorts/audio/<name>.mp3`; it is muxed starting at frame 0.
+   When a series has a hook and a main part cut from one narration, also join them into one file with
+   the continuous full narration underneath, named so it sorts first in the gallery:
+   ```bash
+   python3 "$SKILL_DIR/scripts/join.py" shorts/videos/<serie>-completo.mp4 --audio shorts/audio/<serie>-narracao.mp3 shorts/videos/<serie>-gancho.mp4 shorts/videos/<main>.mp4
+   ```
+   and give it a poster (`ffmpeg -ss 2 -i <completo>.mp4 -frames:v 1 <completo>.jpg`).
 2. **Check** a few frames before building: `ffmpeg -i shorts/videos/<name>.mp4 -vf "select='not(mod(n\,150))',scale=270:-1,tile=6x2" -frames:v 1 sheet.jpg`
    and look at the sheet: no blank frames, titles fully landed where expected, nothing cut off.
 3. **Build** the site folder:
@@ -50,6 +58,22 @@ The MP4s and the site folder are git-ignored: they are rebuilt from the HTML whe
   `currentTime = t*1000` (paused), and advances any canvas/particle loop by `60/fps` steps.
 
 `shorts/curto-01-nao-procure-um-medico.html` implements it at the end of its script: copy that block.
+
+## Syncing an animation to a narration
+
+1. Transcribe with word timings: `pip install faster-whisper`, then run the `medium` model with
+   `language="pt", word_timestamps=True`, feeding it audio decoded by ffmpeg to 16 kHz float (the
+   bundled PyAV decoder can be version-mismatched). The model comes from huggingface.co (allowed in this
+   environment; set `HF_HUB_DISABLE_XET=1`).
+2. Whisper's word starts drift by up to ~0.4 s, worst on the first word. Anchor every phrase start to
+   `ffmpeg -af silencedetect=noise=-40dB:d=0.12` (a phrase starts at a `silence_end`), and use
+   Whisper only for words inside a phrase.
+3. Cut the narration at a silence into one slice per HTML part (`shorts/audio/`), and put each slice
+   in its page as base64 in `<script id="narr" type="text/plain">`. The page plays it with WebAudio
+   (unlocked by the start button's tap, which also works on iPhone) and lets the audio clock drive the
+   timeline. `shorts/curto-01-gancho.html` is the reference.
+4. Titles land on the spoken word: start a letter-drop title about 0.1 s before the word, a "slam"
+   title on the word.
 
 ## Environment notes
 

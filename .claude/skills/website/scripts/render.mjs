@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Renders an animation page to MP4 frame by frame (no dropped frames, no real-time capture).
-// Usage: node render.mjs <page.html> <out.mp4> [--fps 30] [--from 0] [--to <duration>] [--poster <seconds>]
+// Usage: node render.mjs <page.html> <out.mp4> [--fps 30] [--from 0] [--to <duration>] [--poster <seconds>] [--audio <file>]
 // The page must open in render mode at "#render" and expose window.__render = {duration, ready, seek(t, fps)}.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -23,6 +23,7 @@ const fps = Number(opt('fps', 30));
 const from = Number(opt('from', 0));
 let to = opt('to', null);
 const posterAt = opt('poster', null);
+const audio = opt('audio', null);
 const [input, output] = args;
 if (!input || !output){ console.error('usage: node render.mjs <page.html> <out.mp4> [--fps 30] [--from s] [--to s] [--poster s]'); process.exit(1); }
 
@@ -55,7 +56,9 @@ to = to === null ? duration : Number(to);
 
 const total = Math.round((to - from) * fps);
 fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
-const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
+// with --audio, the track starts at the video's frame 0 (offset by --from) and is padded/cut to the video length
+const audioArgs = audio ? ['-ss', String(from), '-i', audio, '-map', '0:v', '-map', '1:a', '-af', 'apad', '-shortest', '-c:a', 'aac', '-b:a', '192k'] : [];
+const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-', ...audioArgs,
   '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output],
   { stdio: ['pipe', 'inherit', 'inherit'] });
 

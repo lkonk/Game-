@@ -11,6 +11,7 @@ import argparse, html, json, re, shutil, subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+TITLES: dict = {}  # optional <videos_dir>/titles.json: {"<name>": "Title"}
 
 def duration(p: Path) -> float:
     try:
@@ -21,6 +22,8 @@ def duration(p: Path) -> float:
         return 0.0
 
 def title_for(name: str, sources: Path | None) -> str:
+    if TITLES.get(name):
+        return TITLES[name]
     if sources:
         src = sources / f'{name}.html'
         if src.exists():
@@ -38,6 +41,9 @@ def main():
     a = ap.parse_args()
     vdir, sdir = Path(a.videos_dir), Path(a.site_dir)
     sources = Path(a.sources) if a.sources else vdir.parent
+    global TITLES
+    tj = vdir / 'titles.json'
+    TITLES = json.loads(tj.read_text(encoding='utf-8')) if tj.exists() else {}
     sdir.mkdir(parents=True, exist_ok=True)
     items = []
     for mp4 in sorted(vdir.glob('*.mp4')):
