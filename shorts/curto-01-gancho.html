@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Como Sobreviver a Esse Dia — Curto 1: Gancho (4s)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script>window.gsap||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"><\/script>')</script>
+<script>window.gsap||document.write('<script src="https://unpkg.com/gsap@3.12.5/dist/gsap.min.js"><\/script>')</script>
+<style>
+:root{--bg:#1a1510;--moon:#c2b280;--cream:#e8dcc5;--blood:#c0392b;--sick:#4a6b3b}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body.rec,body.rec *{cursor:none!important}
+
+/* palco: ocupa a tela inteira; o quadro 9:16 (1080x1920) fica centralizado e o cenário se estende às bordas */
+#stage{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:linear-gradient(#0c0907,#1a1510 55%,#120e0a);font-family:'Cinzel',Georgia,serif}
+#box{position:absolute;width:1080px;height:1920px}
+#world{position:absolute;left:0;top:0;width:1080px;height:1920px;will-change:transform}
+#world svg{position:absolute;left:-700px;top:-500px;width:2480px;height:2920px;overflow:visible}
+#fx{position:absolute;left:0;top:0;pointer-events:none}
+#ui{position:absolute;inset:0;pointer-events:none}
+#ui svg{position:absolute;left:0;top:0;width:1080px;height:1920px}
+#vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 72% 58% at 50% 50%,transparent 38%,rgba(0,0,0,.55) 72%,rgba(0,0,0,.95) 100%)}
+#flash{position:absolute;inset:0;pointer-events:none;background:var(--cream);opacity:0}
+
+.title{position:absolute;left:0;right:0;text-align:center;font-weight:900;color:var(--cream);line-height:1.02;visibility:hidden;opacity:0;text-shadow:0 8px 0 rgba(0,0,0,.9),0 0 50px rgba(0,0,0,.95)}
+.title div{white-space:nowrap}
+.title .red{color:var(--blood);text-shadow:0 8px 0 #2a0604,0 0 40px rgba(192,57,43,.6)}
+
+/* botão e contagem */
+#start{position:fixed;left:50%;top:50%;white-space:nowrap;transform:translate(-50%,-50%);z-index:20;background:rgba(10,8,6,.6);color:var(--cream);border:1px solid rgba(232,220,197,.4);padding:16px 30px;font:700 14px/1 'Cinzel',Georgia,serif;letter-spacing:.3em;border-radius:2px;cursor:pointer;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#start:active{background:rgba(10,8,6,.9)}
+#cd{position:fixed;inset:0;z-index:15;background:#000;display:none;align-items:center;justify-content:center}
+#cd span{font:900 min(42vw,24vh)/1 'Cinzel',Georgia,serif;color:var(--cream);text-shadow:0 0 60px rgba(192,57,43,.45)}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="box">
+    <div id="world">
+      <svg viewBox="-700 -500 2480 2920" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#0a0806"/><stop offset=".45" stop-color="#1a1510"/><stop offset=".62" stop-color="#2b2219"/><stop offset="1" stop-color="#120e0a"/>
+          </linearGradient>
+          <radialGradient id="moonGlow"><stop offset="0" stop-color="#c2b280" stop-opacity=".5"/><stop offset=".45" stop-color="#c2b280" stop-opacity=".12"/><stop offset="1" stop-color="#c2b280" stop-opacity="0"/></radialGradient>
+          <radialGradient id="redGlow"><stop offset="0" stop-color="#ff3020" stop-opacity=".9"/><stop offset="1" stop-color="#c0392b" stop-opacity="0"/></radialGradient>
+          <radialGradient id="sickG"><stop offset="0" stop-color="#4a6b3b" stop-opacity=".95"/><stop offset=".6" stop-color="#3a5530" stop-opacity=".6"/><stop offset="1" stop-color="#2a3d22" stop-opacity="0"/></radialGradient>
+          <linearGradient id="street" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241c14"/><stop offset="1" stop-color="#0e0b08"/></linearGradient>
+          <filter id="b6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+        </defs>
+
+        <rect x="-700" y="-500" width="2480" height="2920" fill="url(#sky)"/>
+        <!-- lua -->
+        <circle cx="540" cy="1000" r="560" fill="url(#moonGlow)"/>
+        <circle id="moon" cx="540" cy="1000" r="250" fill="#c2b280"/>
+        <g fill="#a8976a" opacity=".55"><circle cx="460" cy="900" r="38"/><circle cx="640" cy="1080" r="52"/><circle cx="600" cy="880" r="20"/><circle cx="430" cy="1110" r="26"/></g>
+        <!-- casas do fundo (centro) -->
+        <path fill="#100c09" d="M250,1700 L250,1330 L300,1260 L350,1330 L350,1290 L420,1210 L490,1290 L490,1350 L560,1350 L560,1240 L610,1180 L660,1240 L660,1310 L730,1240 L800,1310 L800,1700Z"/>
+        <g fill="#8a6a35" opacity=".55"><rect x="285" y="1380" width="22" height="34"/><rect x="440" y="1310" width="20" height="30"/><rect x="600" y="1290" width="20" height="30"/><rect x="740" y="1360" width="22" height="34"/></g>
+        <!-- rua -->
+        <path d="M300,1660 L780,1660 L1780,2420 L-700,2420Z" fill="url(#street)"/>
+        <g stroke="#2e251b" stroke-width="5" fill="none" opacity=".9">
+          <path d="M540,1660 L540,2420 M450,1660 L180,2420 M630,1660 L900,2420 M370,1660 L-200,2420 M710,1660 L1280,2420"/>
+          <path d="M270,1720 H810 M190,1800 H890 M60,1920 H1020 M-140,2100 H1220"/>
+        </g>
+        <!-- casas enxaimel laterais (perspectiva) -->
+        <g id="housesL"></g>
+        <g id="housesR"></g>
+
+        <!-- sombra ameaçadora (atrás do personagem) -->
+        <g id="shadow" opacity="0">
+          <path d="M540,520 C370,520 290,740 282,990 C272,1250 240,1500 160,1760 L920,1760 C840,1500 808,1250 798,990 C790,740 710,520 540,520Z" fill="#060303"/>
+          <path d="M540,610 C440,610 395,720 390,860 C450,820 630,820 690,860 C685,720 640,610 540,610Z" fill="#000"/>
+          <path d="M300,1150 C240,1100 190,1020 150,930 M300,1150 C250,1060 230,990 225,900 M300,1150 C270,1060 280,980 295,905 M780,1150 C840,1100 890,1020 930,930 M780,1150 C830,1060 850,990 855,900 M780,1150 C810,1060 800,980 785,905" stroke="#060303" stroke-width="26" stroke-linecap="round" fill="none"/>
+          <ellipse cx="490" cy="790" rx="70" ry="44" fill="url(#redGlow)"/><ellipse cx="590" cy="790" rx="70" ry="44" fill="url(#redGlow)"/>
+          <ellipse cx="490" cy="792" rx="20" ry="10" fill="#ff5a3a"/><ellipse cx="590" cy="792" rx="20" ry="10" fill="#ff5a3a"/>
+        </g>
+
+        <!-- protagonista -->
+        <g id="hero">
+          <path id="cape" d="M505,1118 C430,1250 390,1440 360,1610 C440,1585 500,1615 560,1595 C630,1615 680,1585 735,1615 C700,1430 650,1250 575,1118 Z" fill="#c0392b"/>
+          <path d="M540,1135 C522,1300 505,1450 492,1592 M560,1140 C590,1300 620,1440 650,1600" stroke="#7d1f15" stroke-width="10" fill="none" opacity=".8"/>
+          <!-- contorno de luz (lua) -->
+          <g stroke="#c2b280" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".28">
+            <polyline class="legL" points="540,1330 490,1480 465,1640"/><polyline class="legR" points="540,1330 590,1480 615,1640"/>
+            <line x1="540" y1="1090" x2="540" y2="1335"/>
+            <polyline class="armL" points="540,1160 455,1260 420,1360"/><polyline class="armR" points="540,1160 625,1260 660,1360"/>
+            <circle cx="540" cy="1025" r="74" stroke-width="14"/>
+          </g>
+          <g stroke="#050403" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <polyline class="legL" points="540,1330 490,1480 465,1640"/><polyline class="legR" points="540,1330 590,1480 615,1640"/>
+            <line x1="540" y1="1090" x2="540" y2="1335"/>
+            <polyline class="armL" points="540,1160 455,1260 420,1360"/><polyline class="armR" points="540,1160 625,1260 660,1360"/>
+          </g>
+          <circle cx="540" cy="1025" r="70" fill="#050403"/>
+          <!-- olhos -->
+          <g id="eyeL"><ellipse cx="514" cy="1040" rx="18" ry="23" fill="#fff"/></g>
+          <g id="eyeR"><ellipse cx="566" cy="1040" rx="18" ry="23" fill="#fff"/></g>
+          <g id="pupils" fill="#050403"><circle cx="514" cy="1042" r="7"/><circle cx="566" cy="1042" r="7"/></g>
+          <!-- capacete de centurião -->
+          <g id="helmet">
+            <g id="crest">
+              <path d="M432,968 C432,862 648,862 648,968 C620,956 590,950 540,950 C490,950 460,956 432,968Z" fill="#c0392b"/>
+              <path d="M444,950 C450,880 630,880 636,950" stroke="#e05a48" stroke-width="6" fill="none" opacity=".6"/>
+              <path d="M470,945 L474,900 M505,940 L507,886 M540,940 V880 M575,940 L573,886 M610,945 L606,900" stroke="#7d1f15" stroke-width="5" stroke-linecap="round"/>
+              <rect x="520" y="944" width="40" height="14" rx="4" fill="#5a4b38"/>
+            </g>
+            <path d="M468,1006 C468,936 612,936 612,1006Z" fill="#8a7a62"/>
+            <path d="M488,975 C500,950 525,942 548,944" stroke="#d8c9a0" stroke-width="6" fill="none" opacity=".55" stroke-linecap="round"/>
+            <rect x="460" y="996" width="160" height="15" rx="5" fill="#6f604c"/>
+            <path d="M466,1009 L471,1070 L497,1060 L494,1011Z M614,1009 L609,1070 L583,1060 L586,1011Z" fill="#8a7a62"/>
+          </g>
+        </g>
+
+        <!-- fumaça verde -->
+        <g id="miasma" opacity="0">
+          <circle cx="80" cy="1650" r="260" fill="url(#sickG)"/><circle cx="420" cy="1720" r="300" fill="url(#sickG)"/>
+          <circle cx="760" cy="1660" r="280" fill="url(#sickG)"/><circle cx="1060" cy="1730" r="260" fill="url(#sickG)"/>
+          <circle cx="250" cy="1490" r="200" fill="url(#sickG)"/><circle cx="880" cy="1500" r="210" fill="url(#sickG)"/>
+        </g>
+        <!-- ratos -->
+        <g id="rats"></g>
+      </svg>
+    </div>
+
+    <canvas id="fx"></canvas>
+
+    <div id="ui">
+      <svg viewBox="0 0 1080 1920" aria-hidden="true">
+        <g id="timer" transform="translate(540,640)">
+          <g id="timerIn">
+            <circle r="170" fill="#c0392b" opacity=".18" filter="url(#b6)"/>
+            <circle r="150" fill="rgba(10,7,5,.82)" stroke="#2e2219" stroke-width="18"/>
+            <circle id="ring" r="150" fill="none" stroke="#c0392b" stroke-width="18" stroke-dasharray="942.5" stroke-dashoffset="0" transform="rotate(-90)" stroke-linecap="round"/>
+            <g id="ticks" stroke="#e8dcc5" stroke-width="5" opacity=".6"></g>
+            <line id="hand" x1="0" y1="0" x2="0" y2="-120" stroke="#c0392b" stroke-width="8" stroke-linecap="round" opacity=".55"/>
+            <text id="clock" y="34" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="900" font-size="96" fill="#e8dcc5">24:00</text>
+          </g>
+        </g>
+      </svg>
+      <div class="title" id="t1" style="top:150px"><div class="red" style="font-size:190px">1348:</div><div style="font-size:92px">A PESTE CHEGOU</div></div>
+      <div class="title" id="t2" style="top:170px"><div style="font-size:86px">METADE DA EUROPA</div><div class="red" style="font-size:132px">VAI MORRER</div></div>
+      <div class="title" id="t3" style="top:110px"><div style="font-size:84px">VOCÊ SOBREVIVERIA</div><div style="font-size:96px">A <span class="red">ESSE DIA?</span></div></div>
+    </div>
+    <div id="flash"></div>
+  </div>
+  <div id="vignette"></div>
+</div>
+
+<button id="start" type="button">INICIAR GANCHO</button>
+<div id="cd"><span id="cdn">3</span></div>
+
+<script>
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), box = $('#box'), cv = $('#fx'), cx = cv.getContext('2d');
+let W = 1080, H = 1920;
+
+/* ---------- tela cheia sem barras ---------- */
+function fit(){
+  const s = Math.min(innerWidth / 1080, innerHeight / 1920);
+  W = innerWidth / s; H = innerHeight / s;
+  stage.style.width = W + 'px'; stage.style.height = H + 'px'; stage.style.transform = `scale(${s})`;
+  const ox = (W - 1080) / 2, oy = (H - 1920) / 2;
+  box.style.left = ox + 'px'; box.style.top = oy + 'px';
+  cv.width = Math.ceil(W); cv.height = Math.ceil(H); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  cv.style.left = -ox + 'px'; cv.style.top = -oy + 'px'; cv._ox = ox; cv._oy = oy;
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- arte gerada ---------- */
+function timberSide(dir){ // dir = 1 (esquerda) ou -1 (direita, espelhado)
+  const m = x => dir === 1 ? x : 1080 - x;
+  const P = pts => pts.map(([x,y]) => `${m(x)},${y}`).join(' ');
+  let s = '';
+  // casa da frente e casa de trás, faces em perspectiva convergindo para o centro
+  const houses = [
+    {x0:-700, x1:60,  t0:120, t1:430, b0:2420, b1:1840, wall:'#17110c'},
+    {x0:60,   x1:300, t0:430, t1:560, b0:1840, b1:1680, wall:'#1d1610'},
+  ];
+  for (const h of houses){
+    const yT = x => h.t0 + (h.t1 - h.t0) * (x - h.x0) / (h.x1 - h.x0);
+    const yB = x => h.b0 + (h.b1 - h.b0) * (x - h.x0) / (h.x1 - h.x0);
+    s += `<polygon points="${P([[h.x0,h.t0],[h.x1,h.t1],[h.x1,h.b1],[h.x0,h.b0]])}" fill="${h.wall}"/>`;
+    // telhado
+    s += `<polygon points="${P([[h.x0,h.t0],[h.x1,h.t1],[h.x1,h.t1-70],[h.x0,h.t0-200]])}" fill="#0b0806"/>`;
+    // vigas verticais
+    for (let i = 0; i <= 4; i++){ const x = h.x0 + (h.x1 - h.x0) * i / 4; s += `<line x1="${m(x)}" y1="${yT(x)}" x2="${m(x)}" y2="${yB(x)}" stroke="#0a0705" stroke-width="${14 - i*2}"/>`; }
+    // vigas horizontais (andares)
+    for (const f of [.33, .62]){ const xa = h.x0, xb = h.x1;
+      s += `<line x1="${m(xa)}" y1="${yT(xa) + (yB(xa)-yT(xa))*f}" x2="${m(xb)}" y2="${yT(xb) + (yB(xb)-yT(xb))*f}" stroke="#0a0705" stroke-width="12"/>`; }
+    // diagonais
+    for (let i = 0; i < 4; i++){ const xa = h.x0 + (h.x1-h.x0)*i/4, xb = h.x0 + (h.x1-h.x0)*(i+1)/4;
+      s += `<line x1="${m(xa)}" y1="${yT(xa)}" x2="${m(xb)}" y2="${yT(xb) + (yB(xb)-yT(xb))*.33}" stroke="#0a0705" stroke-width="8"/>`; }
+    // janelas com luz fraca
+    for (let i = 0; i < 4; i++){ if (i === 1 && h.x0 < 0) continue;
+      const xa = h.x0 + (h.x1-h.x0)*(i+.25)/4, xb = h.x0 + (h.x1-h.x0)*(i+.75)/4, f0 = .40, f1 = .54;
+      s += `<polygon points="${P([[xa, yT(xa)+(yB(xa)-yT(xa))*f0],[xb, yT(xb)+(yB(xb)-yT(xb))*f0],[xb, yT(xb)+(yB(xb)-yT(xb))*f1],[xa, yT(xa)+(yB(xa)-yT(xa))*f1]])}" fill="#a37a3a" opacity="${i % 2 ? .35 : .6}"/>`; }
+  }
+  return s;
+}
+$('#housesL').innerHTML = timberSide(1);
+$('#housesR').innerHTML = timberSide(-1);
+
+const RAT = `<ellipse rx="72" ry="36" fill="none" stroke="#7a6a4c" stroke-width="5" opacity=".7"/><ellipse rx="70" ry="34" fill="#050403"/><path d="M55,-20 C95,-22 120,0 130,8 C112,16 80,22 55,20Z" fill="#050403"/><circle cx="62" cy="-26" r="15" fill="#050403"/>
+  <path d="M-66,4 C-130,12 -160,-30 -215,-8" stroke="#050403" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <g class="rl" stroke="#050403" stroke-width="9" stroke-linecap="round"><path d="M-35,26 l-14,26 M35,26 l14,26"/></g><circle cx="112" cy="2" r="4" fill="#c0392b"/>`;
+const ratSpecs = [[1600, 1.3, 1.32], [1650, 1.6, 1.5], [1560, 1.05, 1.72], [1660, 1.8, 1.95]];
+$('#rats').innerHTML = ratSpecs.map((r, i) => `<g class="rat" id="rat${i}">${RAT}</g>`).join('');
+$('#ticks').innerHTML = Array.from({length:12}, (_, i) => `<line x1="0" y1="-118" x2="0" y2="-104" transform="rotate(${i*30})"/>`).join('');
+
+/* ---------- estados iniciais ---------- */
+gsap.set(['#eyeL', '#eyeR'], {scaleY:.08, transformOrigin:'50% 50%'});
+gsap.set('#world', {transformOrigin:'540px 1120px'});
+gsap.set('#crest', {transformOrigin:'50% 100%'});
+gsap.set('#shadow', {scale:.55, transformOrigin:'50% 100%'});
+gsap.set('#miasma', {y:260});
+ratSpecs.forEach(([y, s], i) => gsap.set('#rat' + i, {x:-450, y, scale:s}));
+gsap.set('#timer', {x:540, y:640, scale:0, transformOrigin:'50% 50%'});
+
+/* ---------- timeline mestre (4,0 s) ---------- */
+const tl = gsap.timeline({paused:true, onComplete:() => { ended = true; }});
+const clockV = {m:1440};
+let ended = false;
+
+function slam(sel, at){
+  tl.set(sel, {autoAlpha:1}, at)
+    .fromTo(sel, {scale:2.6, opacity:0}, {scale:1, opacity:1, duration:.2, ease:'power4.out', immediateRender:false}, at)
+    .fromTo('#flash', {opacity:.35}, {opacity:0, duration:.22, ease:'power2.out', immediateRender:false}, at + .16);
+}
+function out(sel, at){ tl.to(sel, {scale:.85, autoAlpha:0, duration:.1, ease:'power2.in'}, at); }
+function shake(at, amp, dur, n){
+  const kf = []; for (let i = 0; i < n; i++){ const k = 1 - i / n * .5; kf.push({x:(Math.random()*2-1)*amp*k, y:(Math.random()*2-1)*amp*k, duration:dur/n}); }
+  kf.push({x:0, y:0, duration:dur/n});
+  tl.to('#box', {keyframes:kf, ease:'none'}, at);
+}
+
+// loops ligados à timeline (congelam no último quadro)
+tl.to('#cape', {attr:{d:'M505,1118 C400,1240 330,1420 290,1570 C380,1560 450,1600 530,1590 C610,1610 690,1570 760,1585 C720,1420 660,1240 575,1118 Z'}, duration:.25, repeat:15, yoyo:true, ease:'sine.inOut'}, 0)
+  .to('#crest', {rotation:3, duration:.2, repeat:19, yoyo:true, ease:'sine.inOut'}, 0);
+
+/* 0.0 – 1.3 s  |  "1348. A Peste Negra chegou." */
+tl.to('#world', {scale:1.04, duration:1.3, ease:'none'}, 0)
+  .to(['#eyeL', '#eyeR'], {scaleY:1.15, duration:.16, ease:'back.out(3)'}, .28)
+  .to('#pupils', {scale:.7, transformOrigin:'50% 50%', duration:.16}, .28)
+  .to(['#eyeL', '#eyeR'], {scaleY:1, duration:.2}, .5);
+slam('#t1', .08);
+shake(.26, 10, .25, 6);
+
+/* 1.3 – 2.6 s  |  "Metade da Europa vai morrer." */
+out('#t1', 1.24);
+slam('#t2', 1.3);
+tl.to('#world', {scale:1.32, duration:.32, ease:'power3.out'}, 1.3)
+  .to('#world', {scale:1.38, duration:.98, ease:'none'}, 1.62)
+  .to('.armL', {attr:{points:'540,1160 450,1185 470,1062'}, duration:.18, ease:'power2.out'}, 1.32)
+  .to('.armR', {attr:{points:'540,1160 630,1185 610,1062'}, duration:.18, ease:'power2.out'}, 1.32)
+  .to(['#eyeL', '#eyeR'], {scaleY:1.25, scaleX:1.1, duration:.12}, 1.32)
+  .to('#pupils', {x:-9, duration:.12}, 1.5).to('#pupils', {x:9, duration:.18}, 1.95).to('#pupils', {x:0, duration:.12}, 2.4)
+  .to('#miasma', {opacity:1, y:-120, duration:1.3, ease:'power1.out'}, 1.3);
+ratSpecs.forEach(([y, s, at], i) => {
+  tl.to('#rat' + i, {x:1500, duration:.62 - i*.05, ease:'none'}, at)
+    .to(`#rat${i} .rl`, {scaleY:-1, transformOrigin:'50% 0%', duration:.06, repeat:9, yoyo:true}, at);
+});
+shake(1.3, 22, .2, 5);
+{ // tremor leve contínuo
+  const kf = []; for (let i = 0; i < 20; i++) kf.push({x:(Math.random()*2-1)*7, y:(Math.random()*2-1)*7, duration:.055});
+  kf.push({x:0, y:0, duration:.05}); tl.to('#box', {keyframes:kf, ease:'none'}, 1.5);
+}
+
+/* 2.6 – 4.0 s  |  "Você sobreviveria a esse dia?" */
+out('#t2', 2.54);
+slam('#t3', 2.6);
+tl.to('#timer', {scale:1, duration:.3, ease:'back.out(2)'}, 2.66)
+  .to(clockV, {m:1440 - 317, duration:1.3, ease:'power2.in'}, 2.7)
+  .to('#hand', {rotation:360*7, transformOrigin:'50% 100%', duration:1.3, ease:'power2.in'}, 2.7)
+  .to('#shadow', {opacity:.96, scale:1.28, duration:1.4, ease:'power2.in'}, 2.6)
+  .to('#moon', {attr:{fill:'#9a4632'}, duration:1.3, ease:'power1.in'}, 2.7)
+  .to('#miasma', {opacity:.55, y:-220, duration:1.4}, 2.6)
+  .to('#world', {scale:1.22, duration:1.4, ease:'power2.out'}, 2.6)
+  .to('.armL', {attr:{points:'540,1160 430,1150 382,1040'}, duration:.2}, 2.62)
+  .to('.armR', {attr:{points:'540,1160 650,1150 698,1040'}, duration:.2}, 2.62)
+  .to('#pupils', {y:-8, duration:.2}, 2.7)
+  .to('#timerIn', {scale:1.06, transformOrigin:'50% 50%', duration:.18, repeat:6, yoyo:true, ease:'sine.inOut'}, 2.96);
+shake(2.6, 18, .2, 5);
+{ const kf = []; for (let i = 0; i < 18; i++){ const k = i / 18; kf.push({x:(Math.random()*2-1)*12*k, y:(Math.random()*2-1)*12*k, duration:1.1/18}); }
+  kf.push({x:0, y:0, duration:.04}); tl.to('#box', {keyframes:kf, ease:'none'}, 2.86); }
+tl.set({}, {}, 4.0);
+
+/* ---------- loop por quadro: relógio e partículas ---------- */
+const clockEl = $('#clock'), ring = $('#ring');
+const P = [];
+function spawn(p, init, t){
+  const spore = t >= 1.3 && Math.random() < .5;
+  p.k = spore ? 'spore' : (Math.random() < .5 ? 'dust' : 'ash');
+  p.x = Math.random() * W; p.y = init ? Math.random() * H : (spore ? H + 20 : Math.random() * H);
+  p.r = spore ? 4 + Math.random()*6 : 1.2 + Math.random()*3;
+  p.vx = (Math.random() - .5) * .8 + (p.k === 'ash' ? .5 : 0);
+  p.vy = spore ? -1.2 - Math.random()*1.6 : (p.k === 'ash' ? .5 + Math.random() : -.2 + Math.random()*.4);
+  p.max = 150 + Math.random()*200; p.life = init ? Math.random()*p.max : 0; p.ph = Math.random()*6.28;
+  return p;
+}
+for (let i = 0; i < 110; i++) P.push(spawn({}, true, 0));
+
+function frame(step = true){
+  const t = tl.time(), m = Math.round(clockV.m);
+  clockEl.textContent = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  ring.setAttribute('stroke-dashoffset', ((1440 - m) / 1440 * 942.5 * 3 % 942.5).toFixed(1));
+  if (step){
+    for (const p of P){
+      p.life++; p.ph += .04; p.x += p.vx + Math.sin(p.ph) * .4; p.y += p.vy;
+      if (p.life > p.max || p.y < -30 || p.y > H + 40) spawn(p, false, t);
+    }
+  }
+  cx.clearRect(0, 0, cv.width, cv.height);
+  for (const p of P){
+    const a = Math.sin(Math.PI * p.life / p.max);
+    cx.fillStyle = p.k === 'spore' ? `rgba(110,150,80,${(a*.45).toFixed(3)})` : p.k === 'ash' ? `rgba(120,112,100,${(a*.6).toFixed(3)})` : `rgba(214,195,150,${(a*.5).toFixed(3)})`;
+    cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.fill();
+  }
+}
+const RENDER = /render/.test(location.hash);
+gsap.ticker.add(() => { if (!RENDER) frame(!ended); });
+
+/* ---------- controles ---------- */
+const btn = $('#start'), cd = $('#cd'), cdn = $('#cdn');
+let cdTl = null;
+function begin(){
+  btn.style.display = 'none';
+  document.body.classList.add('rec');
+  ended = false; tl.pause(0); clockV.m = 1440;
+  cd.style.display = 'flex';
+  cdTl && cdTl.kill();
+  cdTl = gsap.timeline({onComplete:() => { cd.style.display = 'none'; tl.play(0); }});
+  ['3', '2', '1'].forEach((n, i) => {
+    cdTl.call(() => { cdn.textContent = n; }, null, i)
+        .fromTo(cdn, {scale:1.35, opacity:0}, {scale:1, opacity:1, duration:.25, ease:'power3.out', immediateRender:false}, i)
+        .to(cdn, {opacity:0, duration:.18}, i + .8);
+  });
+  cdTl.set({}, {}, 3);
+}
+btn.addEventListener('click', begin);
+addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') begin(); });
+
+// arquivo.html#t=2.6p abre parado no segundo 2,6 (para revisar)
+const hm = location.hash.match(/t=([\d.]+)(p?)/);
+if (hm){ btn.style.display = 'none'; tl.seek(parseFloat(hm[1])); hm[2] ? tl.pause() : tl.play(); }
+
+/* ---------- modo de renderização (#render) usado pela skill /website ---------- */
+if (RENDER){
+  btn.style.display = 'none'; document.body.classList.add('rec'); tl.pause(0);
+  window.__render = {
+    duration: 4,
+    ready: document.fonts ? document.fonts.ready.then(() => true) : Promise.resolve(true),
+    seek(t, fps = 30){
+      tl.pause(); tl.seek(Math.min(t, 4), false);
+      for (const a of document.getAnimations()) if (a instanceof CSSAnimation){ a.pause(); a.currentTime = t * 1000; }
+      const n = Math.max(1, Math.round(60 / fps));
+      for (let i = 0; i < n; i++) frame(true);
+    }
+  };
+}
+}
+</script>
+</body>
+</html>
