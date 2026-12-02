@@ -46,7 +46,7 @@ def main():
     TITLES = json.loads(tj.read_text(encoding='utf-8')) if tj.exists() else {}
     sdir.mkdir(parents=True, exist_ok=True)
     items = []
-    for mp4 in sorted(vdir.glob('*.mp4')):
+    for mp4 in sorted(vdir.glob('*.mp4'), key=lambda f: f.stat().st_mtime, reverse=True):  # newest first: it opens in the player
         name = mp4.stem
         shutil.copy2(mp4, sdir / mp4.name)
         poster = mp4.with_suffix('.jpg')
