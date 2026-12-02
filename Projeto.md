@@ -95,3 +95,11 @@ Rig (Node3D nos pés, assente no chão)
 ## 8. Assets externos disponíveis
 Ver `ASSETS.md`: catálogo dos pacotes enviados (Terrain3D, ProtonScatter, Scalable Vector Shapes 2D, InkForGodot, Sprites_8Dir_Basics, cavaleiros PixelOver, Free Godot Sprite Shaders), com licença, compatibilidade mobile e uso previsto.
 
+## 9. Interface (`interface_gotica.gd`)
+Interface sóbria inspirada em Elden Ring, desenhada só com Controls e `_draw` (sem texturas), letras serifadas do sistema cor de osso e ouro velho:
+- **Ecrã-título** ("A CINZA DE OAKHAVEN", "Toque para começar") e **menu principal** (Continuar, Novo jogo, Sistema) com descrição de cada opção.
+- **HUD:** barras de vida, vigor e peste com atraso dourado ao perder valor; fase do dia e relógio; recursos; minimapa com moldura; muralha do distrito; contador de cinzas; cruz de equipamento (lanterna, armadura, espada, antídotos — tocar usa um antídoto); botões redondos de golpe e corrida; pedido de interação "◆" ao centro; barra de chefe (Lobisomem Negro, Vampiro Alado).
+- **Anúncios ao centro:** A NOITE CAI, LUA DE SANGUE, AMANHECER · DIA N, CHAMA RESTAURADA, INIMIGO ABATIDO, VOCÊ MORREU, OAKHAVEN RESISTIU.
+- **Menu de pausa** (botão ☰ ou Esc/Tab): Equipamento, Inventário (usar antídoto), Estado, Mapa grande, Sistema (volume, sensibilidade, brilho, regressar ao título; guardado em `user://opcoes.cfg`).
+- O Altar de Cinzas funciona como um "local de graça": Descansar, Consagrar armadura, Passar o tempo.
+

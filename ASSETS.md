@@ -2,8 +2,9 @@
 
 Pacotes enviados pelo utilizador para melhorar o jogo. Este ficheiro é a memória do projeto sobre eles:
 o que são, licença, se servem no alvo (Godot 4 / Xogot, renderizador Mobile, iPhone e Android) e para que
-usar. **Os ficheiros dos pacotes não estão no repositório** (só o que já foi integrado nos scripts); para
-usar um addon é preciso voltar a enviá-lo ou copiá-lo para `res://addons/`.
+usar. **No repositório:** `res://addons/proton_scatter/` (sem as demos, mantendo só os 6 ficheiros de que as
+predefinições dependem) e `res://addons/curved_lines_2d/`, ambos ativados em `project.godot`. Os outros
+pacotes não estão no repositório; para os usar é preciso voltar a enviá-los.
 
 > Atenção à versão: `project.godot` declara a funcionalidade `4.3`. Terrain3D e InkForGodot exigem
 > **Godot 4.5 ou mais recente** e são GDExtensions (bibliotecas nativas). Confirmar se a versão do Xogot

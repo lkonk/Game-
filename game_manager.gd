@@ -6,6 +6,7 @@ extends Node3D
 
 const Mundo = preload("res://terreno_voxel.gd")
 const Heroi = preload("res://jogador.gd")
+const Interface = preload("res://interface_gotica.gd")
 const SAVE = "user://savegame.cfg"
 const TIPOS = ["Rastejador","Bruto","Xamã","Colosso"]
 const DISTRITOS = ["Vila Baixa","Praça Central","Cidadela"]
@@ -102,19 +103,15 @@ var espinhos = {}
 var foco = Vector3.ZERO
 var dedo = -1
 var giro = -1
-var hud = Control.new()
-var barra = Label.new()
-var vigor = ProgressBar.new()
-var aviso = Label.new()
-var aviso_t = 0.0
-var analogico = Panel.new()
-var cursor = Label.new()
-var acoes = VBoxContainer.new()
-var contexto = Button.new()
-var botao_antidoto: Button
-var pular = Button.new()
-var modal = PanelContainer.new()
-var lista = VBoxContainer.new()
+# Interface gótica (interface_gotica.gd); os campos abaixo apontam para os seus controlos.
+var ui
+var hud: Control
+var analogico: Control
+var acoes: Control
+var contexto: Button
+var pular: Button
+var sensibilidade = 1.0
+var brilho = 1.0
 var menu = ""
 var zona_atual = {}
 var acao_contexto = ""
@@ -135,23 +132,25 @@ var fator_sangue = 0.0
 var mistura_noite = 0.0
 var paleta_clara = {}
 var paleta_escura = {}
-var mapa = Mapa.new()
+var mapa: Control
 
 class Mapa extends Control:
 	var jogo
+	var tamanho = 110.0
 
 	func _draw():
-		draw_rect(Rect2(0,0,110,110),Color("#132127df"))
-		draw_rect(Rect2(1,1,108,108),Color("#b28f5d"),false,2)
+		draw_rect(Rect2(0,0,tamanho,tamanho),Color(0.03,0.028,0.024,0.86))
+		draw_rect(Rect2(1,1,tamanho-2,tamanho-2),Color(0.55,0.45,0.28,0.9),false,1.5)
+		draw_rect(Rect2(4,4,tamanho-8,tamanho-8),Color(0.55,0.45,0.28,0.35),false,1.0)
 		var p:Vector3 = jogo.jogador.position
-		var centro = Vector2(55,55)
-		var s = 49/(Mundo.R[0]+maxf(absf(p.x),absf(p.z))+3)
+		var centro = Vector2(tamanho*0.5,tamanho*0.5)
+		var s = (tamanho*0.445)/(Mundo.R[0]+maxf(absf(p.x),absf(p.z))+3)
 		var origem = centro-Vector2(p.x,p.z)*s
 		for i in 3:
 			var r:float = Mundo.R[i]*s
-			var cor = Color("#cbb27a")
+			var cor = Color(0.8,0.68,0.45,0.85)
 			if i<jogo.terra.setor:
-				cor = Color("#93473e")
+				cor = Color(0.6,0.16,0.12,0.9)
 			draw_rect(Rect2(origem-Vector2.ONE*r,Vector2.ONE*r*2),cor,false)
 		for tipo in ["teleporte","altar_cinzas"]:
 			for item in jogo.terra.interativos.get(tipo,[]):
@@ -239,10 +238,8 @@ func _ready():
 			"alvo":"","espera":0.0,"distrito":0,"vaguear":Vector3.INF,"pausa":randf()*2.0})
 		moradores.append(a)
 	clima()
-	tela("inicial","A Cinza de Oakhaven")
-	opcao("Jogar",iniciar)
-	if FileAccess.file_exists(SAVE):
-		opcao("Continuar",continuar)
+	menu = "titulo"
+	ui.mostrar_titulo()
 	orbitar_menu()
 
 # ---------------------------------------------------------------------------
@@ -451,67 +448,49 @@ func botao(pai:Control,texto:String,acao:Callable)->Button:
 	return b
 
 func interface_jogo():
-	var layer = CanvasLayer.new()
-	add_child(layer)
-	layer.add_child(hud)
-	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for c in [barra,vigor,aviso,mapa,analogico,acoes,contexto,pular]:
-		hud.add_child(c)
-	for c in [analogico,mapa,aviso,barra,vigor,cursor]:
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mapa.jogo = self
-	mapa.clip_contents = true
-	posicionar(mapa,Vector2(1,0),Vector2(-118,8),Vector2(110,110))
-	posicionar(barra,Vector2.ZERO,Vector2(12,6),Vector2(460,70))
-	posicionar(vigor,Vector2.ZERO,Vector2(12,80),Vector2(148,12))
-	vigor.show_percentage = false
-	posicionar(aviso,Vector2.ZERO,Vector2(12,98),Vector2(380,40))
-	aviso.add_theme_constant_override("outline_size",4)
-	posicionar(analogico,Vector2(0,1),Vector2(16,-116),Vector2(100,100))
-	analogico.add_child(cursor)
-	cursor.text = "●"
-	joystick(Vector2.ZERO)
-	posicionar(acoes,Vector2.ONE,Vector2(-119,-149),Vector2(108,138))
-	botao(acoes,"Atacar",jogador.atacar)
-	var sprint = botao(acoes,"Correr",alternar_corrida)
-	sprint.tooltip_text = "Toque para alternar a corrida"
-	botao_antidoto = botao(acoes,"Antídoto",tomar_antidoto)
-	posicionar(contexto,Vector2(.5,1),Vector2(-94,-54),Vector2(188,44))
+	ui = Interface.new()
+	add_child(ui)
+	ui.construir(self)
+	hud = ui.hud
+	analogico = ui.analogico
+	acoes = ui.acoes
+	contexto = ui.contexto
+	pular = ui.pular
+	mapa = ui.mapa
 	contexto.pressed.connect(interagir)
-	posicionar(pular,Vector2(1,0),Vector2(-148,124),Vector2(140,40))
-	pular.text = "Pular p/ Noite"
 	pular.pressed.connect(anoitecer)
-	layer.add_child(modal)
-	modal.add_child(lista)
-	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	modal.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	modal.grow_vertical = Control.GROW_DIRECTION_BOTH
+	joystick(Vector2.ZERO)
 
-func tela(id:String,titulo:String):
+func criar_mapa(tamanho:float)->Control:
+	var m = Mapa.new()
+	m.jogo = self
+	m.tamanho = tamanho
+	m.clip_contents = true
+	m.custom_minimum_size = Vector2(tamanho,tamanho)
+	return m
+
+# Menu principal (depois do ecrã-título).
+func menu_principal():
+	tela("inicial","A Cinza de Oakhaven","Anno Domini 1349")
+	if FileAccess.file_exists(SAVE):
+		opcao("Continuar",continuar,"Retomar o último amanhecer guardado.")
+	opcao("Novo jogo",iniciar,"Assumir a vigília de Oakhaven: treze dias até à Lua de Sangue.")
+	opcao("Sistema",ui.mostrar_sistema.bind(true),"Volume, sensibilidade da câmara e brilho.")
+
+func tela(id:String,titulo:String,subtitulo:=""):
 	menu = id
 	jogador.eixo = Vector2.ZERO
 	dedo = -1
 	giro = -1
 	jogador.ativo = false
-	hud.hide()
-	for c in lista.get_children():
-		lista.remove_child(c)
-		c.queue_free()
-	var label = Label.new()
-	label.text = titulo
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lista.add_child(label)
-	modal.show()
-	modal.reset_size()
+	ui.abrir_menu(titulo,subtitulo)
 
-func opcao(txt:String,fn:Callable):
-	botao(lista,txt,fn)
+func opcao(txt:String,fn:Callable,descricao:=""):
+	ui.opcao(txt,fn,descricao)
 
 func fechar():
 	menu = ""
-	modal.hide()
-	hud.show()
+	ui.fechar_menu()
 	jogador.ativo = true
 	joystick(Vector2.ZERO)
 	foco = jogador.position
@@ -529,7 +508,7 @@ func iniciar():
 
 func joystick(v:Vector2):
 	jogador.eixo = v.limit_length()
-	cursor.position = Vector2(42,35)+jogador.eixo*32
+	ui.joystick(jogador.eixo)
 
 func alternar_corrida():
 	jogador.correr = not jogador.correr
@@ -550,7 +529,7 @@ func _input(e):
 				dedo = e.index
 				joystick((e.position-analogico.get_global_rect().get_center())/38)
 			elif giro<0:
-				for c in [acoes,contexto,pular]:
+				for c in [acoes,contexto,pular,ui.botao_menu,ui.cruz]:
 					if c.is_visible_in_tree() and c.get_global_rect().has_point(e.position):
 						return
 				giro = e.index
@@ -569,7 +548,7 @@ func _input(e):
 		girar(e.relative.x)
 
 func girar(dx:float):
-	jogador.orbita = wrapf(jogador.orbita-dx*.008,-PI,PI)
+	jogador.orbita = wrapf(jogador.orbita-dx*.008*sensibilidade,-PI,PI)
 	camera_jogo(1)
 	terra.camera_stream = cam
 	for ch in terra.ativos:
@@ -585,8 +564,7 @@ func orbitar_menu():
 	cam.look_at(Vector3(0,9,0))
 
 func notificar(t:String):
-	aviso.text = t
-	aviso_t = 3.0
+	ui.notificar(t)
 
 # ---------------------------------------------------------------------------
 # Zonas de interação (teleporte, altar de cinzas, forja, botica, poço)
@@ -632,7 +610,7 @@ func viajar_arena():
 		var a = ator("Vampiro",Mundo.ARENA_CHEFE,2.9,70,0)
 		a.merge({"chefe":true,"especial":5.0})
 		chefes.append(a)
-		notificar("O Vampiro Alado desce das cinzas...")
+		ui.anunciar("VAMPIRO ALADO",Color("#c0302a"),3.0)
 	fechar()
 	terra.atualizar(jogador.position,cam)
 
@@ -659,14 +637,14 @@ func liberar_folha_se_sem_uso(tipo:String):
 	Heroi.liberar_folha(folhas_chefes[tipo])
 
 func interagir_altar_cinzas():
-	tela("altar","Altar de Cinzas · Cinzas: %d" % cinzas)
-	opcao("Descansar e salvar",descansar)
+	tela("altar","Altar de Cinzas","Cinzas: %d   ·   Consagração %d/3" % [cinzas,jogador.nivel])
+	opcao("Descansar",descansar,"Restaura vida e vigor, alivia a peste e guarda o progresso. De dia gasta algum tempo.")
 	if jogador.nivel<3:
 		var custo:int = CUSTO_NIVEL[jogador.nivel]
-		opcao("Consagrar armadura → Nível %d · %d cinzas" % [jogador.nivel+1,custo],evoluir_armadura)
+		opcao("Consagrar armadura",evoluir_armadura,"Queimar %d cinzas para subir a consagração ao nível %d: +15 de vida máxima e vigor mais rápido." % [custo,jogador.nivel+1])
 	if not noite:
-		opcao("Passar o tempo até o anoitecer",passar_tempo)
-	opcao("Voltar",fechar)
+		opcao("Passar o tempo",passar_tempo,"Esperar junto às brasas até ao anoitecer. A noite traz a horda.")
+	opcao("Sair",fechar,"Deixar o altar.")
 
 func descansar():
 	if noite and not inimigos.is_empty():
@@ -681,8 +659,9 @@ func descansar():
 		tempo = maxf(1.0,tempo-25.0)
 	tocar("sino")
 	fechar()
+	ui.anunciar("CHAMA RESTAURADA")
 	if salvar():
-		notificar("As brasas restauram o Vigia. Progresso salvo.")
+		notificar("Progresso guardado.")
 
 func evoluir_armadura():
 	fechar()
@@ -794,25 +773,19 @@ func atualizar_hud():
 	if dia==13:
 		fase = "Lua de Sangue"
 	var setor = mini(2,terra.setor)
-	barra.text = "%s %d · %02ds · Vida %d/%d · Peste %d\nMadeira %d · Pedra %d · Muralha %d/%d\nCinzas %d · Antídotos %d · Água %d · Armadura nv.%d" % [
-		fase,dia,ceili(tempo),ceili(vida),ceili(vida_maxima()),ceili(peste),
-		madeira,pedra,terra.hp[setor],terra.max_hp[setor],
-		cinzas,antidotos,agua,jogador.nivel]
-	vigor.value = jogador.vigor
-	pular.visible = not noite
-	botao_antidoto.text = "Antídoto (%d)" % antidotos
+	ui.atualizar()
 	gate = perto_portao()
 	contexto.hide()
 	acao_contexto = ""
 	if gate>=0:
-		contexto.text = "Defesas do portão"
+		contexto.text = "◆  Defesas do portão"
 		acao_contexto = "portao"
 		contexto.show()
 	var tipo:String = zona_atual.get("tipo","")
 	var textos = {"teleporte":"Usar teleporte","altar_cinzas":"Descansar no altar",
 		"forja":"Usar forja","posto_medico":"Entrar na enfermaria","poco":"Usar o poço"}
 	if textos.has(tipo):
-		contexto.text = textos[tipo]
+		contexto.text = "◆  "+textos[tipo]
 		acao_contexto = tipo
 		contexto.show()
 	mapa.queue_redraw()
@@ -1015,10 +988,12 @@ func ferir(a:Dictionary,dano:int):
 			teresa_derrotada = true
 			vida = vida_maxima()
 			tocar("sino")
+			ui.anunciar("INIMIGO ABATIDO")
 			notificar("O Vampiro Alado desfaz-se em cinzas. +30 cinzas.")
 		else:
 			inimigos.erase(a)
 			if a.classe==3:
+				ui.anunciar("INIMIGO ABATIDO")
 				notificar("%s tombou! +10 cinzas." % a.tipo)
 		matar_ator(a,false)
 	else:
@@ -1413,8 +1388,9 @@ func anoitecer():
 	proxima = intervalo_ondas()
 	clima()
 	tocar("sino")
-	notificar("A noite cai sobre Oakhaven...")
+	ui.anunciar("A NOITE CAI",Color("#c9b98f"))
 	if dia==13:
+		ui.anunciar("LUA DE SANGUE",Color("#c0302a"),3.5)
 		invocar(3,0)
 		notificar("Lua de Sangue: o Lobisomem Negro uiva às portas! O Vampiro Alado aguarda na Arena Secreta.")
 	onda_nova()
@@ -1432,13 +1408,30 @@ func amanhecer():
 			pedra += 1
 	vida = minf(vida_maxima(),vida+10)
 	clima()
+	ui.anunciar("AMANHECER  ·  DIA %d" % dia)
 	if salvar():
-		notificar("Amanheceu. Progresso salvo.")
+		notificar("Progresso guardado.")
 
+# Fim de partida: faixa central ("VOCÊ MORREU" a vermelho ou vitória a ouro) e depois as opções.
 func finalizar(t:String):
 	estado = "fim"
+	menu = "fim"
+	jogador.ativo = false
+	hud.hide()
+	var vitoria = t.begins_with("Oakhaven resistiu")
+	var titulo = "VOCÊ MORREU"
+	var cor = Color("#a31c18")
+	if vitoria:
+		titulo = "OAKHAVEN RESISTIU"
+		cor = Color("#e2c27a")
+	elif t.begins_with("A Cidadela caiu"):
+		titulo = "A CIDADELA CAIU"
+	ui.anunciar(titulo,cor,3.2)
+	get_tree().create_timer(2.6).timeout.connect(opcoes_fim.bind(t))
+
+func opcoes_fim(t:String):
 	tela("fim",t)
-	opcao("Novo jogo",reiniciar)
+	opcao("Novo jogo",reiniciar,"Recomeçar a vigília desde o primeiro dia.")
 
 # Reinício limpo: liberta atores, cadáveres, chefes e áudio antes de recarregar a cena.
 func reiniciar():
@@ -1562,7 +1555,7 @@ func clima():
 	ambiente.fog_height_density = 0.015
 	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	ambiente.tonemap_mode = Environment.TONE_MAPPER_ACES
-	ambiente.tonemap_exposure = 1.1
+	ambiente.tonemap_exposure = 1.1*brilho
 	ambiente.glow_enabled = true
 	ambiente.glow_intensity = 0.45
 	ambiente.glow_bloom = 0.0
@@ -1610,9 +1603,6 @@ func _physics_process(dt):
 		return
 	if estado!="jogo" or menu!="":
 		return
-	aviso_t -= dt
-	if aviso_t<=0:
-		aviso.text = ""
 	camera_jogo(1-exp(-13*dt))
 	terra.mover_portoes(jogador.position,inimigos,dt)
 	for a in inimigos.duplicate():
