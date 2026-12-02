@@ -3,6 +3,9 @@
 # Folhas .jpeg com fundo cinza neutro: Sprite3D recorta 1 quadro (hframes/vframes ou região) e um
 # ShaderMaterial espacial faz billboard em Y, descarta o fundo, espelha conforme câmera/movimento
 # e ondula as vestes com o vento. Sem as folhas, cai no gerador procedural antigo.
+# Memória: 1 ShaderMaterial por folha (partilhado); quadro, direção, vento e flash são
+# "instance uniforms" por Sprite3D. As folhas grandes são reduzidas ao carregar e as dos chefes
+# são libertadas quando deixam de ser usadas.
 extends CharacterBody3D
 
 signal golpe
@@ -11,16 +14,16 @@ signal passo(pedra:bool)
 const SHADER_SPRITE = """shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque, diffuse_lambert, specular_disabled;
 
-uniform sampler2D folha : source_color, filter_nearest_mipmap, repeat_disable;
-uniform vec4 quadro_uv = vec4(0.0, 0.0, 1.0, 1.0);
+uniform sampler2D folha : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 cor_fundo : source_color = vec3(0.78, 0.78, 0.78);
 uniform float limiar_fundo = 0.085;
 uniform float suavidade_fundo = 0.035;
-uniform vec3 direcao = vec3(0.0, 0.0, 1.0);
-uniform float lateral = 0.0;
-uniform float vento = 1.0;
-uniform float flash = 0.0;
-uniform vec3 tinta : source_color = vec3(1.0, 1.0, 1.0);
+uniform vec3 tinta : source_color = vec3(0.86, 0.84, 0.82);
+instance uniform vec4 quadro_uv = vec4(0.0, 0.0, 1.0, 1.0);
+instance uniform vec3 direcao = vec3(0.0, 0.0, 1.0);
+instance uniform float lateral = 0.0;
+instance uniform float vento = 0.4;
+instance uniform float flash = 0.0;
 
 varying float espelho;
 varying float semente;
@@ -62,8 +65,8 @@ void fragment() {
 		discard;
 	}
 	vec3 cor = c.rgb * tinta;
-	ALBEDO = mix(cor, vec3(1.0), flash);
-	EMISSION = vec3(0.9, 0.85, 0.8) * flash * 0.5;
+	ALBEDO = mix(cor, vec3(0.95, 0.9, 0.85), flash);
+	EMISSION = vec3(0.6, 0.12, 0.08) * flash * 0.6;
 	ROUGHNESS = 0.95;
 }"""
 
@@ -71,23 +74,24 @@ void fragment() {
 # "quadros": lista explícita de retângulos (região por quadro).
 # "faixa" + "colunas": região da linha subdividida com hframes.
 # "grade": hframes x vframes sobre a imagem inteira.
+# "alternativos": nomes de ficheiro aceites além do nome principal (ex.: o upload original IMG_*.jpeg).
 # "esquerda": o quadro de perfil da folha (ou da linha) olha para a esquerda; o shader espelha ao contrário.
 const FOLHAS = {
-	"personagens_dark_fantasy": {"pasta": "sprites", "cor_fundo": Color(0.773,0.769,0.761), "limiar": 0.085,
+	"personagens_dark_fantasy": {"pasta": "sprites", "alternativos": ["IMG_2485"], "cor_fundo": Color(0.773,0.769,0.761), "limiar": 0.085,
 		"linhas": [
 			{"quadros": [Rect2(30,85,330,515), Rect2(400,85,300,515), Rect2(760,85,250,515), Rect2(1170,85,220,300)]},
 			{"quadros": [Rect2(20,694,360,525), Rect2(390,694,330,525), Rect2(775,694,160,525), Rect2(1180,694,210,300)]},
 			{"quadros": [Rect2(60,1324,430,554), Rect2(500,1324,410,554), Rect2(900,1324,210,554), Rect2(1130,1324,260,300)]},
 			{"quadros": [Rect2(100,1971,460,548), Rect2(560,1971,330,548), Rect2(870,1971,220,548), Rect2(1370,1971,280,548)]},
 		]},
-	"inimigos_peste": {"pasta": "sprites", "cor_fundo": Color(0.761,0.761,0.761), "limiar": 0.085,
+	"inimigos_peste": {"pasta": "sprites", "alternativos": ["IMG_2484"], "cor_fundo": Color(0.761,0.761,0.761), "limiar": 0.085,
 		"linhas": [
 			{"quadros": [Rect2(98,85,209,328), Rect2(389,85,239,328), Rect2(685,85,168,328), Rect2(913,85,152,328), Rect2(1119,85,151,328), Rect2(1339,85,171,328), Rect2(1550,85,170,328)]},
 			{"quadros": [Rect2(118,514,179,341), Rect2(429,514,177,341), Rect2(690,514,178,341), Rect2(929,514,146,341), Rect2(1137,514,147,341), Rect2(1350,514,178,341), Rect2(1560,514,177,341)]},
 			{"quadros": [Rect2(102,968,219,368), Rect2(413,968,215,368), Rect2(672,968,218,368), Rect2(942,968,145,368), Rect2(1153,968,144,368), Rect2(1344,968,202,368), Rect2(1552,968,201,368)]},
 			{"quadros": [Rect2(97,1434,279,436), Rect2(402,1434,253,436), Rect2(670,1434,238,436), Rect2(929,1434,177,436), Rect2(1149,1434,150,436), Rect2(1350,1434,171,436), Rect2(1557,1434,169,436)]},
 		]},
-	"npcs_dark_fantasy": {"pasta": "sprites", "cor_fundo": Color(0.78,0.78,0.776), "limiar": 0.085,
+	"npcs_dark_fantasy": {"pasta": "sprites", "alternativos": ["IMG_2489"], "cor_fundo": Color(0.78,0.78,0.776), "limiar": 0.085,
 		"linhas": [
 			{"faixa": Rect2(0,14,1792,309), "colunas": 8, "esquerda": true},
 			{"faixa": Rect2(0,325,1792,310), "colunas": 8, "esquerda": true},
@@ -97,7 +101,7 @@ const FOLHAS = {
 			{"faixa": Rect2(0,1770,1792,288), "colunas": 8},
 			{"faixa": Rect2(0,2069,1792,326), "colunas": 8, "esquerda": true},
 		]},
-	"chefe_teresa": {"pasta": "sprites", "cor_fundo": Color(0.757,0.757,0.757), "limiar": 0.05, "esquerda": true,
+	"chefe_teresa": {"pasta": "sprites", "alternativos": ["IMG_2486"], "cor_fundo": Color(0.757,0.757,0.757), "limiar": 0.05, "esquerda": true,
 		"linhas": [
 			{"faixa": Rect2(25,49,1767,447), "colunas": 7},
 			{"faixa": Rect2(25,559,1767,425), "colunas": 7},
@@ -105,7 +109,7 @@ const FOLHAS = {
 			{"faixa": Rect2(0,1549,1792,432), "colunas": 5},
 			{"faixa": Rect2(0,2028,1792,332), "colunas": 5},
 		]},
-	"chefe_carcereiro": {"pasta": "sprites", "cor_fundo": Color(0.796,0.796,0.796), "limiar": 0.085, "esquerda": true,
+	"chefe_carcereiro": {"pasta": "sprites", "alternativos": ["IMG_2487"], "cor_fundo": Color(0.796,0.796,0.796), "limiar": 0.085, "esquerda": true,
 		"linhas": [
 			{"faixa": Rect2(0,32,1792,431), "colunas": 5},
 			{"faixa": Rect2(0,479,1792,409), "colunas": 5},
@@ -113,7 +117,7 @@ const FOLHAS = {
 			{"faixa": Rect2(0,1361,1792,571), "colunas": 5},
 			{"faixa": Rect2(0,1988,1792,392), "colunas": 5},
 		]},
-	"chefe_arcebispo": {"pasta": "sprites", "cor_fundo": Color(0.788,0.788,0.788), "limiar": 0.085, "esquerda": true,
+	"chefe_arcebispo": {"pasta": "sprites", "alternativos": ["IMG_2488"], "cor_fundo": Color(0.788,0.788,0.788), "limiar": 0.085, "esquerda": true,
 		"linhas": [
 			{"faixa": Rect2(0,43,1792,444), "colunas": 4},
 			{"faixa": Rect2(0,526,1792,441), "colunas": 4},
@@ -122,7 +126,7 @@ const FOLHAS = {
 			{"faixa": Rect2(0,1971,1792,414), "colunas": 4},
 		]},
 	# Folha opcional de efeitos (rastros de espada, esporos, fumaça, círculos rúnicos): grade 4x4.
-	"efeitos_combate_dark": {"pasta": "vfx", "cor_fundo": Color(0.78,0.78,0.78), "limiar": 0.09,
+	"efeitos_combate_dark": {"pasta": "vfx", "alternativos": ["efeitos_combate"], "cor_fundo": Color(0.78,0.78,0.78), "limiar": 0.09,
 		"grade": Vector2i(4,4)},
 }
 
@@ -155,8 +159,12 @@ const VISUAIS = {
 		"ataque": [Vector2i(0,3), Vector2i(1,3), Vector2i(2,3), Vector2i(3,3)]},
 }
 
+const LADO_MAXIMO_FOLHA = 1200
+
 static var atlas = {}
 static var folhas_cache = {}
+static var folhas_escala = {}
+static var materiais_folha = {}
 static var shader_sprite: Shader
 
 var terreno
@@ -196,21 +204,69 @@ static func shader_compartilhado()->Shader:
 		shader_sprite.code = SHADER_SPRITE
 	return shader_sprite
 
+# Carrega uma textura e, se for grande e não estiver comprimida em VRAM, reduz para lado_maximo
+# (com mipmaps). Devolve {"textura": Texture2D, "escala": Vector2} ou um dicionário vazio.
+static func textura_reduzida(caminho:String,lado_maximo:int)->Dictionary:
+	var recurso = load(caminho)
+	if not recurso is Texture2D:
+		return {}
+	var tex:Texture2D = recurso
+	var maior = maxi(tex.get_width(),tex.get_height())
+	if maior<=lado_maximo:
+		return {"textura":tex,"escala":Vector2.ONE}
+	var img = tex.get_image()
+	if img==null or img.is_compressed():
+		return {"textura":tex,"escala":Vector2.ONE}
+	var fator = float(lado_maximo)/float(maior)
+	var largura = maxi(1,roundi(img.get_width()*fator))
+	var altura = maxi(1,roundi(img.get_height()*fator))
+	img.resize(largura,altura,Image.INTERPOLATE_BILINEAR)
+	img.generate_mipmaps()
+	var reduzida = ImageTexture.create_from_image(img)
+	return {"textura":reduzida,"escala":Vector2(float(largura)/tex.get_width(),float(altura)/tex.get_height())}
+
 static func folha(nome:String)->Texture2D:
 	if folhas_cache.has(nome):
 		return folhas_cache[nome]
 	var tex:Texture2D = null
+	var escala = Vector2.ONE
 	if FOLHAS.has(nome):
 		var pasta:String = FOLHAS[nome].pasta
-		for extensao in [".png",".jpeg",".jpg",".webp"]:
-			var caminho = "res://"+pasta+"/"+nome+extensao
-			if ResourceLoader.exists(caminho):
-				var recurso = load(caminho)
-				if recurso is Texture2D:
-					tex = recurso
-					break
+		var nomes = [nome]
+		nomes.append_array(FOLHAS[nome].get("alternativos",[]))
+		for base in nomes:
+			for extensao in [".png",".jpeg",".jpg",".webp"]:
+				var caminho = "res://"+pasta+"/"+base+extensao
+				if tex==null and ResourceLoader.exists(caminho):
+					var carregada = textura_reduzida(caminho,LADO_MAXIMO_FOLHA)
+					if not carregada.is_empty():
+						tex = carregada.textura
+						escala = carregada.escala
 	folhas_cache[nome] = tex
+	folhas_escala[nome] = escala
 	return tex
+
+# Um único ShaderMaterial por folha, partilhado por todos os Sprite3D que a usam.
+static func material_folha(nome:String)->ShaderMaterial:
+	if materiais_folha.has(nome):
+		return materiais_folha[nome]
+	var tex = folha(nome)
+	if tex==null:
+		return null
+	var desc:Dictionary = FOLHAS[nome]
+	var mat = ShaderMaterial.new()
+	mat.shader = shader_compartilhado()
+	mat.set_shader_parameter("folha",tex)
+	mat.set_shader_parameter("cor_fundo",desc.cor_fundo)
+	mat.set_shader_parameter("limiar_fundo",desc.limiar)
+	materiais_folha[nome] = mat
+	return mat
+
+# Liberta da memória uma folha (ex.: chefe derrotado). Sprites ainda vivos mantêm a sua referência.
+static func liberar_folha(nome:String):
+	folhas_cache.erase(nome)
+	folhas_escala.erase(nome)
+	materiais_folha.erase(nome)
 
 static func imagem(tipo:String,pose:int)->Texture2D:
 	var chave = tipo+str(pose)
@@ -311,7 +367,6 @@ static func vestir(s:Sprite3D,tipo:String,h:float,linha:=-1):
 		s.pixel_size = h/29
 		return
 	var visual:Dictionary = VISUAIS[tipo]
-	var desc:Dictionary = FOLHAS[visual.folha]
 	var linha_base:int = visual.linha
 	if linha>=0:
 		linha_base = linha
@@ -320,12 +375,10 @@ static func vestir(s:Sprite3D,tipo:String,h:float,linha:=-1):
 	s.texture = tex
 	s.shaded = true
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-	var mat = ShaderMaterial.new()
-	mat.shader = shader_compartilhado()
-	mat.set_shader_parameter("folha",tex)
-	mat.set_shader_parameter("cor_fundo",desc.cor_fundo)
-	mat.set_shader_parameter("limiar_fundo",desc.limiar)
-	s.material_override = mat
+	s.material_override = material_folha(visual.folha)
+	s.set_instance_shader_parameter("vento",0.4)
+	s.set_instance_shader_parameter("flash",0.0)
+	s.set_instance_shader_parameter("lateral",0.0)
 	definir_quadro(s,visual.frente[0])
 
 static func definir_linha(s:Sprite3D,linha:int):
@@ -341,6 +394,7 @@ static func definir_quadro(s:Sprite3D,quadro:Vector2i):
 	var desc:Dictionary = FOLHAS[nome]
 	var tex:Texture2D = s.texture
 	var tamanho_tex = Vector2(tex.get_width(),tex.get_height())
+	var escala:Vector2 = folhas_escala.get(nome,Vector2.ONE)
 	var rect = Rect2()
 	s.frame = 0
 	if desc.has("grade"):
@@ -361,12 +415,14 @@ static func definir_quadro(s:Sprite3D,quadro:Vector2i):
 		s.region_enabled = true
 		if info.has("quadros"):
 			var lista:Array = info.quadros
-			rect = lista[clampi(quadro.x,0,lista.size()-1)]
+			var original:Rect2 = lista[clampi(quadro.x,0,lista.size()-1)]
+			rect = Rect2(original.position*escala,original.size*escala)
 			s.region_rect = rect
 			s.hframes = 1
 			s.vframes = 1
 		else:
-			var faixa:Rect2 = info.faixa
+			var faixa_original:Rect2 = info.faixa
+			var faixa = Rect2(faixa_original.position*escala,faixa_original.size*escala)
 			var colunas:int = info.colunas
 			var col = clampi(quadro.x,0,colunas-1)
 			s.region_rect = faixa
@@ -377,10 +433,8 @@ static func definir_quadro(s:Sprite3D,quadro:Vector2i):
 			rect = Rect2(faixa.position.x+largura*col,faixa.position.y,largura,faixa.size.y)
 	var h:float = s.get_meta("altura",1.8)
 	s.pixel_size = h/(rect.size.y*0.94)
-	var mat = s.material_override as ShaderMaterial
-	if mat:
-		mat.set_shader_parameter("quadro_uv",Vector4(rect.position.x/tamanho_tex.x,rect.position.y/tamanho_tex.y,
-			rect.end.x/tamanho_tex.x,rect.end.y/tamanho_tex.y))
+	s.set_instance_shader_parameter("quadro_uv",Vector4(rect.position.x/tamanho_tex.x,rect.position.y/tamanho_tex.y,
+		rect.end.x/tamanho_tex.x,rect.end.y/tamanho_tex.y))
 	s.set_meta("quadro_atual",quadro)
 
 # Escolhe o quadro pela direção do movimento relativa à câmera.
@@ -423,15 +477,13 @@ static func animar(s:Sprite3D,rumo_mundo:Vector3,frente_camera:Vector3,andando:b
 		definir_quadro(s,quadro)
 	if lateral>0.0 and bool(s.get_meta("lado_esquerda",false)):
 		lateral = -1.0
-	var mat = s.material_override as ShaderMaterial
-	if mat:
-		mat.set_shader_parameter("direcao",d)
-		mat.set_shader_parameter("lateral",lateral)
-		mat.set_shader_parameter("vento",vento_atual)
-		var brilho = 0.0
-		if acao=="dor":
-			brilho = 0.85
-		mat.set_shader_parameter("flash",brilho)
+	s.set_instance_shader_parameter("direcao",d)
+	s.set_instance_shader_parameter("lateral",lateral)
+	s.set_instance_shader_parameter("vento",vento_atual)
+	var brilho = 0.0
+	if acao=="dor":
+		brilho = 0.85
+	s.set_instance_shader_parameter("flash",brilho)
 
 # ---------------------------------------------------------------------------
 # Vigia
@@ -459,13 +511,10 @@ func _ready():
 		efeito.set_meta("folha","efeitos_combate_dark")
 		efeito.set_meta("linha",0)
 		efeito.texture = folha("efeitos_combate_dark")
-		var mat = ShaderMaterial.new()
-		mat.shader = shader_compartilhado()
-		mat.set_shader_parameter("folha",efeito.texture)
-		mat.set_shader_parameter("cor_fundo",FOLHAS.efeitos_combate_dark.cor_fundo)
-		mat.set_shader_parameter("limiar_fundo",FOLHAS.efeitos_combate_dark.limiar)
-		mat.set_shader_parameter("vento",0.0)
-		efeito.material_override = mat
+		efeito.material_override = material_folha("efeitos_combate_dark")
+		efeito.set_instance_shader_parameter("vento",0.0)
+		efeito.set_instance_shader_parameter("flash",0.0)
+		efeito.set_instance_shader_parameter("lateral",0.0)
 		efeito.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		definir_quadro(efeito,Vector2i(0,0))
 	lanterna = find_child("Lanterna",true,false) as OmniLight3D
