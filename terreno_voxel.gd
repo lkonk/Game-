@@ -33,17 +33,19 @@ const N_INTERNO = 132
 const VOXEL_EXTERNO = 6.0
 const LIMITE_EXTERNO = 450.0
 const N_EXTERNO = 150
-const ALCANCE_VOXEL = 300.0
+const ALCANCE_VOXEL = 260.0
 const DEGRAU = 0.5
 const FUNDO_MINIMO = -40.0
 
 const BIOMAS = ["floresta","lama","cidadela"]
-const ALCANCE_RELEVO_INTERNO = 190.0
-const ALCANCE_RELEVO_EXTERNO = 260.0
-const ALCANCE_RELVA = 55.0
+const ALCANCE_RELEVO_INTERNO = 160.0
+const ALCANCE_RELEVO_EXTERNO = 220.0
+const ALCANCE_RELVA = 45.0
 const LADO_MAXIMO_TEXTURA = 1024
 
 const COR_MATERIAL_GLB = Color(0.55, 0.53, 0.56)
+const COR_PEDRA_GOTICA = Color("#3a383c")
+const TIPOS_PECA = ["bloco","telha","mata","pedra"]
 const ALCANCE_VISIBILIDADE = 95.0
 const COR_FORJA = Color("#ff5a14")
 const COR_TELEPORTE = Color("#d2141e")
@@ -82,6 +84,7 @@ const ALIAS_TEXTURAS = {
 static var recursos = {}
 static var cenas = {}
 static var materiais_ajustados = {}
+static var texturas_cache = {}
 
 var hp = [110,145,185]
 var max_hp = [110,145,185]
@@ -226,6 +229,8 @@ void fragment() {
 	f.mata.material = mat_clima
 	var m = StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
+	# As cores das peças são hex sRGB: sem isto o Godot trata-as como lineares e ficam esbranquiçadas.
+	m.vertex_color_is_srgb = true
 	var img = Image.create(16,16,false,Image.FORMAT_RGB8)
 	for y in 16:
 		for x in 16:
@@ -240,15 +245,31 @@ void fragment() {
 	madeira.roughness = 0.95
 	madeira.metallic_specular = 0.1
 	f["madeira"] = madeira
+	# Pedra gótica escura partilhada por muralhas, pilares do portão e degraus das escadarias.
+	var pedra = StandardMaterial3D.new()
+	pedra.albedo_color = COR_PEDRA_GOTICA
+	pedra.roughness = 0.92
+	pedra.metallic_specular = 0.1
+	var textura_pedra = carregar_textura("chao_cidadela_gotica")
+	if textura_pedra:
+		pedra.albedo_texture = textura_pedra
+		pedra.albedo_color = Color(0.62,0.6,0.66)
+		pedra.uv1_triplanar = true
+		pedra.uv1_world_triplanar = true
+		pedra.uv1_scale = Vector3.ONE*0.3
+		pedra.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	f["material_pedra"] = pedra
+	f["pedra"] = BoxMesh.new()
+	f.pedra.material = pedra
 	f["coluna"] = malha_coluna()
 	f["tufo"] = malha_tufo()
 	recursos["clima"] = mat_clima
 	recursos["formas"] = f
 	recursos["relva"] = criar_material_relva()
 	recursos["biomas"] = {
-		"floresta": material_bioma("chao_grama_floresta",Color("#2c3a2c"),Color(0.72,0.74,0.68)),
-		"lama": material_bioma("chao_lama_pedra",Color("#3f382c"),Color(0.78,0.75,0.72)),
-		"cidadela": material_bioma("chao_cidadela_gotica",Color("#4a4a48"),Color(0.74,0.74,0.76)),
+		"floresta": material_bioma("chao_grama_floresta",Color("#3a4a38"),Color(0.95,0.96,0.9)),
+		"lama": material_bioma("chao_lama_pedra",Color("#4f4636"),Color(1.0,0.97,0.93)),
+		"cidadela": material_bioma("chao_cidadela_gotica",Color("#58575a"),Color(0.95,0.95,0.98)),
 	}
 
 # ---------------------------------------------------------------------------
@@ -336,16 +357,18 @@ func malha_coluna()->ArrayMesh:
 
 # Procura a textura pelo nome do projeto ou pelos nomes originais do upload (IMG_*.jpeg).
 func carregar_textura(nome:String)->Texture2D:
+	if texturas_cache.has(nome):
+		return texturas_cache[nome]
+	var encontrada:Texture2D = null
 	var nomes = [nome]
 	nomes.append_array(ALIAS_TEXTURAS.get(nome,[]))
 	for base in nomes:
 		for extensao in [".png",".jpeg",".jpg",".webp"]:
 			var caminho = "res://texturas/"+base+extensao
-			if ResourceLoader.exists(caminho):
-				var tex = textura_reduzida(caminho,LADO_MAXIMO_TEXTURA)
-				if tex:
-					return tex
-	return null
+			if encontrada==null and ResourceLoader.exists(caminho):
+				encontrada = textura_reduzida(caminho,LADO_MAXIMO_TEXTURA)
+	texturas_cache[nome] = encontrada
+	return encontrada
 
 # Reduz texturas grandes não comprimidas em VRAM (2048 -> 1024 = 1/4 da memória), com mipmaps.
 func textura_reduzida(caminho:String,lado_maximo:int)->Texture2D:
@@ -366,6 +389,7 @@ func textura_reduzida(caminho:String,lado_maximo:int)->Texture2D:
 func material_bioma(nome_textura:String,cor_reserva:Color,tinta:Color)->StandardMaterial3D:
 	var m = StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.roughness = 0.95
 	m.metallic_specular = 0.06
 	var tex = carregar_textura(nome_textura)
@@ -546,9 +570,9 @@ func registro_coluna(cx:float,cz:float,tamanho:float,topo:float,menor:float)->Pa
 	var base = maxf(menor-DEGRAU,FUNDO_MINIMO)
 	var altura = maxf(topo-base,DEGRAU)
 	var indice_bioma = BIOMAS.find(bioma(cx,cz,topo-menor))
-	var variacao = 0.82+0.18*float(posmod(int(cx*7.0+cz*13.0),11))/10.0
+	var variacao = 0.9+0.1*float(posmod(int(cx*7.0+cz*13.0),11))/10.0
 	if topo-menor>1.2:
-		variacao *= 0.7
+		variacao *= 0.8
 	return PackedFloat32Array([tamanho,0.0,0.0,cx, 0.0,altura,0.0,topo-altura*0.5, 0.0,0.0,tamanho,cz,
 		variacao,variacao,variacao,1.0, float(indice_bioma)])
 
@@ -578,7 +602,7 @@ func cel(p:Vector3)->Vector2i:
 
 func peca(p:Vector3,s:Vector3,cor:String,lod:=1,giro:=0.0,tombo:=0.0,tipo:="bloco",variante:=0):
 	var ch = chave(p)
-	var k = Vector4i(ch.x,ch.y,lod,["bloco","telha","mata"].find(tipo))
+	var k = Vector4i(ch.x,ch.y,lod,TIPOS_PECA.find(tipo))
 	if not lotacao.has(k):
 		lotacao[k] = []
 	var b = Basis(Vector3.UP,giro)*Basis(Vector3.RIGHT,tombo)*Basis.from_scale(s)
@@ -591,7 +615,7 @@ func enviar():
 		m.transform_format = MultiMesh.TRANSFORM_3D
 		m.use_colors = true
 		m.use_custom_data = true
-		m.mesh = formas[["bloco","telha","mata"][k.w]]
+		m.mesh = formas[TIPOS_PECA[k.w]]
 		m.instance_count = lista.size()
 		var mi = MultiMeshInstance3D.new()
 		mi.multimesh = m
@@ -886,12 +910,12 @@ func construir():
 			for lado in [-1,1]:
 				var q = p+l*lado*(r+4)*.5+Vector3.UP*h/2
 				var s = Vector3(r-4,h,1)
-				peca(q,s,"3f4243",2,yaw)
+				peca(q,s,"3a383c",2,yaw,0.0,"pedra")
 				if absf(n.x)>.5:
 					s = Vector3(1,h,r-4)
 				caixa(q,s)
 				bloquear(q,s)
-				peca(p+l*lado*4.8+Vector3.UP*h*.54,Vector3(1.6,h*1.08,2),"4b463e",2,yaw)
+				peca(p+l*lado*4.8+Vector3.UP*h*.54,Vector3(1.6,h*1.08,2),"3a383c",2,yaw,0.0,"pedra")
 			var folhas = []
 			for lado in [-1,1]:
 				var pivot = Node3D.new()
@@ -919,6 +943,11 @@ func construir():
 			barreira.hide()
 			var corpo = caixa(p+Vector3.UP*2.3,barra)
 			bloquear(p,barra)
+			# Tocha sobre cada portão: guia o jogador à noite (desligada à distância).
+			var tocha = p+n*1.3+Vector3.UP*(h+0.6)
+			peca(tocha,Vector3(.22,.5,.22),"2e211b",1)
+			peca(tocha+Vector3.UP*.35,Vector3(.3,.25,.3),"c96a1e",1)
+			luz(tocha+Vector3.UP*.6,Color("#ff9a3a"),7.0,1.1,0.2,4.5,true,true)
 			portoes.append({"p":p,"n":n,"yaw":yaw,"folhas":folhas,"corpo":corpo,
 				"a":0.0,"aberto":false,"trava":false,"extra":0,"barricada":barreira})
 		if j==2:
@@ -940,7 +969,7 @@ func construir():
 			for i in 6:
 				var q = pe(Vector3(10,0,r+lado*(i+.5)*.5))
 				var h = (6.5+j)*(1-smoothstep(0,3,(i+.5)*.5))
-				peca(q+Vector3.UP*h,Vector3(2.2,.2,.54),"4a3d2f",1)
+				peca(q+Vector3.UP*h,Vector3(2.2,.2,.54),"3a383c",1,0.0,0.0,"pedra")
 	for horta in [Vector3(-72,0,85),Vector3(78,0,-85)]:
 		for x in 4:
 			peca(pe(horta)+Vector3(x*.5,.09,0),Vector3(.4,.15,2.4),"3a2c1f",0)
@@ -955,7 +984,7 @@ func construir():
 			var yaw = atan2(n.x,n.z)
 			for i in 36:
 				var p = pe(n*(inicio+(i+.5)*.5))
-				peca(p-Vector3.UP*.16,Vector3(12,.26,.5),"514d45",1,yaw)
+				peca(p-Vector3.UP*.16,Vector3(12,.26,.5),"3a383c",1,yaw,0.0,"pedra")
 			var pts = PackedVector3Array()
 			for x in [-6,6]:
 				for z in [inicio,inicio+18]:
@@ -987,7 +1016,7 @@ func construir():
 # Setor 3: Castelão e Capela gótica no platô elevado (ou a torre procedural de reserva).
 func cidadela(modelada:bool):
 	if not modelada:
-		peca(Vector3(0,21,-6),Vector3(9,16,9),"434846",2)
+		peca(Vector3(0,21,-6),Vector3(9,16,9),"3a383c",2,0.0,0.0,"pedra")
 		peca(Vector3(0,29,-6),Vector3(10,.9,10),"55544d",2)
 		caixa(Vector3(0,21,-6),Vector3(9,16,9))
 		bloquear(Vector3(0,21,-6),Vector3(9,16,9))
@@ -1000,7 +1029,7 @@ func cidadela(modelada:bool):
 		casas[2].append(porta)
 		pontos_npc[2].append(porta+Vector3(2.5,0,0.6))
 	else:
-		peca(Vector3(0,21,-6),Vector3(9,16,9),"434846",2)
+		peca(Vector3(0,21,-6),Vector3(9,16,9),"3a383c",2,0.0,0.0,"pedra")
 		caixa(Vector3(0,21,-6),Vector3(9,16,9))
 		bloquear(Vector3(0,21,-6),Vector3(9,16,9))
 		casas[2].append(pe(Vector3(0,0,-0.6)))
@@ -1233,13 +1262,13 @@ func gerar_relva():
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 7349
 	var tamanho_bloco = 40.0
-	var alcance = 180.0
+	var alcance = 140.0
 	var blocos = int(alcance*2/tamanho_bloco)
 	for bz in blocos:
 		for bx in blocos:
 			var origem = Vector2(-alcance+bx*tamanho_bloco,-alcance+bz*tamanho_bloco)
 			var dados = PackedFloat32Array()
-			for i in 90:
+			for i in 70:
 				var x = origem.x+rng.randf()*tamanho_bloco
 				var z = origem.y+rng.randf()*tamanho_bloco
 				var r = maxf(absf(x),absf(z))
