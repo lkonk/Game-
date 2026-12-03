@@ -39,7 +39,9 @@ const cv = document.getElementById('c');
 let ctx = cv.getContext('2d');
 const W = 1080, H = 1920;
 /* zona segura: 20% topo, 25% base, 15% direita livres */
-const SAFE = {l:54, r:918, t:384, b:1440}, CX = (SAFE.l + SAFE.r) / 2;
+const SAFE = {l:0, r:918, t:384, b:1440};             // fora disto: botões do Shorts/TikTok
+const BOX = {l:54, r:888, t:408, b:1416}, CX = (BOX.l + BOX.r) / 2; // caixa de conteúdo, com folga das bordas
+const TEXT_K = .82;                                    // escala geral dos textos
 const DUR = 71.6;
 
 /* ---------- utilidades ---------- */
@@ -91,6 +93,10 @@ const POSE = {
 function mixPose(a, b, p){ const o = {}; for (const k in a) o[k] = a[k].map((pt, i) => [lerp(pt[0], b[k][i][0], p), lerp(pt[1], b[k][i][1], p)]); return o; }
 function poly(pts){ ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
 function hero(x, y, s, o = {}){
+  if (o.safe !== false){ // cabe inteiro na caixa: da crista (≈790) aos pés, capa (≈235) para os lados
+    y = Math.min(y, BOX.b); if (y - 790 * s < BOX.t) s = (y - BOX.t) / 790;
+    x = clamp(x, BOX.l + 235 * s, BOX.r - 235 * s);
+  }
   const t = o.t || 0, pose = o.pose || POSE.stand, back = !!o.back, flip = o.flip ? -1 : 1;
   ctx.save(); ctx.translate(x, y); ctx.scale(s * flip, s);
   // capa
@@ -328,7 +334,8 @@ function pripyat(t){
 }
 
 /* ---------- cartões, marcas e cronômetros ---------- */
-const CARD = {A:{x:64, y:610, w:844, h:220}, B:{x:64, y:1110, w:844, h:220}, cA:{x:64, y:575, w:410, h:150}, cB:{x:498, y:575, w:410, h:150}};
+const CARD = {A:{x:74, y:590, w:790, h:180}, B:{x:74, y:1010, w:790, h:180}, cA:{x:74, y:560, w:385, h:128}, cB:{x:479, y:560, w:385, h:128}};
+const PILL = {x:74, y:795, w:790, h:190};
 function card(r, letter, lines, a, mark, mp){
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a; const s = lerp(.85, 1, eBack(a));
@@ -358,24 +365,24 @@ function card(r, letter, lines, a, mark, mp){
 function lerpRect(a, b, p){ return {x:lerp(a.x, b.x, p), y:lerp(a.y, b.y, p), w:lerp(a.w, b.w, p), h:lerp(a.h, b.h, p)}; }
 function choiceTimer(t, t0){ // 2 segundos: anel + barra + "ESCOLHA AGORA!"
   const a = prog(t, t0 - .15, t0 + .05) * (1 - prog(t, t0 + 2.05, t0 + 2.25)); if (a <= 0) return;
-  const rem = clamp(2 - (t - t0), 0, 2), cx = 230, cy = 970;
+  const rem = clamp(2 - (t - t0), 0, 2), cx = PILL.x + 105, cy = PILL.y + PILL.h / 2;
   ctx.save(); ctx.globalAlpha = a;
-  const p = new Path2D(); p.roundRect(64, 860, 844, 220, 110); paper(p, 'rgba(10,8,14,.88)', 8);
-  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(cx, cy, 78, 0, 6.283); ctx.stroke();
+  const p = new Path2D(); p.roundRect(PILL.x, PILL.y, PILL.w, PILL.h, PILL.h / 2); paper(p, 'rgba(10,8,14,.88)', 8);
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(cx, cy, 66, 0, 6.283); ctx.stroke();
   const hot = rem < .7 ? '#e0262f' : '#ffb347';
   ctx.shadowColor = hot; ctx.shadowBlur = 30; ctx.strokeStyle = hot; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(cx, cy, 78, -Math.PI / 2, -Math.PI / 2 + 6.283 * rem / 2); ctx.stroke();
-  ctx.fillStyle = '#efe4cf'; ctx.font = FONT(44); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(rem.toFixed(1).padStart(4, '0') + 's', cx, cy + 2);
+  ctx.beginPath(); ctx.arc(cx, cy, 66, -Math.PI / 2, -Math.PI / 2 + 6.283 * rem / 2); ctx.stroke();
+  ctx.fillStyle = '#efe4cf'; ctx.font = FONT(36); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(rem.toFixed(1).padStart(4, '0') + 's', cx, cy + 2);
   const pul = 1 + Math.sin(t * 14) * .04;
-  ctx.save(); ctx.translate(590, 935); ctx.scale(pul, pul); ctx.fillStyle = hot; ctx.font = FONT(56); ctx.fillText('ESCOLHA AGORA!', 0, 0); ctx.restore();
-  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(360, 1005, 480, 26);
-  ctx.shadowColor = hot; ctx.shadowBlur = 24; ctx.fillStyle = hot; ctx.fillRect(360, 1005, 480 * rem / 2, 26);
+  ctx.save(); ctx.translate(PILL.x + 470, cy - 30); ctx.scale(pul, pul); ctx.fillStyle = hot; ctx.font = FONT(46); ctx.fillText('ESCOLHA AGORA!', 0, 0); ctx.restore();
+  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(PILL.x + 220, cy + 22, 500, 22);
+  ctx.shadowColor = hot; ctx.shadowBlur = 24; ctx.fillStyle = hot; ctx.fillRect(PILL.x + 220, cy + 22, 500 * rem / 2, 22);
   ctx.restore();
 }
 function bigTimer(t){ // 00:34 no canto superior seguro (começa no "pânico")
   const a = prog(t, 22.48, 22.7) * (1 - prog(t, 62.2, 62.36)); if (a <= 0) return;
-  const rem = clamp(34 - (t - 22.48), 0, 34), cx = 150, cy = 470, zero = rem <= 0;
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); const s = lerp(1.6, 1, eOut(prog(t, 22.48, 22.75))); ctx.scale(s, s);
+  const rem = clamp(34 - (t - 22.48), 0, 34), cx = BOX.l + 62, cy = BOX.t + 62, zero = rem <= 0;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); const s = lerp(1.6, 1, eOut(prog(t, 22.48, 22.75))) * .8; ctx.scale(s, s);
   const p = new Path2D(); p.arc(0, 0, 70, 0, 6.283); paper(p, '#0c0a10', 8);
   ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(0, 0, 58, 0, 6.283); ctx.stroke();
   const col = zero ? (Math.sin(t * 12) > 0 ? '#e0262f' : '#5a0c10') : rem < 10 ? '#e0262f' : '#ffb347';
@@ -412,8 +419,9 @@ function drawText(t, [t0, t1, y, size, parts, style]){
   if (t < t0 || t > t1) return;
   const pin = style === 'thumb' ? prog(t, t0, t0 + .28) : prog(t, t0, t0 + .2), pout = prog(t, t1 - .15, t1), a = pin * (1 - pout);
   if (a <= 0) return;
+  size = Math.round(size * TEXT_K); y = clamp(y, BOX.t + size * .62, BOX.b - size * .62);
   ctx.save(); ctx.font = FONT(size);
-  const widths = parts.map(([s]) => ctx.measureText(s).width), tw = widths.reduce((x, y) => x + y, 0), maxW = SAFE.r - SAFE.l - 30;
+  const widths = parts.map(([s]) => ctx.measureText(s).width), tw = widths.reduce((x, y) => x + y, 0), maxW = BOX.r - BOX.l - 40;
   const fit = Math.min(1, maxW / tw), sc = lerp(2.3, 1, eOut(pin)) * fit * (1 - pout * .1);
   ctx.translate(CX, y); ctx.scale(sc, sc); ctx.globalAlpha = a;
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
@@ -442,10 +450,10 @@ function scene1(t){ // GANCHO / capa
   sky(t, {glow:glow * .9, gx:700, gy:600});
   rain(t, .28);
   airship(600 + t * 3, 560, 1000, -.03, t, {spark:t > .25 ? 1 : 0, glow:.25 + glow * .75});
-  ground(t, .25 + glow * .6, 1560);
-  tower(860, 1560, 1180, .3 + glow * .5);
+  ground(t, .25 + glow * .6, 1425);
+  tower(800, 1425, 1080, .3 + glow * .5);
   const og = ctx.createRadialGradient(560, 900, 50, 560, 900, 900); og.addColorStop(0, `rgba(255,110,30,${.18 + glow * .3})`); og.addColorStop(1, 'rgba(255,110,30,0)'); ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
-  hero(250, 1930, 1.0, {t, rim:HERO_RIM, rimA:.75, eyes:t < .25 ? .2 : (t > 4.1 ? 1.25 : 1), look:.6});
+  hero(200, 1416, .56, {t, rim:HERO_RIM, rimA:.75, eyes:t < .25 ? .2 : (t > 4.1 ? 1.25 : 1), look:.6});
   // relógio 00:34 acendendo
   const ca = prog(t, 0, .35); if (ca > 0){ ctx.save(); ctx.globalAlpha = ca; const p = new Path2D(); p.roundRect(CX - 140, 662, 280, 96, 16); paper(p, '#0c0a10', 8);
     ctx.shadowColor = '#ff5a2a'; ctx.shadowBlur = 24 * ca; ctx.fillStyle = '#ff7a3a'; ctx.font = FONT(64); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('00:34', CX, 712); ctx.restore(); }
@@ -477,12 +485,12 @@ function scene3(t){ // faísca e pânico
   if (fire > 0) smoke(t, 160, 760, 14, {seed:3, w:160, rise:520, wind:220, r0:30, r1:150, life:3.2, a:clamp(fire * 5)});
   if (t > 20.48){ ctx.fillStyle = `rgba(160,220,255,${pulse(t, 20.48, 20.75) * .55})`; ctx.fillRect(0, 0, W, H); }
 }
-function heroDeck(t, x, s, o = {}){ hero(x, 1720, s, {t, rim:'#ff8a3d', rimA:.35, ...o}); }
+function heroDeck(t, x, s, o = {}){ hero(x, 1416, s, {t, rim:'#ff8a3d', rimA:.35, ...o}); }
 function scene4(t){ // decisão 1: convés inclinando
   const tilt = lerp(.0, .11, prog(t, 24.2, 36)), fireL = lerp(.2, .75, prog(t, 24.2, 36));
   deck(t, tilt, fireL, {drawExtra:() => {
     for (const [x, c, d] of [[170, '#5a2a3a', 1], [300, '#2a3440', 0], [430, '#3a4a5a', 1]]) figure(x, 1420, .3, {dress:!!d, color:c, hat:!d, eyes:1.2});
-    heroDeck(t, 640, .62, {look:Math.sin(t * 3) * .8, eyes:1.15});
+    heroDeck(t, 640, .48, {look:Math.sin(t * 3) * .8, eyes:1.15});
   }});
   smoke(t, 60, 900, 10, {seed:9, w:120, rise:600, wind:300, r0:40, r1:180, life:4, a:fireL * .8});
   embers(t, 30, fireL);
@@ -498,8 +506,8 @@ function scene5(t){ // resultado 1
     for (const [x, c, d] of [[170, '#5a2a3a', 1], [300, '#2a3440', 0], [430, '#3a4a5a', 1]]) figure(x, 1420, .3, {dress:!!d, color:c, hat:!d, eyes:1.25, pose:POSE.up});
     beams(t, prog(t, 37.0, 38.7));
     smoke(t, 300, 1350, 18, {seed:12, w:420, rise:500, wind:40, r0:60, r1:230, life:3.5, a:prog(t, 39.0, 40.6)});
-    const hx = lerp(640, 960, eInOut(runP));
-    heroDeck(t, hx, .62, {pose:runP > 0 && runP < 1 ? mixPose(POSE.runA, POSE.runB, .5 + .5 * Math.sin(t * 22)) : POSE.stand, eyes:1.2, look:1});
+    const hx = lerp(640, 800, eInOut(runP));
+    heroDeck(t, hx, .48, {pose:runP > 0 && runP < 1 ? mixPose(POSE.runA, POSE.runB, .5 + .5 * Math.sin(t * 22)) : POSE.stand, eyes:1.2, look:1});
   }});
   embers(t, 40, 1);
   const cp = eInOut(prog(t, 36.0, 36.4));
@@ -514,7 +522,7 @@ function burningShip(t, fire, y, ang, x = 560){
 function scene6(t){ // decisão 2: exterior em chamas
   const lt = prog(t, 43.5, 56);
   sky(t, {glow:.9, gx:520, gy:1000}); rain(t, .18);
-  ground(t, .9, 1500); tower(860, 1500, 1060, .9);
+  ground(t, .9, 1425); tower(800, 1425, 1010, .9);
   burningShip(t, lerp(.45, .9, lt), lerp(980, 1150, lt), lerp(-.18, -.32, lt));
   embers(t, 70, 1);
   const dim = prog(t, 47.7, 48.1) * .5; if (dim){ ctx.fillStyle = `rgba(6,4,10,${dim})`; ctx.fillRect(0, 0, W, H); }
@@ -525,17 +533,17 @@ function scene6(t){ // decisão 2: exterior em chamas
 function scene7(t){ // resultado 2
   const crash = eOut(prog(t, 55.95, 56.6));
   sky(t, {glow:.95, gx:600, gy:1200}); rain(t, .15);
-  ground(t, .95, 1500); tower(860, 1500, 1060, .95);
-  burningShip(t, .9 + crash * .1, lerp(1150, 1330, crash), lerp(-.32, -.05, crash), lerp(560, 640, crash));
-  if (t > 55.95) sparks(t, 640, 1420, 40, 900, 7, '255,170,70', .8, 700);
+  ground(t, .95, 1425); tower(800, 1425, 1010, .95);
+  burningShip(t, .9 + crash * .1, lerp(1150, 1300, crash), lerp(-.32, -.05, crash), lerp(560, 640, crash));
+  if (t > 55.95) sparks(t, 640, 1400, 40, 900, 7, '255,170,70', .8, 700);
   // herói: salta (59,0), cai na areia (59,72), corre contra o vento
   const fall = prog(t, 59.0, 59.72), runP = prog(t, 60.3, 62.3);
-  const hx = lerp(380, 120, eInOut(runP)), hy = t < 59 ? 1250 : lerp(1250, 1560, fall * fall);
+  const hx = lerp(380, 120, eInOut(runP)), hy = t < 59 ? 1200 : lerp(1200, 1416, fall * fall);
   if (t >= 58.42){
     const pose = t < 59.72 ? POSE.fall : (runP > 0 ? mixPose(POSE.runA, POSE.runB, .5 + .5 * Math.sin(t * 22)) : POSE.up);
-    hero(hx, hy, .5, {t, pose, rim:'#ff8a3d', rimA:.6, eyes:1.2, look:-1, flip:runP > 0});
+    hero(hx, hy, .42, {t, pose, rim:'#ff8a3d', rimA:.6, eyes:1.2, look:-1, flip:runP > 0});
   }
-  if (t > 59.72) smoke(t, 380, 1560, 8, {seed:31, w:160, rise:120, wind:-40, r0:20, r1:90, life:1.2, a:1 - prog(t, 60.5, 61.2), cols:['#8a7a5a', '#a08e68', '#b8a47a']});
+  if (t > 59.72) smoke(t, 380, 1416, 8, {seed:31, w:160, rise:120, wind:-40, r0:20, r1:90, life:1.2, a:1 - prog(t, 60.5, 61.2), cols:['#8a7a5a', '#a08e68', '#b8a47a']});
   smoke(t, 760, 1400, 16, {seed:33, w:500, rise:700, wind:380, r0:80, r1:260, life:4, a:1});
   embers(t, 70, 1);
   ctx.fillStyle = 'rgba(6,4,10,.12)'; ctx.fillRect(0, 0, W, H);
@@ -559,7 +567,7 @@ function scene8(t){ // congela em P&B (mantém vermelho e laranja)
 }
 function scene9(t){ // Chernobyl
   pripyat(t);
-  hero(330, 1760, .95, {t, back:true, rim:'#7fd8ff', rimA:.6});
+  hero(300, 1416, .58, {t, back:true, rim:'#7fd8ff', rimA:.6});
 }
 const SCENES = [[0, 5.93, scene1], [5.93, 17.54, scene2], [17.54, 24.18, scene3], [24.18, 36.0, scene4], [36.0, 43.49, scene5], [43.49, 55.95, scene6], [55.95, 62.36, scene7], [62.36, 65.80, scene8], [65.80, DUR + 1, scene9]];
 const FADES = {1:.3, 2:.3, 3:.25, 5:.35, 6:0, 7:0, 8:0}; // índice da cena que entra → duração do cruzamento (0 = corte seco)
@@ -586,7 +594,12 @@ function draw(t){
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   const vg = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.7)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  if (SHOW_SAFE){ // zonas proibidas em vermelho, caixa de conteúdo em verde
+    ctx.fillStyle = 'rgba(255,0,60,.28)'; ctx.fillRect(0, 0, W, SAFE.t); ctx.fillRect(0, SAFE.b, W, H - SAFE.b); ctx.fillRect(SAFE.r, SAFE.t, W - SAFE.r, SAFE.b - SAFE.t);
+    ctx.strokeStyle = '#3ddc84'; ctx.lineWidth = 4; ctx.setLineDash([16, 10]); ctx.strokeRect(BOX.l, BOX.t, BOX.r - BOX.l, BOX.b - BOX.t); ctx.setLineDash([]);
+  }
 }
+const SHOW_SAFE = /safe/.test(location.hash);
 
 /* ---------- relógio: audio.currentTime (com suavização) ou relógio interno ---------- */
 const audio = new Audio(); audio.preload = 'auto';
