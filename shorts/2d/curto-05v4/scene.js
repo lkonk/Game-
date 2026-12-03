@@ -300,8 +300,6 @@ add(M.L3, M.L4, (t, tl) => {
   for (let i = 0; i < 9; i++) { const x = 40 + R(i, 3) * 600, y = 1010 + R(i, 4) * 120, g = 0.6 + 0.4 * Math.sin(t * 5 + i); glowAt(ctx, x, y, 40, '255,150,70', 0.5 * g); ctx.save(); ctx.translate(x, y); ctx.rotate(i); rr(ctx, -16, -10, 32, 20, 4); fillInk(ctx, '#2a2420', 2); ctx.restore(); }
   ctx.fillStyle = 'rgba(6,10,12,.6)'; ctx.fillRect(-600, 1000, W + 1200, 600);
   ctx.setTransform(1, 0, 0, 1, 0, 0); particles(ctx, t, 50, '255,190,120', { sp: -0.05, r: 2.5, a: 0.7 }); vignette(ctx, 0.7);
-  if (t > M.km) { const k = ease(range(t, M.km, M.km + 0.5)); ctx.save(); ctx.strokeStyle = 'rgba(255,230,140,.9)'; ctx.lineWidth = 6; ctx.setLineDash([18, 14]); ctx.lineDashOffset = -t * 60;
-    ctx.beginPath(); ctx.moveTo(120, 1060); ctx.lineTo(lerp(120, 470, k), lerp(1060, 760, k)); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#ffd23a'; ctx.beginPath(); ctx.arc(120, 1060, 12, 0, 7); ctx.fill(); ctx.restore(); }
 });
 // 7. ESCOLHA 1
 const D1 = { L: M.L4, a: M.a1, b: M.b1, t: M.t1, rev: M.rev1, title: 'ESCOLHA 1', sub: 'O céu brilha azul. O que você faz?', A: ['Ficar em casa', 'e lavar o corpo'], B: ['Subir na ponte', 'e ver o fogo de perto'], iconA: 'home', iconB: 'bridge', ok: 'A', bigEnd: 0.6 };
@@ -340,7 +338,8 @@ add(M.esf, M.manha, (t, tl) => {
   const C = cam(1.06 + tl * 0.02, HX, 800, 0, -150), wait = t > M.espera, splash = ease(range(tl, 1.4, 1.7)) * (wait ? 0 : 1);
   bgBlur(c => { apply(c, C); c.fillStyle = '#5a8a8c'; c.fillRect(-600, -600, W + 1200, H + 1200); c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 4;
     for (let x = -600; x < W + 600; x += 70) { c.beginPath(); c.moveTo(x, -600); c.lineTo(x, H + 600); c.stroke(); } for (let y = -600; y < H + 600; y += 70) { c.beginPath(); c.moveTo(-600, y); c.lineTo(W + 600, y); c.stroke(); }
-    rr(c, 190, 420, 300, 240, 20); fillInk(c, lg(c, 0, 330, 0, 630, [[0, '#a8c8d8'], [1, '#6a90a0']]), 8); }, 2.5);
+    rr(c, 190, 420, 300, 240, 20); fillInk(c, lg(c, 0, 330, 0, 630, [[0, '#a8c8d8'], [1, '#6a90a0']]), 8);
+    c.fillStyle = lg(c, 0, 1150, 0, H + 300, [[0, '#4a6a6c'], [1, '#2a3a3c']]); c.fillRect(-600, 1150, W + 1200, H); perspFloor(c, 1150, { tex: 'tile', cross: 1, step: 70 }); }, 2.5);
   const rub = wait ? 0 : Math.sin(t * 14) * 18;
   figC({ hL: wait ? [-104, -184] : splash > 0.1 ? [-50, lerp(-270, -440, splash)] : [-40 + rub, -280], hR: wait ? [104, -184] : splash > 0.1 ? [50, lerp(-270, -440, splash)] : [40 - rub, -265],
     look: wait ? [0.6, -0.4] : [0, 0.8 - splash * 0.8], brow: wait ? 1 : 0.6, browUp: wait ? 1 : 0, mouth: wait ? 'line' : splash > 0.5 ? 'o' : 'side', blink: splash > 0.4 ? 1 : blinkAt(tl, [1.0, 2.7]), tilt: Math.sin(t * 3) * 0.03, lean: 0.02, sweat: wait ? 1 : 0 }, t, HX, 1260, 1.0, HERO, C);
@@ -465,11 +464,11 @@ add(LOOP, DUR, (t, tl) => { const k = clamp(tl / (DUR - LOOP - 1 / 30)); shotFac
 
 /* ---------- textos e efeitos por cima ---------- */
 const TAGS = [
-  ['PRIPYAT · 26 ABR 1986', 5.6, 8.3, '#ffd23a'], ['3 KM DA USINA', M.km, 11.3, '#ff7a6a'],
-  ['RADIAÇÃO', M.rad, M.cheiro - 0.05, '#a8ffb8'], ['SEM CHEIRO', M.cheiro, M.dor - 0.05, '#a8ffb8'], ['SEM DOR', M.dor, M.metal - 0.1, '#a8ffb8'],
-  ['GOSTO DE METAL', M.metal + 0.1, M.ponte - 0.1, '#c8d4e0'], ['POEIRA RADIOATIVA', M.poeira - 0.2, M.esf - 0.1, '#a8ffb8'],
+  ['PRIPYAT · 26 ABR 1986', 5.6, 8.3, '#ffd23a'], 
+  ['SEM CHEIRO', M.cheiro, M.dor - 0.05, '#a8ffb8'], ['SEM DOR', M.dor, M.metal - 0.1, '#a8ffb8'],
+  ['GOSTO DE METAL', M.metal + 0.1, M.ponte - 0.1, '#c8d4e0'],
   ['MANHÃ: AULAS NORMAIS', M.manha + 0.1, M.nada - 0.1, '#ffd23a'], ['NENHUM ALERTA', M.nada + 0.1, M.dia2 - 0.1, '#ff6a6a'], ['27 DE ABRIL · DIA 2', M.dia2 + 0.05, M.mil - 0.05, '#ffd23a'],
-  ['SÓ OS DOCUMENTOS', 41.6, 43.2], ['IODO RADIOATIVO', M.iodo, M.tir - 0.05, '#b8ff7a'], ['→ TIREOIDE', M.tir + 0.1, M.L12 - 0.1, '#b8ff7a'], ['VOCÊ SOBREVIVEU', M.sob, M.L13 - 0.1, '#7fffa0'],
+  ['SÓ OS DOCUMENTOS', 41.6, 43.2], ['VOCÊ SOBREVIVEU', M.sob, M.L13 - 0.1, '#7fffa0'],
   ['PRIPYAT CONTINUA VAZIA', M.vazia + 0.05, M.L14 - 0.1],
 ];
 // título de capa no topo: aparece no quadro 1 e volta no fim do loop
@@ -503,6 +502,9 @@ window.SCENE = {
   DUR, M, CAPS: window.CAPS,
   draw(t) { const s = SHOTS.find(([a, b]) => t >= a && t < b) || SHOTS[SHOTS.length - 1]; s[2](t, t - s[0]); ctx.setTransform(1, 0, 0, 1, 0, 0); grain(ctx, t); },
   bw: t => t >= M.L14 && t < LOOP,
+  bloom: 0.4,
+  roll: t => t < M.crash ? 0 : t < M.expl ? 0.035 * Math.sin((t - M.crash) * 6) * Math.exp(-(t - M.crash) * 1.2) - 0.03 : t < M.blue ? 0.04 : t < M.L2 ? -0.03
+    : t >= M.metal && t < M.ponte ? -0.05 : t >= M.ponte && t < M.esf ? 0.04 : t >= M.dia2 && t < M.mil ? 0.03 : t >= M.mil && t < M.alto ? -0.03 : t >= M.tir && t < M.L12 ? -0.03 : 0,
   nocap: t => (t >= M.a1 && t < M.rev1 + 0.6) || (t >= M.a2 && t < M.rev2 + 0.6),
   overlay(t) {
     if (t < M.crash) coverTitle(ctx, clamp((M.crash - 0.05 - t) / 0.25));
@@ -513,6 +515,12 @@ window.SCENE = {
     stamp(ctx, t, M.tres, M.L10 - 0.05, '3 DIAS');
     years(ctx, t, M.L13 + 0.15, M.quar, M.vazia - 0.05);
     vote(ctx, t);
+    callout(ctx, t, M.km, M.L4 - 0.05, 300, 760, 150, 560, '3 KM', 'da sua janela');
+    callout(ctx, t, M.rad + 0.1, M.metal - 0.1, 560, 650, 330, 470, 'RADIAÇÃO', 'invisível');
+    callout(ctx, t, M.ponte + 0.4, M.esf - 0.1, 250, 860, 120, 560, 'POEIRA RADIOATIVA', 'respirada por horas');
+    callout(ctx, t, M.esf + 0.6, M.espera - 0.1, 400, 1000, 150, 560, 'ÁGUA E SABÃO', 'tiram a poeira da pele');
+    callout(ctx, t, M.leite + 0.2, M.tir - 0.05, 360, 920, 120, 560, 'IODO-131', 'no leite e na comida aberta');
+    callout(ctx, t, M.tir + 0.25, M.L12 - 0.1, 382, 690, 140, 520, 'TIREOIDE', 'acumula o iodo');
     flash(ctx, t, M.crash + 0.1, 0.2, '255,255,255', 0.5); flash(ctx, t, M.expl + 0.05, 0.35, '255,250,235', 0.95); flash(ctx, t, M.blue, 0.3, '170,230,255', 0.6);
     flash(ctx, t, M.L13, 0.18, '255,255,255', 0.6); flash(ctx, t, M.L14, 0.15, '255,255,255', 0.6);
   },

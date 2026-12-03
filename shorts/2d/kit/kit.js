@@ -18,7 +18,8 @@ const INK = '#120f16';
 function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function lg(c, x0, y0, x1, y1, stops) { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
 function rg(c, x, y, r0, r1, stops) { const g = c.createRadialGradient(x, y, r0, x, y, r1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
-function fillInk(c, fill, lw = 3) { c.fillStyle = fill; c.fill(); if (lw) { c.lineWidth = lw; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(); } }
+let NOLINE = 0; // 2.5D: personagens sem contorno preto
+function fillInk(c, fill, lw = 3) { c.fillStyle = fill; c.fill(); if (lw && !NOLINE) { c.lineWidth = lw; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(); } }
 // membro: tubo com pontas redondas de (x0,y0) a (x1,y1)
 function limb(c, x0, y0, x1, y1, w, col, colD) {
   const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0);
@@ -62,7 +63,13 @@ function civ(n, o = {}) {
     hair: { c: HAIRS[(n * 2) % 6], style: ['short', 'long', 'bun', 'short', 'curly'][n % 5] }, ...o };
 }
 // P: { hL/hR: [x,y] mãos (corpo), fL/fR: [dx, altura do pé], drop, sq, lean, tilt, turn, look:[x,y], brow, browUp, mouth, blink, sweat, cape, crest, up, only:'crest' }
+// figura sem contorno, com sombra projetada no chão (P.noShadow tira; deitado ou só a crista também não tem)
 function figure(c, x, y, s, P, t, O = HERO) {
+  if (!P.only && !P.noShadow && Math.abs(P.lean || 0) < 0.5) { const lift = Math.max(0, -(P.drop || 0)) / 220;
+    c.save(); c.fillStyle = `rgba(0,0,0,${0.32 * (1 - Math.min(0.7, lift))})`; c.beginPath(); c.ellipse(x + 18 * s, y - 6 * s, 120 * s * (1 - lift * 0.4), 24 * s * (1 - lift * 0.4), 0, 0, Math.PI * 2); c.fill(); c.restore(); }
+  NOLINE++; try { figureRaw(c, x, y, s, P, t, O); } finally { NOLINE--; }
+}
+function figureRaw(c, x, y, s, P, t, O = HERO) {
   const sq = P.sq || 0, drop = P.drop || 0, br = Math.sin(t * 2.4 + (O.ph || 0)) * 2.2, only = P.only;
   c.save(); c.translate(x, y); c.scale(s * (1 - sq * 0.5) * (P.flip ? -1 : 1), s * (1 + sq)); c.rotate(P.lean || 0);
   const hipY = -205 + drop, shY = -352 + drop - br * 0.6;
@@ -309,12 +316,34 @@ function commentBox(c, t, t0, tType, t1, WORD) {
 }
 function flash(c, t, t0, d = 0.25, color = '255,255,255', peak = 0.85) { if (t < t0 || t > t0 + d) return; c.fillStyle = `rgba(${color},${peak * (1 - (t - t0) / d)})`; c.fillRect(0, 0, W, H); }
 
+// ponteiro explicativo: linha branca fina com nó circular na ponta e rótulo curto (padrão 2.5D)
+function callout(c, t, t0, t1, ax, ay, lx, ly, label, sub) {
+  if (t < t0 || t > t1) return; const k = ease(clamp((t - t0) / 0.3)), out = clamp((t1 - t) / 0.2), a = Math.min(k, out);
+  c.save(); c.globalAlpha = out; c.strokeStyle = 'rgba(255,255,255,.95)'; c.fillStyle = '#fff'; c.lineWidth = 2.5; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 6;
+  const pulse = 1 + 0.25 * Math.sin(t * 6);
+  c.beginPath(); c.arc(ax, ay, 6, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(ax, ay, 13 * pulse, 0, Math.PI * 2); c.lineWidth = 2; c.stroke();
+  const ex = lerp(ax, lx, k), ey = lerp(ay, ly, k); c.lineWidth = 2.5; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ex, ey); c.stroke();
+  if (k > 0.6) { const kk = clamp((k - 0.6) / 0.4) * out, left = lx > W / 2; c.globalAlpha = kk; c.beginPath(); c.arc(lx, ly, 4, 0, Math.PI * 2); c.fill();
+    c.font = '800 34px RC'; c.textAlign = left ? 'right' : 'left'; c.textBaseline = 'alphabetic'; const tx = lx + (left ? -12 : 12);
+    c.fillText(label, tx, ly - 8); if (sub) { c.font = '700 26px RC'; c.fillStyle = 'rgba(220,240,235,.95)'; c.fillText(sub, tx, ly + 24); }
+    c.lineWidth = 2; c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + (left ? -1 : 1) * Math.max(120, c.measureText(label).width + 20), ly); c.stroke(); }
+  c.restore();
+}
+// bloom: as luzes fortes ganham um brilho suave (versão reduzida, com limiar por contraste)
+const bloomC = document.createElement('canvas'); bloomC.width = 180; bloomC.height = 320; const bloomX = bloomC.getContext('2d');
+function bloom(a = 0.5) { bloomX.filter = 'brightness(0.55) contrast(3.2) blur(3px)'; bloomX.clearRect(0, 0, 180, 320); bloomX.drawImage(cv, 0, 0, 180, 320); bloomX.filter = 'none';
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = a; ctx.filter = 'blur(10px)'; ctx.drawImage(bloomC, 0, 0, W, H); ctx.restore(); }
+// inclinação de câmera (roll) aplicada ao quadro inteiro, com zoom para não mostrar borda
+const rollC = document.createElement('canvas'); rollC.width = W; rollC.height = H; const rollX = rollC.getContext('2d');
+function roll(r) { if (!r) return; rollX.clearRect(0, 0, W, H); rollX.drawImage(cv, 0, 0); const z = Math.abs(Math.cos(r)) + Math.abs(Math.sin(r)) * H / W;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.translate(W / 2, H / 2); ctx.rotate(r); ctx.scale(z, z); ctx.drawImage(rollC, -W / 2, -H / 2); ctx.restore(); }
+
 /* ---------- composição ---------- */
 const FIGS = []; // personagens desenhados neste quadro (para repintar a crista no preto e branco)
 function fig(P, t, x, y, s, O = HERO, glow = 'rgba(130,235,205,.95)') {
   ch.clearRect(0, 0, W, H); figure(ch, x, y, s, P, t, O);
   if (P.tint) { ch.save(); ch.globalCompositeOperation = 'source-atop'; ch.fillStyle = typeof P.tint === 'function' ? P.tint(ch, x, y, s) : P.tint; ch.fillRect(0, 0, W, H); ch.restore(); }
-  ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = O === HERO ? 10 : 6; ctx.drawImage(chC, 0, 0); ctx.restore();
+  ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = O === HERO ? 7 : 4; ctx.drawImage(chC, 0, 0); ctx.restore();
   FIGS.push({ P, t, x, y, s, O, m: ctx.getTransform() });
 }
 const compositeHero = (P, t, x, y, s) => fig(P, t, x, y, s, HERO);
@@ -339,6 +368,8 @@ function frame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
   S.draw(t);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (S.bloom) bloom(typeof S.bloom === 'number' ? S.bloom : 0.45);
+  if (S.roll) roll(S.roll(t));
   if (S.bw && S.bw(t)) grayscale();
   if (S.overlay) S.overlay(t);
   if (!(S.nocap && S.nocap(t))) caption(ctx, t, S.CAPS);

@@ -6,9 +6,35 @@ function sky(c, cols, stars = 0, t = 0) {
 }
 function glowAt(c, x, y, r, col, a) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = rg(c, x, y, 0, r, [[0, `rgba(${col},${a})`], [1, `rgba(${col},0)`]]); c.fillRect(x - r, y - r, r * 2, r * 2); c.restore(); }
 // prédio de painéis soviético; (x,y) = canto inferior esquerdo
+/* ---------- texturas de superfície (2.5D) ---------- */
+const TEX = (() => { const mk = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c; };
+  const noise = (x, w, h, a, seed) => { for (let i = 0; i < w * h / 6; i++) { const px = R(i, seed) * w, py = R(i, seed + 1) * h, v = R(i, seed + 2); x.fillStyle = v < 0.5 ? `rgba(0,0,0,${a * v})` : `rgba(255,255,255,${a * (v - 0.5)})`; x.fillRect(px, py, 2, 2); } };
+  return {
+    brick: mk(128, 64, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); for (let j = 0; j < 4; j++) for (let i = -1; i < 3; i++) { const bx = i * 64 + (j % 2) * 32, by = j * 16; x.fillStyle = `rgb(${120 + R(i * 9 + j, 4) * 40 | 0},${120 + R(i * 9 + j, 4) * 40 | 0},${120 + R(i * 9 + j, 4) * 40 | 0})`; x.fillRect(bx + 2, by + 2, 60, 12); } noise(x, w, h, 0.35, 3); }),
+    stone: mk(160, 160, (x, w, h) => { x.fillStyle = '#7a7a7a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 14; i++) { const cx = R(i, 6) * w, cy = R(i, 7) * h, r = 18 + R(i, 8) * 26, v = 110 + R(i, 9) * 50 | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.ellipse(cx, cy, r, r * 0.75, R(i, 5) * 3, 0, 7); x.fill(); } noise(x, w, h, 0.4, 5); }),
+    wood: mk(256, 64, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); for (let j = 0; j < 4; j++) { x.fillStyle = `rgb(${115 + R(j, 3) * 30 | 0},${115 + R(j, 3) * 30 | 0},${115 + R(j, 3) * 30 | 0})`; x.fillRect(0, j * 16 + 1, w, 14); x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 1; for (let k = 0; k < 3; k++) { x.beginPath(); for (let px = 0; px <= w; px += 16) x.lineTo(px, j * 16 + 4 + k * 4 + Math.sin(px * 0.05 + j + k) * 1.5); x.stroke(); } } noise(x, w, h, 0.25, 7); }),
+    concrete: mk(128, 128, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); noise(x, w, h, 0.5, 9); x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.strokeRect(1, 1, w - 2, h - 2); for (let i = 0; i < 5; i++) { x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(R(i, 2) * w, 0, 3 + R(i, 3) * 6, h); } }),
+    asphalt: mk(128, 128, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); noise(x, w, h, 0.7, 11); }),
+    tile: mk(70, 70, (x, w, h) => { x.fillStyle = '#909090'; x.fillRect(0, 0, w, h); x.fillStyle = '#6a6a6a'; x.fillRect(0, 0, w, 4); x.fillRect(0, 0, 4, h); noise(x, w, h, 0.2, 13); }),
+  };
+})();
+// pinta a textura por cima de uma área já preenchida (mistura overlay: guarda a cor de baixo)
+function tex(c, kind, x, y, w, h, a = 0.35, sc = 1) {
+  const pat = c.createPattern(TEX[kind], 'repeat'); c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = a; c.translate(x, y); c.scale(sc, sc); c.fillStyle = pat; c.fillRect(0, 0, w / sc, h / sc); c.restore();
+}
+// piso em perspectiva: tábuas ou ladrilhos que fogem para o ponto de fuga (vx, vy)
+function perspFloor(c, fy, o = {}) {
+  const vx = o.vx ?? W / 2 - 20, vy = o.vy ?? fy - 520, bottom = H + 600;
+  c.save(); c.beginPath(); c.rect(-600, fy, W + 1200, bottom - fy); c.clip();
+  c.strokeStyle = o.line || 'rgba(0,0,0,.28)'; c.lineWidth = 2;
+  for (let i = -24; i <= 24; i++) { const xb = vx + i * (o.step || 90) * 2.4; c.beginPath(); c.moveTo(vx + (xb - vx) * (fy - vy) / (bottom - vy), fy); c.lineTo(xb, bottom); c.stroke(); }
+  if (o.cross) for (let j = 1; j < 14; j++) { const y = fy + (bottom - fy) * (1 - 1 / (1 + j * 0.18)) ; c.beginPath(); c.moveTo(-600, y); c.lineTo(W + 600, y); c.stroke(); }
+  c.restore(); tex(c, o.tex || 'wood', -600, fy, W + 1200, bottom - fy, o.a ?? 0.3);
+}
 function block(c, x, y, w, h, o = {}) {
   const s = o.seed || 0, cw = 34, rh = 40;
   c.fillStyle = o.wall || '#33413f'; c.fillRect(x, y - h, w, h);
+  tex(c, o.tex || 'concrete', x, y - h, w, h, o.texA ?? 0.4);
   c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x + w * 0.82, y - h, w * 0.18, h);
   c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(x, y - h, w, 5);
   const cols = Math.max(1, Math.floor((w - 16) / cw)), rows = Math.max(1, Math.floor((h - 24) / rh)), ox = x + (w - cols * cw) / 2 + 7;
@@ -35,8 +61,10 @@ function room(c, o = {}) {
   const [w1, w2] = o.wall || ['#1d2e30', '#111c1e'], fy = o.floor || 1000;
   c.fillStyle = lg(c, 0, 0, 0, fy, [[0, w1], [1, w2]]); c.fillRect(-600, -600, W + 1200, fy + 600);
   c.fillStyle = o.stripe || 'rgba(255,255,255,.03)'; for (let x = -600; x < W + 600; x += 46) c.fillRect(x, -600, 18, fy + 600);
+  tex(c, o.wallTex || 'concrete', -600, -600, W + 1200, fy + 600, 0.28, 2);
   if (o.win) { const [x, y, w, h] = o.win; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); o.outside(c); c.restore(); if (o.glass !== 0) glass(c, x, y, w, h); frameWin(c, x, y, w, h, o.frame); }
   c.fillStyle = lg(c, 0, fy, 0, H, [[0, o.fl1 || '#2a2220'], [1, o.fl2 || '#120e0c']]); c.fillRect(-600, fy, W + 1200, H + 600 - fy);
+  perspFloor(c, fy, { tex: o.floorTex || 'wood', cross: o.floorTex === 'tile' });
   c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(-600, fy, W + 1200, 10);
 }
 function frameWin(c, x, y, w, h, col = '#b8b2a0') {
@@ -58,6 +86,7 @@ function tree(c, x, y, s, col = ['#3a6a3a', '#24462a'], t = 0) {
 function street(c, y, o = {}) {
   c.fillStyle = o.side || '#3a4440'; c.fillRect(-600, y, W + 1200, 70); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-600, y + 64, W + 1200, 6);
   c.fillStyle = o.road || '#262c2a'; c.fillRect(-600, y + 70, W + 1200, H + 600);
+  tex(c, 'stone', -600, y, W + 1200, 70, 0.35, 0.5); tex(c, 'asphalt', -600, y + 70, W + 1200, H + 600, 0.4);
   c.fillStyle = 'rgba(255,255,255,.22)'; for (let x = -600; x < W + 600; x += 130) c.fillRect(x, y + 190, 64, 9);
 }
 // silhueta em pé olhando para longe
