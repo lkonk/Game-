@@ -11,9 +11,10 @@ function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas')
 // terra em +z, mar em -z. setShore(z) move a linha da água (o mar recua quando z diminui).
 export function beach(scene, { shore = -4, size = 240, seaColor = 0x22a6c8 } = {}) {
   const g = new THREE.Group(); scene.add(g);
+  scene.children.forEach(c => { if (c.material && c.material.isShadowMaterial) c.visible = false; }); // sem z-fighting com o plano de sombra
   const dry = new THREE.Mesh(new THREE.PlaneGeometry(size, 90), toon(0xf4dca4)); dry.rotation.x = -Math.PI / 2; dry.position.set(0, 0, shore + 45); dry.receiveShadow = true; g.add(dry);
   const wetT = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#c4a874'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(120,96,60,.35)'; x.lineWidth = 3; for (let i = 0; i < 14; i++) { x.beginPath(); for (let k = 0; k <= 16; k++) { const xx = k * 16, yy = i * 18 + Math.sin(k * 0.8 + i) * 4; k ? x.lineTo(xx, yy) : x.moveTo(xx, yy); } x.stroke(); } }, [size / 12, 200 / 12]);
-  const wet = new THREE.Mesh(new THREE.PlaneGeometry(size, 200), toon(0xffffff, { map: wetT })); wet.rotation.x = -Math.PI / 2; wet.position.set(0, -0.015, shore - 100); wet.receiveShadow = true; g.add(wet);
+  const wet = new THREE.Mesh(new THREE.PlaneGeometry(size, 200), toon(0xffffff, { map: wetT })); wet.rotation.x = -Math.PI / 2; wet.position.set(0, -0.06, shore - 100); wet.receiveShadow = true; g.add(wet);
   const seaM = toon(seaColor, { transparent: true, opacity: 0.96 });
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(size, 260), seaM); sea.rotation.x = -Math.PI / 2; sea.receiveShadow = true; g.add(sea);
   const shallow = new THREE.Mesh(new THREE.PlaneGeometry(size, 7), toon(0x6ad8d8, { transparent: true, opacity: 0.9 })); shallow.rotation.x = -Math.PI / 2; g.add(shallow);
@@ -21,8 +22,8 @@ export function beach(scene, { shore = -4, size = 240, seaColor = 0x22a6c8 } = {
   const lines = []; for (let i = 0; i < 40; i++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(1 + (i % 3) * 0.8, 0.07), new THREE.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.7 })); l.rotation.x = -Math.PI / 2; g.add(l); lines.push(l); }
   const api = { g, dry, wet, sea, foam, shallow, lines, shore,
     setShore(z, t = 0) { api.shore = z; const sw = Math.sin(t * 1.3) * 0.25;
-      sea.position.set(0, 0.035, z - 130 + sw); shallow.position.set(0, 0.04, z - 3.5 + sw); foam.position.set(0, 0.05, z - 0.3 + sw);
-      lines.forEach((l, i) => { l.position.set(((i * 37) % 60) - 30 + Math.sin(t * 0.7 + i) * 0.5, 0.045, z - 6 - ((i * 13) % 50)); }); } };
+      sea.position.set(0, 0.06, z - 130 + sw); shallow.position.set(0, 0.1, z - 3.5 + sw); foam.position.set(0, 0.14, z - 0.3 + sw);
+      lines.forEach((l, i) => { l.position.set(((i * 37) % 60) - 30 + Math.sin(t * 0.7 + i) * 0.5, 0.12, z - 6 - ((i * 13) % 50)); }); } };
   api.setShore(shore, 0);
   return api;
 }

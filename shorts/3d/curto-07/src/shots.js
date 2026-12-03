@@ -401,7 +401,7 @@ add(M.onda, M.stats, ({ makeStage }) => {
 add(M.stats, M.L14, ({ makeStage }) => {
   const s = stage(makeStage, 'grey', 16); setSky(s, 0x4a4a52, 0x7a7a80, 0xa8a09a, 0x605a58); const c = cam(40);
   const b = beach(s, { shore: -6, seaColor: 0x5a7a80 }); b.setShore(-6, 0);
-  const mud = new THREE.Mesh(new THREE.PlaneGeometry(120, 40), toon(0x8a7a5a)); mud.rotation.x = -Math.PI / 2; mud.position.set(0, 0.01, 12); mud.receiveShadow = true; s.add(mud);
+  const mud = new THREE.Mesh(new THREE.PlaneGeometry(120, 40), toon(0x8a7a5a)); mud.rotation.x = -Math.PI / 2; mud.position.set(0, 0.04, 12); mud.receiveShadow = true; s.add(mud);
   for (let i = 0; i < 16; i++) { const hs = house(1.6 + (i % 3) * 0.4, 1.8, 1.6, 50 + i, { ruined: i % 4 !== 0 }); hs.position.set(-22 + i * 3, 0, 10 + (i % 3) * 3); s.add(hs); }
   for (let i = 0; i < 4; i++) { const ho = hotel({ floors: 6 + i % 2, w: 8, d: 6, seed: 20 + i, wall: '#c8c4b8' }); ho.position.set(-18 + i * 12, 0, 24); ho.rotation.y = Math.PI; s.add(ho); }
   for (let i = 0; i < 9; i++) { const p = palm(3.4, i + 40, 0.9); p.position.set(-20 + i * 5, 0, 6 + (i % 2) * 3); p.rotation.y = 0.3; p.rotation.z = (i % 2 ? 1 : -1) * 0.3; p.userData.top.visible = i % 3 === 0; s.add(p); }

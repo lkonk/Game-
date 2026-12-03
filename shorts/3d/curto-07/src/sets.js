@@ -87,10 +87,10 @@ export function tree(scale = 1, color = 0x4f9a3a, seed = 1) {
   g.scale.setScalar(scale); return g;
 }
 export function road(scene, { w = 3, len = 60, z = 0, x = 0, rotY = 0, color = 0x3a3c40 } = {}) {
-  const g = new THREE.Group(); g.position.set(x, 0.003, z); g.rotation.y = rotY; scene.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0.04, z); g.rotation.y = rotY; scene.add(g);
   const r = new THREE.Mesh(new THREE.PlaneGeometry(w, len), toon(color)); r.rotation.x = -Math.PI / 2; r.receiveShadow = true; g.add(r);
   const lm = new THREE.MeshBasicMaterial({ color: 0xe8e2c8 });
-  for (let i = -len / 2; i < len / 2; i += 1.2) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.55), lm); l.rotation.x = -Math.PI / 2; l.position.set(0, 0.002, i); g.add(l); }
+  for (let i = -len / 2; i < len / 2; i += 1.2) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.55), lm); l.rotation.x = -Math.PI / 2; l.position.set(0, 0.02, i); g.add(l); }
   for (const s of [-1, 1]) { const c = box(0.25, 0.08, len, toon(0x9a9890), [s * (w / 2 + 0.12), 0.04, 0], 0); g.add(c); }
   return g;
 }
