@@ -178,7 +178,7 @@ add(M.trinta, M.L6, ({ makeStage }) => {
     pose(r.h, t, { chest: [0.45, 0, 0], neck: [0.5, 0, 0], lSh: [-0.9, 0, 0.3], rSh: [-0.9, 0, -0.3], lEl: [-0.3, 0, 0], rEl: [-0.3, 0, 0] }); r.h.tickCape(t, 1.4);
     r.people.forEach((p, i) => { pose(p, t + i, { lSh: [-0.6, 0, 0.9], rSh: [-0.6, 0, -0.9], neck: [0.3, 0, 0] }); p.setFace({ eyes: 'open', wide: 1, mouth: 'o', brow: -0.8 }); });
     const k = shake(t * 6, 14);
-    place(c, [1.4 + k[0] * 2, 2.5 + k[1] * 2, 0.6], [0.2, -1.2, -5], 0.14);
+    place(c, [1.4 + k[0] * 2, 2.15 + k[1] * 2, 0.6], [0.2, -1.2, -5], 0.14);
     return { bloom: 0.8 };
   } };
 });
@@ -280,7 +280,7 @@ add(M.cai, M.L10, ({ makeStage }) => {
     pose(h, t, up < 1 ? { ...CROUCH, drop: lerp(-0.33, 0, up), lHip: [lerp(-1.3, 0, up), 0, 0.2], rHip: [lerp(-1.3, 0, up), 0, -0.2], lKn: [lerp(2, 0.1, up), 0, 0], rKn: [lerp(2, 0.1, up), 0, 0] } : { lSh: [-1.6, 0, 0.6], rSh: [-1.6, 0, -0.6], lEl: [-1.8, 0, 0], rEl: [-1.8, 0, 0], neck: [0, Math.sin(t * 3) * 0.5, 0] });
     h.tickCape(t, 1.5); h.setFace({ eyes: 'open', wide: 1, brow: -1, mouth: 'wavy', look: [Math.sin(t * 3) * 0.8, 0], sweat: 1 });
     const close = smooth(range(t, M.calor - M.cai + 0.8, 4.9));
-    blk.forEach((p, i) => { const a = i / 14 * Math.PI * 2 + t * 0.2; const r = lerp(14, 3.2, close); p.position.set(Math.cos(a) * r, 0.8 + (i % 3) * 0.9, Math.sin(a) * r); p.scale.setScalar(1 + close * 0.8); });
+    blk.forEach((p, i) => { const a = Math.PI * (0.92 + i / 13 * 1.16) + Math.sin(t * 0.4 + i) * 0.05; const r = lerp(14, 4.4, close) + (i % 2) * 0.8; p.position.set(Math.cos(a) * r, 0.8 + (i % 3) * 0.9, Math.sin(a) * r); p.scale.setScalar(1 + close * 0.8); });
     const k = shake(t * 6, 8);
     place(c, [1.6 + k[0], 1.5 + k[1], 4.2], [0, 1.0, 0]);
     return { bloom: 0.8 };
@@ -330,7 +330,7 @@ add(M.rev2, M.correr, ({ makeStage }) => {
   const wl = windLines(s, 50, [0, 2, -6], [60, 4, 20]);
   return { scene: s, camera: c, update(t) {
     g.fi.update(t); wl.update(t, 16);
-    plume.forEach((p, i) => { const k = ((t * 0.18 + i / 26) % 1); p.position.set(-6 + k * 34 + Math.sin(i) * 2, 2 + k * 9, -10 + Math.cos(i * 1.7) * 3); p.scale.setScalar(1 + k * 2.4); });
+    plume.forEach((p, i) => { const k = ((t * 0.18 + i / 26) % 1); p.position.set(-6 + k * 34 + Math.sin(i) * 2, 2 + k * 9, -10 + Math.cos(i * 1.7) * 3); p.scale.setScalar((1 + k * 2.4) * Math.max(0.001, Math.min(1, k / 0.12) * (1 - Math.max(0, (k - 0.75) / 0.25)))); });
     const x = -6 - t * 3.0; h.root.position.set(x, 0, 1); h.root.rotation.y = -Math.PI / 2; pose(h, t, { ...run(t), chest: [0.25, 0, 0] }); h.tickCape(t, 3, 0.6);
     place(c, [lerp(-14, -18, t / 4.7), 22, 22], [lerp(0, -4, t / 4.7), 1, -6]);
     return { bloom: 0.7 };

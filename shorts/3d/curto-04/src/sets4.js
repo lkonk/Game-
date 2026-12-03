@@ -61,7 +61,9 @@ export function mast(h = 20) {
 /* ---------- campo de Lakehurst ---------- */
 export function field(scene, { size = 400, color = 0x7a8a5a } = {}) {
   const f = new THREE.Mesh(new THREE.PlaneGeometry(size, size), toon(color)); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; scene.add(f);
-  const sand = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), toon(0xc8b488)); sand.rotation.x = -Math.PI / 2; sand.position.y = 0.01; sand.receiveShadow = true; scene.add(sand);
+  scene.children.forEach(c => { if (c.material && c.material.isShadowMaterial) c.visible = false; }); // evita z-fighting com o plano de sombra
+  f.position.y = -0.02;
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), toon(0xc8b488, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sand.rotation.x = -Math.PI / 2; sand.position.y = 0.03; sand.receiveShadow = true; scene.add(sand);
   return { f, sand };
 }
 export function hangar() {
@@ -73,6 +75,7 @@ export function hangar() {
 /* ---------- deck de passageiros (janelas inclinadas para fora, noite lá fora) ---------- */
 export function deckRoom(scene, { len = 14 } = {}) {
   const g = new THREE.Group(); scene.add(g);
+  scene.children.forEach(c => { if (c.material && c.material.isShadowMaterial) c.visible = false; });
   const floorT = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#7a4a2a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#5a3418'; x.lineWidth = 4; for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(0, i * 32); x.lineTo(w, i * 32); x.stroke(); } });
   floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(len / 2, 2);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(len, 5), toon(0xffffff, { map: floorT })); fl.rotation.x = -Math.PI / 2; fl.position.z = -0.5; fl.receiveShadow = true; g.add(fl);
