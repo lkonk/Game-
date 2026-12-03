@@ -46,7 +46,7 @@ function churchScene(makeStage, { crowd = 12, seed = 1 } = {}) {
 }
 function flick(ch, t, k = 1) { ch.candles.forEach((c, i) => { const [f, core] = c.userData.flame; const v = 0.85 + 0.15 * Math.sin(t * 13 + i * 2.1) + 0.08 * Math.sin(t * 31 + i); f.scale.setScalar(0.22 * v * k); core.scale.setScalar(0.07 * v * k); }); ch.warm.forEach((l, i) => l.intensity = 4 * k * (0.9 + 0.1 * Math.sin(t * 9 + i))); }
 const FACE0 = { pos: [0.03, 1.5, 0.85], look: [0, 1.27, -1] };
-const FACE_FAR = { pos: [0.6, 2.4, 4.6], look: [0, 1.7, -4] };
+const FACE_FAR = { pos: [0.5, 2.3, 3.3], look: [0, 1.7, -4] };
 function hookFace(h, t) { pose(h, t, { neck: [-0.18, 0, 0], head: [-0.12, 0.05, 0], lSh: [0.1, 0, 0.22], rSh: [0.1, 0, -0.22], lEl: [-0.5, 0, 0], rEl: [-0.5, 0, 0] }); h.setFace({ eyes: 'open', wide: 0.5, brow: -0.7, mouth: 'wavy', look: [0.2, -0.7] }); }
 function hookScene(makeStage) {
   const r = churchScene(makeStage, { crowd: 12, seed: 1 }); r.h.root.position.set(0, 0, -1);
@@ -392,7 +392,7 @@ add(DUR - 1.35, DUR, ({ makeStage }) => {
     const T = 1.35; hookFace(h, 0); h.tickCape(t, 0.2); flick(ch, t);
     people.forEach((p, i) => { p.setPose({ ...SIT, neck: [0.1, 0, 0] }); p.setFace({ eyes: 'open', mouth: 'line', look: [0, 0.2] }); });
     const k = 1 - easeIn(clamp(t / (T - 1 / 30))), kk = k * k * (3 - 2 * k);
-    place(c, FACE0.pos.map((v, i) => lerp(v, FACE_FAR.pos[i] * 1.4, kk)), FACE0.look.map((v, i) => lerp(v, FACE_FAR.look[i], kk)));
+    place(c, FACE0.pos.map((v, i) => lerp(v, FACE_FAR.pos[i], kk)), FACE0.look.map((v, i) => lerp(v, FACE_FAR.look[i], kk)));
     return { bloom: 0.8, dof: { focus: lerp(1.85, 5.6, kk), aperture: 0.004, maxblur: 0.008 } };
   } };
 });
