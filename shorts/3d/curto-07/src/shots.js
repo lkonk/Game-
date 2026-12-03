@@ -236,7 +236,7 @@ add(M.rev1, M.menina, ({ makeStage }) => {
 });
 // 12. uma menina de 10 anos lembrou da aula de geografia e esvaziou uma praia inteira
 add(M.menina, M.corre, ({ makeStage }) => {
-  const r = beachScene(makeStage, { shore: -60, crowd: 10, seed: 16, umbrellas: 10, shadow: 14 }); const c = cam(38);
+  const r = beachScene(makeStage, { shore: -60, crowd: 10, seed: 16, umbrellas: 6, shadow: 14 }); const c = cam(38);
   const girl = makeToonPerson({ kid: true, skin: 0xf4d4b4, shirt: 0xf06a8a, pants: 0x3a7ad0, hair: 0xe8c070 }); r.s.add(girl.root); girl.root.position.set(0, 0, -0.6);
   r.h.root.visible = false;
   return { scene: r.s, camera: c, update(t) {
