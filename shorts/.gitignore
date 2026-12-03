@@ -1,1 +1,6 @@
 site/
+
+# projetos 3D
+3d/*/node_modules
+3d/*/silent.mp4
+3d/*/stills/
