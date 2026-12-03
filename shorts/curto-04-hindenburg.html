@@ -334,7 +334,7 @@ function pripyat(t){
 }
 
 /* ---------- cartões, marcas e cronômetros ---------- */
-const CARD = {A:{x:74, y:590, w:790, h:180}, B:{x:74, y:1010, w:790, h:180}, cA:{x:74, y:560, w:385, h:128}, cB:{x:479, y:560, w:385, h:128}};
+const CARD = {A:{x:74, y:590, w:760, h:180}, B:{x:74, y:1010, w:760, h:180}, cA:{x:74, y:560, w:350, h:128}, cB:{x:444, y:560, w:350, h:128}};
 const PILL = {x:74, y:795, w:790, h:190};
 function card(r, letter, lines, a, mark, mp){
   if (a <= 0) return;
@@ -530,23 +530,24 @@ function scene6(t){ // decisão 2: exterior em chamas
   card(CARD.B, 'B', ['ESPERAR', 'TOCAR O SOLO'], prog(t, 51.38, 51.68), null, 0);
   choiceTimer(t, 53.95);
 }
-function scene7(t){ // resultado 2
+function scene7(t, o = {}){ // resultado 2
   const crash = eOut(prog(t, 55.95, 56.6));
   sky(t, {glow:.95, gx:600, gy:1200}); rain(t, .15);
   ground(t, .95, 1425); tower(800, 1425, 1010, .95);
-  burningShip(t, .9 + crash * .1, lerp(1150, 1300, crash), lerp(-.32, -.05, crash), lerp(560, 640, crash));
-  if (t > 55.95) sparks(t, 640, 1400, 40, 900, 7, '255,170,70', .8, 700);
+  burningShip(t, .9 + crash * .1, lerp(1150, 1300, crash), lerp(-.32, -.05, crash), lerp(560, 900, crash));
+  if (t > 55.95) sparks(t, 900, 1400, 40, 900, 7, '255,170,70', .8, 700);
   // herói: salta (59,0), cai na areia (59,72), corre contra o vento
   const fall = prog(t, 59.0, 59.72), runP = prog(t, 60.3, 62.3);
-  const hx = lerp(380, 120, eInOut(runP)), hy = t < 59 ? 1200 : lerp(1200, 1416, fall * fall);
+  const hx = t < 59.72 ? lerp(470, 175, eOut(fall)) : lerp(175, 150, eInOut(runP)), hy = t < 59 ? 1330 : lerp(1330, 1416, fall) - Math.sin(Math.PI * fall) * 170;
   if (t >= 58.42){
     const pose = t < 59.72 ? POSE.fall : (runP > 0 ? mixPose(POSE.runA, POSE.runB, .5 + .5 * Math.sin(t * 22)) : POSE.up);
-    hero(hx, hy, .42, {t, pose, rim:'#ff8a3d', rimA:.6, eyes:1.2, look:-1, flip:runP > 0});
+    hero(hx, hy, lerp(.42, .5, eInOut(runP)), {t, pose, rim:'#ff8a3d', rimA:.6, eyes:1.2, look:-1, flip:runP > 0});
   }
-  if (t > 59.72) smoke(t, 380, 1416, 8, {seed:31, w:160, rise:120, wind:-40, r0:20, r1:90, life:1.2, a:1 - prog(t, 60.5, 61.2), cols:['#8a7a5a', '#a08e68', '#b8a47a']});
+  if (t > 59.72) smoke(t, 175, 1416, 8, {seed:31, w:160, rise:120, wind:-40, r0:20, r1:90, life:1.2, a:1 - prog(t, 60.5, 61.2), cols:['#8a7a5a', '#a08e68', '#b8a47a']});
   smoke(t, 760, 1400, 16, {seed:33, w:500, rise:700, wind:380, r0:80, r1:260, life:4, a:1});
   embers(t, 70, 1);
   ctx.fillStyle = 'rgba(6,4,10,.12)'; ctx.fillRect(0, 0, W, H);
+  if (o.noCards) return;
   card(CARD.cA, 'A', ['PULAR NA', 'AREIA FOFA'], 1, t > 58.42 ? 'ok' : null, prog(t, 58.42, 58.8));
   card(CARD.cB, 'B', ['ESPERAR', 'TOCAR O SOLO'], 1, 'x', prog(t, 55.95, 56.3));
 }
@@ -554,7 +555,7 @@ let frozen = null;
 function scene8(t){ // congela em P&B (mantém vermelho e laranja)
   if (!frozen){
     const off = document.createElement('canvas'); off.width = W; off.height = H;
-    const keep = ctx; ctx = off.getContext('2d'); scene7(62.3); ctx = keep;
+    const keep = ctx; ctx = off.getContext('2d'); scene7(62.3, {noCards:true}); ctx = keep;
     const g = off.getContext('2d'), d = g.getImageData(0, 0, W, H), a = d.data;
     for (let i = 0; i < a.length; i += 4){
       const r = a[i], gg = a[i+1], b = a[i+2], warm = r > 130 && r > gg * 1.25 && r > b * 1.8;
