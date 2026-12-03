@@ -103,6 +103,7 @@ function figure(c, x, y, s, P, t, O = HERO) {
   if (!only) {
     c.beginPath(); c.arc(0, 0, 84, 0, Math.PI * 2); fillInk(c, lg(c, -70, -70, 70, 70, [[0, O.skin[0]], [0.5, O.skin[1]], [1, O.skin[2]]]));
     c.save(); c.beginPath(); c.arc(0, 0, 84, 0, Math.PI * 2); c.clip(); c.beginPath(); c.arc(40 - turn * 30, 30, 84, 0, Math.PI * 2); c.fillStyle = 'rgba(70,45,20,.16)'; c.fill(); c.restore();
+    if (!P.back) {
     for (const sd of [-1, 1]) { c.beginPath(); c.ellipse(sd * 48 + turn * 14, 36, 13, 8, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(214,110,90,.22)'; c.fill(); }
     const fy = up * 5, [lx, ly] = P.look || [0, 0], b = P.brow || 0, fx = turn * 16, bl = P.blink || 0;
     for (const sd of [-1, 1]) {
@@ -122,6 +123,7 @@ function figure(c, x, y, s, P, t, O = HERO) {
     else if (P.mouth === 'sad') { c.beginPath(); c.arc(mx, my + 14, 16, Math.PI + 0.5, -0.5); c.lineWidth = 5; c.strokeStyle = INK; c.lineCap = 'round'; c.stroke(); }
     else { rr(c, mx - 16, my - 3, 32, 7, 3.5); c.fillStyle = INK; c.fill(); }
     if (P.sweat) { const sy = (t * 40) % 30; c.beginPath(); c.moveTo(70, -40 - fy + sy); c.quadraticCurveTo(82, -18 - fy + sy, 70, -12 - fy + sy); c.quadraticCurveTo(58, -18 - fy + sy, 70, -40 - fy + sy); fillInk(c, '#bfe8ff', 2); }
+    } else if (O.hair) { c.beginPath(); c.ellipse(0, -4, 88, 82, 0, 0, Math.PI * 2); fillInk(c, O.hair.c); }
     if (O.hair && !O.helmet) {
       const hc = O.hair.c; c.fillStyle = hc; c.strokeStyle = INK; c.lineWidth = 3;
       if (O.hat === 'cap') { c.beginPath(); c.arc(0, -30, 86, Math.PI + 0.2, -0.2); c.closePath(); fillInk(c, O.hatC || '#2a3a5a'); rr(c, -10, -52, 110, 16, 8); fillInk(c, O.hatC || '#2a3a5a'); }
