@@ -281,7 +281,7 @@ function choice(c, t, D) {
     c.beginPath(); c.arc(x, y, 64, 0, Math.PI * 2); c.fillStyle = 'rgba(8,13,14,.9)'; c.fill();
     c.beginPath(); c.arc(x, y, 54, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (left / tot)); c.lineWidth = 12; c.lineCap = 'round'; c.strokeStyle = left < 0.8 ? '#e0423a' : '#f4c24e'; c.stroke();
     T(c, String(Math.max(1, Math.ceil(left))), x, y + 3, 64); }
-  if (rev && t < D.rev + 1.4) T(c, D.ok + '!', 120, 900, 120 * eob((t - D.rev) / 0.2) * out, '#4fe08a');
+  if (rev && t < D.rev + (D.bigEnd ?? 1.4)) T(c, D.ok + '!', 120, 900, 120 * eob((t - D.rev) / 0.2) * out, '#4fe08a');
   if (timer || (rev && t < D.rev + 0.3)) { const f = rev ? 1 - clamp((t - D.rev) / 0.3) : 0; if (f > 0) { c.fillStyle = `rgba(120,255,160,${0.35 * f})`; c.fillRect(0, 0, W, H); } }
 }
 // caixa de comentário com a mão do herói digitando a palavra
