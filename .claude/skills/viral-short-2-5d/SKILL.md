@@ -14,6 +14,24 @@ If there is an audio file, first get real timestamps: transcribe with word timin
 `ffmpeg -af silencedetect=noise=-40dB:d=0.12` (see the narration-sync notes in the `website` skill).
 Quote real seconds, never guesses. With text only, estimate ~2.6 words/s and say it is an estimate.
 
+## Benchmark targets (from a channel that went from 1.8k to 211k views per short)
+
+Measure every finished short against these and report the numbers:
+- **Format:** question "E se…?" = title = first sentence; escalation in steps (Dia 1…5 / Hora 1…18),
+  each more absurd or dangerous; a twist at the end.
+- **Rhythm:** ~**13 visual changes per 10 s** (cut, sudden zoom, expression change, new object).
+- **Faces:** big face on screen **≥ 1/3 of the time** (close-ups of the hero's eyes and helmet).
+- **First frame:** the hero's head already fills **~40% of the frame height**.
+- **Sound:** never a hole between lines; keep a continuous bed (music/drone + effects) so the level
+  never drops more than ~6 dB.
+- **Ending:** no subscribe request anywhere; a comment panel rises and the hero types **one word**,
+  and the narrator asks to comment it. The last frame matches the first (seamless loop).
+- **Voices:** narrator plus distinct character voices (ElevenLabs library), with one local joke.
+- After 48 h: > 80% kept watching, average view duration ≈ 100%, comments with the word.
+
+Measure: hard cuts with `ffmpeg -vf scdet=threshold=8`; sound holes as 0.1 s windows more than 10 dB
+below the median RMS. Example plan: `shorts/roteiros/curto-05-chernobyl.md`.
+
 ## 1. Raio-X de Retenção (0s a 3s e Ritmo)
 - Judge the hook (0–3 s). It must open with **conflict, curiosity or an immediate turn**. If it opens
   with context, a date, a greeting or a slow build, mark it **CRÍTICO** and give the exact cut: which
