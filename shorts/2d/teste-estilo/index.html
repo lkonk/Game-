@@ -38,84 +38,111 @@ function limb(c, x0, y0, x1, y1, w, col, colD) {
   fillInk(c, lg(c, 0, -w / 2, 0, w / 2, [[0, col], [0.55, col], [1, colD]])); c.restore();
 }
 
-/* ---------- herói (capacete dourado, crista e capa vermelha) ---------- */
-const SKIN = '#7a4c34', SKIN_L = '#94603f', SKIN_D = '#5a3424';
+/* ---------- herói (capacete dourado, crista e capa vermelha), pele oliva ---------- */
+const SKIN = '#c49a6c', SKIN_L = '#d8b48a', SKIN_D = '#9c7650';
 const RED = '#c9302c', RED_L = '#e04a3a', RED_D = '#8e1e22';
 const GOLD = '#e2a83a', GOLD_L = '#f6cf6a', GOLD_D = '#a8721e';
 const DARK = '#2a2430', DARK_D = '#18141c';
-// P: { aL:[ombro, cotovelo], aR:[...], look:[x,y], brow, mouth, up (cabeça para cima), lean, cape }
-function arm(c, side, P, t) {
-  const [sa, ea] = side < 0 ? P.aL : P.aR;
-  const sx = side * 80, sy = -352;
-  const a1 = Math.PI / 2 - side * sa, ex = sx + Math.cos(a1) * 92, ey = sy + Math.sin(a1) * 92;
-  const a2 = a1 - side * ea, hx = ex + Math.cos(a2) * 82, hy = ey + Math.sin(a2) * 82;
-  limb(c, ex, ey, hx, hy, 28, DARK, DARK_D);
-  c.beginPath(); c.arc(hx, hy, 17, 0, Math.PI * 2); fillInk(c, lg(c, hx - 17, hy - 17, hx + 17, hy + 17, [[0, '#3a3242'], [1, DARK_D]]));
-  limb(c, sx, sy, ex, ey, 34, RED, RED_D);
-  c.beginPath(); c.arc(sx, sy - 4, 21, 0, Math.PI * 2); fillInk(c, rg(c, sx - 7, sy - 12, 2, 24, [[0, GOLD_L], [0.6, GOLD], [1, GOLD_D]]));
+// curvas de animação
+const bump = (t, t0, d = 0.25) => { const k = (t - t0) / d; return k < 0 || k > 1 ? 0 : Math.sin(Math.PI * k); };
+const ease = (k) => { k = clamp(k); return k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2; };
+// segura um valor e troca com transição suave (olhar que "salta" de um lado ao outro)
+function holdSeq(t, keys, tr = 0.12) { let v = keys[0][1]; for (let i = 1; i < keys.length; i++) { const [tk, val] = keys[i]; if (t >= tk) v = lerp(keys[i - 1][1], val, ease((t - tk) / tr)); } return v; }
+const blinkAt = (t, at) => at.reduce((m, a) => Math.max(m, bump(t, a, 0.16)), 0);
+// IK de dois ossos: devolve o cotovelo/joelho entre a raiz e a ponta, dobrando para o lado `bend`
+function ik(x0, y0, x1, y1, L1, L2, bend) {
+  let dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy); const dm = (L1 + L2) * 0.999;
+  if (d > dm) { x1 = x0 + dx / d * dm; y1 = y0 + dy / d * dm; dx = x1 - x0; dy = y1 - y0; d = dm; }
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const mx = x0 + dx * a / d, my = y0 + dy * a / d;
+  if (typeof bend === 'string') { // 'auto±': cotovelo mais baixo; empate, para o lado indicado
+    const sd = bend.endsWith('-') ? -1 : 1, A = [mx - dy / d * h, my + dx / d * h], B = [mx + dy / d * h, my - dx / d * h];
+    const pick = Math.abs(A[1] - B[1]) > 6 ? (A[1] > B[1] ? A : B) : ((A[0] - B[0]) * sd > 0 ? A : B); return [pick[0], pick[1], x1, y1]; }
+  return [mx - dy / d * h * bend, my + dx / d * h * bend, x1, y1];
 }
+// P: { hL/hR: [x,y] mãos (corpo), fL/fR: [dx, altura do pé], drop (agacha), sq (achata/estica), lean, tilt e turn (cabeça),
+//      look:[x,y], brow, mouth, blink, sweat, cape (vento), up }
 function hero(c, x, y, s, P, t) {
-  c.save(); c.translate(x, y); c.scale(s, s); c.rotate(P.lean || 0);
-  // capa
-  const cw = Math.sin(t * 4.2) * 10 * (P.cape ?? 1);
-  c.beginPath(); c.moveTo(-84, -372); c.bezierCurveTo(-120, -260, -138 + cw, -170, -132 + cw, -96);
-  for (let i = 0; i <= 6; i++) { const xx = lerp(-132 + cw, 132 + cw * 0.6, i / 6); c.lineTo(xx, -96 + Math.sin(i * 1.7 + t * 5) * 9 + (i % 2 ? 10 : 0)); }
-  c.bezierCurveTo(138, -170, 120, -260, 84, -372); c.closePath();
+  const sq = P.sq || 0, drop = P.drop || 0, br = Math.sin(t * 2.4) * 2.2;
+  c.save(); c.translate(x, y); c.scale(s * (1 - sq * 0.5), s * (1 + sq)); c.rotate(P.lean || 0);
+  const hipY = -205 + drop, shY = -352 + drop - br * 0.6;
+  // pernas por IK (pés no chão, joelhos dobram quando o corpo desce)
+  const legs = [-1, 1].map(sd => { const [fdx, lift] = (sd < 0 ? P.fL : P.fR) || [0, 0]; const fx = sd * 34 + fdx, fy = -20 - lift;
+    const [kx, ky] = ik(sd * 30, hipY, fx, fy, 96, 96, -sd * 0.35); return { sd, kx, ky, fx, fy }; });
+  // capa (atrás de tudo), presa nos ombros, balança com atraso
+  const cw = Math.sin(t * 4.2) * 10 * (P.cape ?? 1) + Math.sin(t * 2.1 + 1) * 6;
+  c.beginPath(); c.moveTo(-84, shY - 20); c.bezierCurveTo(-120, shY + 92, -138 + cw, -170 + drop * 0.5, -132 + cw, -96 + drop * 0.3);
+  for (let i = 0; i <= 6; i++) { const xx = lerp(-132 + cw, 132 + cw * 0.6, i / 6); c.lineTo(xx, -96 + drop * 0.3 + Math.sin(i * 1.7 + t * 5) * 9 + (i % 2 ? 10 : 0)); }
+  c.bezierCurveTo(138, -170 + drop * 0.5, 120, shY + 92, 84, shY - 20); c.closePath();
   fillInk(c, lg(c, -130, 0, 130, 0, [[0, RED_D], [0.35, '#a82428'], [1, '#6e1418']]));
-  // pernas e botas
-  for (const sd of [-1, 1]) { limb(c, sd * 30, -205, sd * 32, -34, 36, DARK, DARK_D); rr(c, sd * 32 - 24, -40, 48, 40, 14); fillInk(c, lg(c, 0, -40, 0, 0, [[0, '#3a2a22'], [1, '#1c1410']])); }
-  // tronco
-  c.beginPath(); c.moveTo(-78, -372); c.quadraticCurveTo(0, -386, 78, -372); c.lineTo(66, -200); c.quadraticCurveTo(0, -190, -66, -200); c.closePath();
-  fillInk(c, lg(c, -80, -380, 80, -200, [[0, RED_L], [0.45, RED], [1, RED_D]]));
-  c.beginPath(); c.ellipse(0, -288, 42, 54, 0, 0, Math.PI * 2); fillInk(c, rg(c, -14, -306, 4, 62, [[0, GOLD_L], [0.55, GOLD], [1, GOLD_D]]));
-  rr(c, -68, -222, 136, 24, 6); fillInk(c, '#4a2c1c'); rr(c, -14, -224, 28, 28, 5); fillInk(c, GOLD);
-  // braços
-  arm(c, -1, P, t); arm(c, 1, P, t);
-  // pescoço e cabeça
-  const up = P.up || 0;
-  rr(c, -20, -400, 40, 36, 8); fillInk(c, SKIN_D);
-  c.save(); c.translate(0, -470 - up * 6);
-  c.beginPath(); c.arc(0, 0, 84, 0, Math.PI * 2); fillInk(c, lg(c, -70, -70, 70, 70, [[0, SKIN_L], [0.5, SKIN], [1, SKIN_D]]));
-  c.save(); c.beginPath(); c.arc(0, 0, 84, 0, Math.PI * 2); c.clip(); c.beginPath(); c.arc(40, 30, 84, 0, Math.PI * 2); c.fillStyle = 'rgba(40,16,10,.18)'; c.fill(); c.restore();
-  // rosto: olhos de ponto, sobrancelhas grossas
-  const fy = up * 5, [lx, ly] = P.look || [0, 0], b = P.brow || 0;
-  for (const sd of [-1, 1]) {
-    c.beginPath(); c.arc(sd * 30 + lx * 6, 8 - fy + ly * 6, 9, 0, Math.PI * 2); c.fillStyle = INK; c.fill();
-    c.beginPath(); c.arc(sd * 30 + lx * 6 - 3, 5 - fy + ly * 6, 2.6, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
-    c.save(); c.translate(sd * 31, -16 - fy - Math.max(0, b) * 3); c.rotate(sd * b * 0.32); rr(c, -21, -6, 42, 12, 6); c.fillStyle = INK; c.fill(); c.restore();
+  for (const L of legs) {
+    limb(c, L.kx, L.ky, L.fx, L.fy, 34, DARK, DARK_D); limb(c, L.sd * 30, hipY, L.kx, L.ky, 38, DARK, DARK_D);
+    rr(c, L.fx - 25, L.fy - 22, 50, 42, 14); fillInk(c, lg(c, 0, L.fy - 22, 0, L.fy + 20, [[0, '#3a2a22'], [1, '#1c1410']]));
   }
-  c.beginPath(); c.moveTo(-2, 22 - fy); c.quadraticCurveTo(8, 30 - fy, -1, 38 - fy); c.lineWidth = 3.5; c.strokeStyle = SKIN_D; c.lineCap = 'round'; c.stroke();
-  const my = 56 - fy;
-  if (P.mouth === 'o') { c.beginPath(); c.ellipse(0, my, 11, 14, 0, 0, Math.PI * 2); c.fillStyle = '#2a0e0e'; c.fill(); }
-  else if (P.mouth === 'open') { c.beginPath(); c.ellipse(0, my, 18, 12, 0, 0, Math.PI * 2); c.fillStyle = '#2a0e0e'; c.fill(); }
-  else if (P.mouth === 'grin') { c.beginPath(); c.arc(0, my - 10, 22, 0.25, Math.PI - 0.25); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); }
-  else if (P.mouth === 'wavy') { c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(-20 + i * 5, my + (i % 2 ? 3 : -3)); c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); }
-  else { rr(c, -16, my - 3, 32, 7, 3.5); c.fillStyle = INK; c.fill(); }
-  // gota de suor
-  if (P.sweat) { c.beginPath(); c.moveTo(70, -40 - fy); c.quadraticCurveTo(82, -18 - fy, 70, -12 - fy); c.quadraticCurveTo(58, -18 - fy, 70, -40 - fy); fillInk(c, '#bfe8ff', 2); }
-  // capacete dourado e crista
+  // tronco (respira)
+  c.save(); c.translate(0, hipY); c.scale(1 + br * 0.004, 1 + br * 0.006); c.translate(0, -hipY);
+  c.beginPath(); c.moveTo(-78, shY - 20); c.quadraticCurveTo(0, shY - 34, 78, shY - 20); c.lineTo(66, hipY + 5); c.quadraticCurveTo(0, hipY + 15, -66, hipY + 5); c.closePath();
+  fillInk(c, lg(c, -80, shY - 28, 80, hipY, [[0, RED_L], [0.45, RED], [1, RED_D]]));
+  const cy = lerp(shY, hipY, 0.42);
+  c.beginPath(); c.ellipse(0, cy, 42, 54, 0, 0, Math.PI * 2); fillInk(c, rg(c, -14, cy - 18, 4, 62, [[0, GOLD_L], [0.55, GOLD], [1, GOLD_D]]));
+  rr(c, -68, hipY - 17, 136, 24, 6); fillInk(c, '#4a2c1c'); rr(c, -14, hipY - 19, 28, 28, 5); fillInk(c, GOLD);
+  c.restore();
+  // braços por IK (mão no alvo; cotovelo dobra para fora)
+  for (const sd of [-1, 1]) {
+    const sx = sd * 80, hdef = [sd * 104, shY + 168], [hx0, hy0] = (sd < 0 ? P.hL : P.hR) || hdef;
+    const [ex, ey, hx, hy] = ik(sx, shY, hx0, hy0, 92, 84, sd < 0 ? 'auto-' : 'auto+');
+    limb(c, ex, ey, hx, hy, 28, DARK, DARK_D);
+    c.beginPath(); c.arc(hx, hy, 17, 0, Math.PI * 2); fillInk(c, lg(c, hx - 17, hy - 17, hx + 17, hy + 17, [[0, '#3a3242'], [1, DARK_D]]));
+    limb(c, sx, shY, ex, ey, 34, RED, RED_D);
+    c.beginPath(); c.arc(sx, shY - 4, 21, 0, Math.PI * 2); fillInk(c, rg(c, sx - 7, shY - 12, 2, 24, [[0, GOLD_L], [0.6, GOLD], [1, GOLD_D]]));
+  }
+  // pescoço e cabeça (inclina e "vira")
+  const up = P.up || 0, turn = P.turn || 0;
+  rr(c, -20, shY - 48, 40, 36, 8); fillInk(c, SKIN_D);
+  c.save(); c.translate(turn * 6, shY - 118 - up * 6 - br * 0.4); c.rotate(P.tilt || 0);
+  c.beginPath(); c.arc(0, 0, 84, 0, Math.PI * 2); fillInk(c, lg(c, -70, -70, 70, 70, [[0, SKIN_L], [0.5, SKIN], [1, SKIN_D]]));
+  c.save(); c.beginPath(); c.arc(0, 0, 84, 0, Math.PI * 2); c.clip(); c.beginPath(); c.arc(40 - turn * 30, 30, 84, 0, Math.PI * 2); c.fillStyle = 'rgba(70,45,20,.16)'; c.fill(); c.restore();
+  // bochechas
+  for (const sd of [-1, 1]) { c.beginPath(); c.ellipse(sd * 48 + turn * 14, 36, 13, 8, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(214,110,90,.22)'; c.fill(); }
+  // rosto: olhos de ponto, sobrancelhas grossas
+  const fy = up * 5, [lx, ly] = P.look || [0, 0], b = P.brow || 0, fx = turn * 16, bl = P.blink || 0;
+  for (const sd of [-1, 1]) {
+    const ex = sd * 30 + fx + lx * 6, ey = 8 - fy + ly * 6;
+    if (bl > 0.5) { rr(c, ex - 11, ey - 2.5, 22, 5, 2.5); c.fillStyle = INK; c.fill(); }
+    else { c.save(); c.translate(ex, ey); c.scale(1, 1 - bl); c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(-3, -3, 2.6, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.restore(); }
+    c.save(); c.translate(sd * 31 + fx, -16 - fy - Math.max(0, b) * 3 - (P.browUp && sd === P.browUp ? 6 : 0)); c.rotate(sd * b * 0.32); rr(c, -21, -6, 42, 12, 6); c.fillStyle = INK; c.fill(); c.restore();
+  }
+  c.beginPath(); c.moveTo(-2 + fx, 22 - fy); c.quadraticCurveTo(8 + fx, 30 - fy, -1 + fx, 38 - fy); c.lineWidth = 3.5; c.strokeStyle = SKIN_D; c.lineCap = 'round'; c.stroke();
+  const my = 56 - fy, mx = fx * 0.8;
+  if (P.mouth === 'o') { c.beginPath(); c.ellipse(mx, my, 11, 14, 0, 0, Math.PI * 2); c.fillStyle = '#3a1410'; c.fill(); }
+  else if (P.mouth === 'open') { c.beginPath(); c.ellipse(mx, my, 18, 12, 0, 0, Math.PI * 2); c.fillStyle = '#3a1410'; c.fill(); }
+  else if (P.mouth === 'grin') { c.beginPath(); c.moveTo(mx - 24, my - 8); c.quadraticCurveTo(mx, my + 26, mx + 24, my - 8); c.closePath(); c.fillStyle = '#3a1410'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke(); }
+  else if (P.mouth === 'wavy') { c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(mx - 20 + i * 5, my + (i % 2 ? 3 : -3)); c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); }
+  else if (P.mouth === 'side') { c.beginPath(); c.moveTo(mx - 14, my); c.quadraticCurveTo(mx + 4, my + 4, mx + 16, my - 6); c.lineWidth = 6; c.strokeStyle = INK; c.lineCap = 'round'; c.stroke(); }
+  else { rr(c, mx - 16, my - 3, 32, 7, 3.5); c.fillStyle = INK; c.fill(); }
+  if (P.sweat) { const sy = (t * 40) % 30; c.beginPath(); c.moveTo(70, -40 - fy + sy); c.quadraticCurveTo(82, -18 - fy + sy, 70, -12 - fy + sy); c.quadraticCurveTo(58, -18 - fy + sy, 70, -40 - fy + sy); fillInk(c, '#bfe8ff', 2); }
+  // capacete dourado e crista (a crista balança com atraso)
   c.beginPath(); c.arc(0, 0, 90, Math.PI + 0.72, -0.72); c.closePath(); fillInk(c, lg(c, -80, -90, 80, -40, [[0, GOLD_L], [0.5, GOLD], [1, GOLD_D]]));
   c.save(); c.beginPath(); c.arc(0, 0, 90, Math.PI + 0.72, -0.72); c.closePath(); c.clip(); c.beginPath(); c.ellipse(-30, -70, 18, 34, -0.6, 0, Math.PI * 2); c.fillStyle = 'rgba(255,245,200,.45)'; c.fill(); c.restore();
   rr(c, -72, -66, 144, 18, 9); fillInk(c, lg(c, 0, -66, 0, -48, [[0, GOLD_L], [1, GOLD_D]]));
   for (const rx of [-48, -24, 0, 24, 48]) { c.beginPath(); c.arc(rx, -57, 3, 0, Math.PI * 2); c.fillStyle = GOLD_D; c.fill(); }
-  const cr = Math.sin(t * 6) * 0.04;
-  c.save(); c.translate(0, -80); c.rotate(cr);
+  c.save(); c.translate(0, -80); c.rotate(Math.sin(t * 6) * 0.04 - (P.tilt || 0) * 0.6 + (P.crest || 0));
   c.beginPath(); c.moveTo(-13, 6); c.lineTo(-24, -52); c.quadraticCurveTo(0, -84, 24, -52); c.lineTo(13, 6); c.closePath(); fillInk(c, lg(c, -24, 0, 24, 0, [[0, RED_L], [0.5, RED], [1, RED_D]]));
   for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * 4.5, 2); c.lineTo(i * 8.5, -58 + Math.abs(i) * 5); c.lineWidth = 2.5; c.strokeStyle = RED_D; c.stroke(); }
   c.restore();
   c.restore();
   c.restore();
 }
-// figurante em silhueta (fundo)
-function extra(c, x, y, s, col, t, k) {
-  c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = col;
-  const sw = Math.sin(t * 9 + k) * 0.5;
-  c.save(); c.translate(-14, -120); c.rotate(sw); rr(c, -9, 0, 18, 120, 9); c.fill(); c.restore();
-  c.save(); c.translate(14, -120); c.rotate(-sw); rr(c, -9, 0, 18, 120, 9); c.fill(); c.restore();
-  rr(c, -36, -250, 72, 140, 22); c.fill();
-  c.save(); c.translate(-36, -240); c.rotate(-0.6 - sw * 0.6); rr(c, -8, 0, 16, 100, 8); c.fill(); c.restore();
-  c.save(); c.translate(36, -240); c.rotate(0.6 + sw * 0.6); rr(c, -8, 0, 16, 100, 8); c.fill(); c.restore();
-  c.beginPath(); c.arc(0, -295, 44, 0, Math.PI * 2); c.fill();
+// figurante em silhueta (fundo), correndo com ciclo de passada
+function extra(c, x, y, s, col, t, k, dir = 1) {
+  c.save(); c.translate(x, y); c.scale(s * dir, s); c.fillStyle = col; c.strokeStyle = col; c.lineCap = 'round';
+  const ph = t * 10 + k * 2.1, bob = Math.abs(Math.sin(ph)) * 12;
+  c.translate(0, -bob); c.rotate(0.12);
+  for (const sd of [-1, 1]) { const a = Math.sin(ph) * sd * 0.7; const kx = Math.sin(a) * 60, ky = -130 + Math.cos(a) * 60; const fx = kx + Math.sin(a - 0.6 * (1 + sd * Math.cos(ph)) ) * 60, fy = ky + 60;
+    c.lineWidth = 20; c.beginPath(); c.moveTo(0, -130); c.lineTo(kx, ky); c.lineTo(fx, Math.min(fy, 0)); c.stroke(); }
+  rr(c, -34, -260, 68, 140, 22); c.fill();
+  for (const sd of [-1, 1]) { const a = -Math.sin(ph) * sd * 0.9; c.lineWidth = 15; c.beginPath(); c.moveTo(0, -240); const ex = Math.sin(a) * 50, ey = -240 + Math.cos(a) * 50; c.lineTo(ex, ey); c.lineTo(ex + Math.sin(a + 1.2) * 45, ey + Math.cos(a + 1.2) * 45 * -0.2 - 10); c.stroke(); }
+  c.beginPath(); c.arc(6, -300, 42, 0, Math.PI * 2); c.fill();
   c.restore();
 }
 
@@ -262,11 +289,11 @@ function choice(c, t) {
   };
   opt(560, 'A', 'arch', 'Se proteger sob o', 'arco da igreja', M.a1, false);
   opt(710, 'B', 'run', 'Correr para a', 'rua aberta', M.b1, true);
-  if (timer) { const left = M.rev1 - t, tot = M.rev1 - M.t1, x = X + Wd / 2, y = 870;
+  if (timer) { const left = M.rev1 - t, tot = M.rev1 - M.t1, x = 112, y = 900;
     c.beginPath(); c.arc(x, y, 64, 0, Math.PI * 2); c.fillStyle = 'rgba(8,13,14,.9)'; c.fill();
     c.beginPath(); c.arc(x, y, 54, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (left / tot)); c.lineWidth = 12; c.lineCap = 'round'; c.strokeStyle = left < 0.8 ? '#e0423a' : '#f4c24e'; c.stroke();
     T(c, String(Math.max(1, Math.ceil(left))), x, y + 3, 64); }
-  if (rev) T(c, 'B!', X + Wd / 2, 900, 120 * eob((t - M.rev1) / 0.2), '#4fe08a');
+  if (rev) T(c, 'B!', 120, 900, 120 * eob((t - M.rev1) / 0.2), '#4fe08a');
 }
 
 /* ---------- quadro ---------- */
@@ -276,26 +303,33 @@ function compositeHero(P, t, x, y, s, glow = 'rgba(130,235,205,.95)') {
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 18; ctx.globalAlpha = 0.0; ctx.drawImage(chC, 0, 0); ctx.restore();
 }
 function bgBlur(drawFn, blur = 3) { bg.clearRect(0, 0, W, H); drawFn(bg); ctx.save(); ctx.filter = `blur(${blur}px)`; ctx.drawImage(bgC, 0, 0); ctx.restore(); }
-const SCARED = { aL: [0.9, 1.6], aR: [0.9, 1.6], look: [0.3, -1], brow: 1, mouth: 'o', up: 1, sweat: 1 };
 function draw(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
   if (t < M.teto2) {
-    // 1. quadro 1: herói na igreja tremendo, pedras caindo dos lados
+    // 1. quadro 1: herói na igreja tremendo, pedras caindo dos lados; olha em volta, recua e se encolhe
     const [sx, sy] = shake(t, 9), z = 1 + t * 0.03;
     bgBlur(c => { church(c, t, sx * 0.5, sy * 0.5, 1.08); mist(c, t); }, 3);
     ctx.save(); ctx.translate(sx, sy); ctx.translate(W / 2, H); ctx.scale(z, z); ctx.translate(-W / 2, -H);
-    const wob = Math.sin(t * 14) * 0.03;
-    compositeHero({ ...SCARED, lean: wob, look: [0.3 * Math.sin(t * 5), -1] }, t, W / 2 - 20, 1400, 1.45);
+    const fl = bump(t, 0.95, 0.4), turn = holdSeq(t, [[0, -0.55], [0.32, 0.6], [0.8, -0.35], [1.45, 0.45]]), step = Math.sin(t * 7);
+    const cover = smooth(range(t, 0.85, 1.05)) * (1 - smooth(range(t, 1.4, 1.7)));
+    compositeHero({
+      hL: [lerp(-158, -96, cover) + Math.sin(t * 7) * 8, lerp(-468, -520, cover) + Math.sin(t * 7 - 0.6) * 10],
+      hR: [lerp(158, 96, cover) + Math.sin(t * 7 + 1.3) * 8, lerp(-468, -520, cover) + Math.sin(t * 7 + 0.7) * 10],
+      fL: [0, Math.max(0, step) * 16], fR: [0, Math.max(0, -step) * 16], drop: 8 + Math.abs(step) * 5 + fl * 26, sq: -0.05 * fl,
+      lean: Math.sin(t * 3.5) * 0.025, turn, tilt: -turn * 0.1, look: [turn * 0.7, -1], brow: 1 + fl * 0.3, mouth: 'o', up: 1 - fl,
+      blink: Math.max(blinkAt(t, [0.5]), fl > 0.3 ? 1 : 0), sweat: 1, cape: 1.3 }, t, W / 2 - 20, 1400, 1.45);
     ctx.restore();
     stones(ctx, t, 6, [40, 200, 1400], 1.2); stones(ctx, t + 0.4, 5, [460, 640, 1400], 1.2);
     specks(ctx, t, 60); vignette(ctx);
     hookQ(ctx, t);
   } else if (t < M.data) {
-    // 2. close no rosto olhando o teto rachar
-    const tl = t - M.teto2, [sx, sy] = shake(t, 12);
+    // 2. close no rosto: os olhos saltam de um lado ao outro, engole seco
+    const tl = t - M.teto2, [sx, sy] = shake(t, 12), g = bump(tl, 0.72, 0.32);
     bgBlur(c => { church(c, t, sx, sy - 120, 1.4); mist(c, t); }, 6);
     ctx.save(); ctx.translate(sx * 1.5, sy * 1.5);
-    compositeHero({ ...SCARED, aL: [0.15, 0.1], aR: [0.15, 0.1], look: [0, -1], brow: 1.2, mouth: 'wavy' }, t, W / 2 - 20, 2200 - tl * 40, 2.6);
+    compositeHero({ drop: g * 12, tilt: Math.sin(tl * 7) * 0.05, turn: holdSeq(tl, [[0, -0.3], [0.3, 0.35], [0.66, -0.2]]) ,
+      look: [holdSeq(tl, [[0, -0.9], [0.3, 0.9], [0.66, -0.6]], 0.08), -1], brow: 1.2, mouth: g > 0.2 ? 'line' : 'wavy', up: 1, blink: blinkAt(tl, [0.5]), sweat: 1 },
+      t, W / 2 - 20, 2200 - tl * 40, 2.6);
     ctx.restore();
     stones(ctx, t, 4, [0, 700, 1450], 1.6); specks(ctx, t, 80, 0.9); vignette(ctx, 0.8);
     hookQ(ctx, t, clamp((M.data - 0.1 - t) / 0.25));
@@ -306,27 +340,49 @@ function draw(t) {
     mist(ctx, t, 0.8); specks(ctx, t, 40, 0.5); vignette(ctx, 0.7);
     tag(ctx, t, M.data + 0.05, M.chao - 0.05, 'LISBOA · 1755');
   } else if (t < M.L6) {
-    // 4. o chão não para de tremer: gente correndo atrás
-    const tl = t - M.chao, [sx, sy] = shake(t, 16);
-    bgBlur(c => { church(c, t, sx * 0.6, sy * 0.6, 1.0); for (let i = 0; i < 5; i++) { const x = fract(R(i, 7) + tl * (0.25 + R(i, 8) * 0.2) * (i % 2 ? 1 : -1)) * 900 - 90; extra(c, x, 1010, 0.8, '#0a1210', t, i); } mist(c, t); }, 4);
+    // 4. o chão não para de tremer: ele cambaleia, braços abertos para se equilibrar; gente correndo atrás
+    const tl = t - M.chao, [sx, sy] = shake(t, 16), sw = Math.sin(tl * 5.5), lag = Math.sin(tl * 5.5 - 0.7), st = tl * 11;
+    bgBlur(c => { church(c, t, sx * 0.6, sy * 0.6, 1.0); for (let i = 0; i < 5; i++) { const dir = i % 2 ? 1 : -1; const x = fract(R(i, 7) + tl * (0.25 + R(i, 8) * 0.2) * dir) * 900 - 90; extra(c, x, 1010, 0.8, '#0a1210', t, i, dir); } mist(c, t); }, 4);
     ctx.save(); ctx.translate(sx, sy);
-    const wob = Math.sin(t * 13) * 0.06;
-    compositeHero({ aL: [1.3 + wob * 3, 0.5], aR: [1.3 - wob * 3, 0.5], look: [Math.sin(t * 4), -0.2], brow: 1, mouth: 'open', sweat: 1, lean: wob }, t, W / 2 - 20, 1230, 1.05);
+    compositeHero({
+      hL: [-196 + Math.sin(tl * 9) * 30, -330 + Math.sin(tl * 9 + 1) * 46], hR: [196 + Math.sin(tl * 9 + 2) * 30, -330 + Math.sin(tl * 9 + 3) * 46],
+      fL: [-sw * 16, Math.max(0, Math.sin(st)) * 24], fR: [-sw * 16, Math.max(0, -Math.sin(st)) * 24], drop: 9 + Math.abs(Math.sin(st)) * 6,
+      lean: sw * 0.09, tilt: -lag * 0.14, turn: Math.sin(tl * 3) * 0.5, look: [Math.sin(tl * 3) * 0.8, -0.2], brow: 1, mouth: 'open', sweat: 1, cape: 1.6,
+      blink: blinkAt(tl, [1.1]) }, t, W / 2 - 20 + sw * 10, 1230, 1.05);
     ctx.restore();
     stones(ctx, t, 5, [20, 700, 1400], 0.9); specks(ctx, t, 60); vignette(ctx);
     tag(ctx, t, M.chao + 0.05, M.L6 - 0.05, 'TERREMOTO', '#ff6a5a');
   } else {
-    // 5. escolha 1 no painel de missão, herói pensando
-    const tl = t - M.L6, [sx, sy] = shake(t, t < M.rev1 ? 3 : 10);
+    // 5. escolha 1 no painel de missão: mão no queixo, olha cada opção, bate o pé no cronômetro, pula na revelação
+    const tl = t - M.L6, rev = t >= M.rev1, tr = t - M.rev1, [sx, sy] = shake(t, rev ? 10 : 3);
     bgBlur(c => { church(c, t, sx, sy, 1.12 + tl * 0.01); mist(c, t); }, 7);
     ctx.save(); ctx.fillStyle = 'rgba(4,8,8,.35)'; ctx.fillRect(0, 0, W, H); ctx.restore();
-    const side = Math.sin(t * 5) > 0 ? 1 : -1, rev = t >= M.rev1;
-    compositeHero(rev ? { aL: [0.3, 0.2], aR: [2.6, 0.4], look: [0, 0], brow: -0.3, mouth: 'grin' } : { aL: [0.25, 0.2], aR: [0.5, 2.3], look: [0.8 * side, -0.4], brow: 0.6, mouth: 'line', sweat: t > M.t1 ? 1 : 0 }, t, W / 2 - 20, 1600, 1.15);
+    let P, yoff = 0;
+    if (!rev) {
+      const chin = ease(range(t, M.a1 - 0.45, M.a1 + 0.05)), timer = t >= M.t1;
+      const side = timer ? holdSeq(t, [[M.t1, 0], [M.t1 + 0.1, -1], [M.t1 + 0.55, 1], [M.t1 + 1.0, -1], [M.t1 + 1.45, 1], [M.t1 + 1.9, -1], [M.t1 + 2.35, 1]], 0.1)
+        : holdSeq(t, [[M.L6, 0], [M.a1, -1], [M.b1, 1]], 0.25);
+      const tap = timer ? Math.max(0, Math.sin(t * 12)) : 0;
+      P = { hL: [-104 + Math.sin(t * 1.8) * 4, -184 + drop0(t)], hR: [lerp(104, 30, chin) + Math.sin(t * 3) * 3 * chin, lerp(-184, -398, chin) + Math.sin(t * 6) * 3 * chin], elbIn: 0,
+        fL: [0, tap * 14], fR: [0, 0], drop: 4 + Math.sin(t * 1.8) * 3, lean: Math.sin(t * 0.9) * 0.02 + side * 0.015,
+        tilt: side * 0.12, turn: side * 0.45, look: [side * 0.8, -0.7], brow: timer ? 0.9 : 0.5, browUp: side > 0.5 ? 1 : side < -0.5 ? -1 : 0,
+        mouth: timer ? 'side' : 'line', blink: blinkAt(t, [8.05, 9.9, 11.6, 13.4, 14.7]), sweat: timer ? 1 : 0 };
+    } else {
+      const ant = range(tr, 0, 0.12), air = range(tr, 0.12, 0.62), land = bump(tr, 0.62, 0.22);
+      yoff = -170 * Math.sin(Math.PI * air) * (tr < 0.62 ? 1 : 0);
+      const pump = ease(range(tr, 0.06, 0.22));
+      P = { hL: [-150, -260], hR: [lerp(104, 112, pump), lerp(-184, -610, pump) + (tr > 0.75 ? Math.sin((tr - 0.75) * 14) * 16 : 0)],
+        fL: [0, tr > 0.12 && tr < 0.62 ? 26 : 0], fR: [0, tr > 0.12 && tr < 0.62 ? 10 : 0],
+        drop: 30 * (tr < 0.12 ? ease(ant) : 0) + 26 * land, sq: tr < 0.12 ? -0.07 * ant : (tr < 0.35 ? 0.08 * (1 - range(tr, 0.12, 0.35)) : -0.08 * land),
+        crest: 0.3 * bump(tr, 0.12, 0.55), look: [0, -0.3], brow: -0.3, mouth: 'grin', blink: blinkAt(tr, [1.0]), cape: 2 };
+    }
+    compositeHero(P, t, W / 2 - 20, 1480 + yoff, 1.0);
     choice(ctx, t); specks(ctx, t, 40, 0.5); vignette(ctx, 0.6);
-    if (rev) { const f = 1 - clamp((t - M.rev1) / 0.3); ctx.fillStyle = `rgba(120,255,160,${0.35 * f})`; ctx.fillRect(0, 0, W, H); }
+    if (rev) { const f = 1 - clamp(tr / 0.3); ctx.fillStyle = `rgba(120,255,160,${0.35 * f})`; ctx.fillRect(0, 0, W, H); }
   }
   if (!(t >= M.a1 - 0.05)) caption(ctx, t);
 }
+const drop0 = (t) => Math.sin(t * 1.8) * 3;
 window.draw = draw; window.DUR = DUR;
 window.ready = document.fonts.load('800 50px RC').then(() => document.fonts.load('700 50px RC')).then(() => true);
 let t0 = null; function loop(ts) { if (t0 === null) t0 = ts; draw(((ts - t0) / 1000) % DUR); requestAnimationFrame(loop); }
