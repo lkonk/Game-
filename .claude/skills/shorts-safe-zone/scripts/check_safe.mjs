@@ -2,7 +2,9 @@
 // Checks a vertical short against the Shorts/TikTok safe zone.
 // Opens the page at each given second, draws the forbidden zones (red) and the content box (green dashes)
 // over the 9:16 frame, and saves a contact sheet.
-// Usage: node check_safe.mjs <page.html> <out-sheet.jpg> <t1> <t2> ...
+// Usage: node check_safe.mjs [--preset default|central] <page.html> <out-sheet.jpg> <t1> <t2> ...
+//   default: free top 20% (y<384), bottom 25% (y>1440), right 15% (x>918); content box x 54-888, y 408-1416
+//   central: free y<320, y>1350, x>880; content box x 90-870, y 330-1340
 // The page must accept "#t=<seconds>p" (opens paused at that time), as every short in shorts/ does.
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
@@ -17,7 +19,14 @@ function loadPlaywright(){
   for (const t of ['playwright', path.resolve(HERE, '../../../vendor/claude-animation-skills/kit/node_modules/playwright')]){ try { return require(t); } catch {} }
   console.error('Playwright not found.'); process.exit(1);
 }
-const [page, out, ...times] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const pi = argv.indexOf('--preset'); const preset = pi >= 0 ? argv.splice(pi, 2)[1] : 'default';
+const PRESETS = {
+  default:{top:384, bottom:1440, right:918, box:[54, 408, 888, 1416]},
+  central:{top:320, bottom:1350, right:880, box:[90, 330, 870, 1340]},
+};
+const Z = PRESETS[preset]; if (!Z){ console.error('unknown preset: ' + preset); process.exit(1); }
+const [page, out, ...times] = argv;
 if (!page || !out || !times.length){ console.error('usage: node check_safe.mjs <page.html> <out.jpg> <t1> <t2> ...'); process.exit(1); }
 
 const localGsap = [process.env.GSAP_JS, path.resolve(HERE, '../../../vendor/claude-animation-skills/kit/vendor/gsap.min.js')].find(p => p && fs.existsSync(p));
@@ -37,7 +46,7 @@ for (const [i, t] of times.entries()){
   await tab.goto('about:blank');
   await tab.goto(pathToFileURL(path.resolve(page)).href + `#t=${t}p`);
   await tab.waitForTimeout(1800);
-  await tab.evaluate(label => {
+  await tab.evaluate(([label, Z]) => {
     // the 9:16 frame: #box (SVG/DOM shorts), else #stage, else the largest canvas
     const area = e => { const b = e.getBoundingClientRect(); return b.width * b.height; };
     const el = document.querySelector('#box') || document.querySelector('#stage') || [...document.querySelectorAll('canvas')].sort((a, b) => area(b) - area(a))[0];
@@ -45,14 +54,14 @@ for (const [i, t] of times.entries()){
     const o = document.createElement('div');
     o.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;pointer-events:none;z-index:99999`;
     const z = (x, y, w, h, css) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * k}px;top:${y * k}px;width:${w * k}px;height:${h * k}px;${css}`; o.append(d); };
-    z(0, 0, 1080, 384, 'background:rgba(255,0,60,.3)');
-    z(0, 1440, 1080, 480, 'background:rgba(255,0,60,.3)');
-    z(918, 384, 162, 1056, 'background:rgba(255,0,60,.3)');
-    z(54, 408, 834, 1008, 'border:2px dashed #3ddc84;box-sizing:border-box');
+    z(0, 0, 1080, Z.top, 'background:rgba(255,0,60,.3)');
+    z(0, Z.bottom, 1080, 1920 - Z.bottom, 'background:rgba(255,0,60,.3)');
+    z(Z.right, Z.top, 1080 - Z.right, Z.bottom - Z.top, 'background:rgba(255,0,60,.3)');
+    const [bl, bt, br, bb] = Z.box; z(bl, bt, br - bl, bb - bt, 'border:2px dashed #3ddc84;box-sizing:border-box');
     const tag = document.createElement('div'); tag.textContent = label;
     tag.style.cssText = 'position:absolute;left:6px;top:6px;font:700 16px monospace;color:#fff;background:#000a;padding:2px 6px';
     o.append(tag); document.body.append(o);
-  }, `${t}s`);
+  }, [`${t}s · ${preset}`, Z]);
   const f = path.join(tmp, `s${String(i).padStart(3, '0')}.png`);
   await tab.screenshot({ path: f }); shots.push(f);
 }

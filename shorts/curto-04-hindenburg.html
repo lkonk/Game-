@@ -39,10 +39,23 @@ const cv = document.getElementById('c');
 let ctx = cv.getContext('2d');
 const W = 1080, H = 1920;
 /* zona segura: 20% topo, 25% base, 15% direita livres */
-const SAFE = {l:0, r:918, t:384, b:1440};             // fora disto: botões do Shorts/TikTok
-const BOX = {l:54, r:888, t:408, b:1416}, CX = (BOX.l + BOX.r) / 2; // caixa de conteúdo, com folga das bordas
+const SAFE = {l:0, r:880, t:320, b:1350};             // fora disto: botões do Shorts/TikTok (y<320, y>1350, x>880 livres)
+const BOX = {l:90, r:870, t:330, b:1340}, CX = (BOX.l + BOX.r) / 2; // Safe Zone central: textos, cartões e cronômetros
+const HBOX = {l:100, r:860, t:342, b:1328};            // personagens (dentro da câmera com zoom de 2%)
+const FLOOR = 1328;                                    // piso / areia onde os personagens pisam
 const TEXT_K = .82;                                    // escala geral dos textos
 const DUR = 71.6;
+const LANG = 'pt';
+const STR = {
+  pt:{start:'INICIAR', load:'CARREGAR ÁUDIO (.MP3)', sec34:'34 SEGUNDOS', date:'6 DE MAIO DE 1937', largest:'O MAIOR DIRIGÍVEL', vol:'200.000 m³', h2:'HIDROGÊNIO', flam:'INFLAMÁVEL!',
+      place:'LAKEHURST · NOVA JERSEY', spark:'FAÍSCA', panic:'PÂNICO!', d1:'PRIMEIRA DECISÃO', fireBack:'O FOGO COMEÇOU LÁ ATRÁS', d2:'SEGUNDA DECISÃO',
+      aCenter:['CENTRO DO SALÃO'], bWindows:['JANELAS DO CONVÉS'], aJump:['PULAR NA', 'AREIA FOFA'], bWait:['ESPERAR', 'TOCAR O SOLO'], choose:'ESCOLHA AGORA!',
+      dead:'36 MORTOS', surv:'62 SOBREVIVERAM', youSurv:'VOCÊ SOBREVIVEU AO HINDENBURG'},
+  en:{start:'START', load:'LOAD AUDIO (.MP3)', sec34:'34 SECONDS', date:'MAY 6, 1937', largest:'THE LARGEST AIRSHIP', vol:'200,000 m³', h2:'HYDROGEN', flam:'FLAMMABLE!',
+      place:'LAKEHURST · NEW JERSEY', spark:'SPARK', panic:'PANIC!', d1:'FIRST DECISION', fireBack:'THE FIRE STARTED AT THE BACK', d2:'SECOND DECISION',
+      aCenter:['CENTER OF', 'THE LOUNGE'], bWindows:['PROMENADE', 'WINDOWS'], aJump:['JUMP INTO', 'THE SOFT SAND'], bWait:['WAIT TO', 'TOUCH DOWN'], choose:'CHOOSE NOW!',
+      dead:'36 DEAD', surv:'62 SURVIVED', youSurv:'YOU SURVIVED THE HINDENBURG'},
+}[LANG];
 
 /* ---------- utilidades ---------- */
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -94,8 +107,8 @@ function mixPose(a, b, p){ const o = {}; for (const k in a) o[k] = a[k].map((pt,
 function poly(pts){ ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
 function hero(x, y, s, o = {}){
   if (o.safe !== false){ // cabe inteiro na caixa: da crista (≈790) aos pés, capa (≈235) para os lados
-    y = Math.min(y, BOX.b); if (y - 790 * s < BOX.t) s = (y - BOX.t) / 790;
-    x = clamp(x, BOX.l + 235 * s, BOX.r - 235 * s);
+    y = Math.min(y, HBOX.b); if (y - 790 * s < HBOX.t) s = (y - HBOX.t) / 790;
+    x = clamp(x, HBOX.l + 235 * s, HBOX.r - 235 * s);
   }
   const t = o.t || 0, pose = o.pose || POSE.stand, back = !!o.back, flip = o.flip ? -1 : 1;
   ctx.save(); ctx.translate(x, y); ctx.scale(s * flip, s);
@@ -276,41 +289,89 @@ function tower(x, base, top, glow = 0){
   ctx.stroke(); paper(new Path2D(`M${x - 50},${top} h100 v-30 h-100Z M${x - 8},${top - 30} v-60 h16 v60Z`), c, 6);
 }
 
-/* ---------- interior do convés ---------- */
-function deck(t, tilt, fireL, o = {}){
-  ctx.save(); ctx.translate(540, 1100); ctx.rotate(-tilt); ctx.translate(-540, -1100);
-  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a1a10'); g.addColorStop(1, '#120b07'); ctx.fillStyle = g; ctx.fillRect(-300, -300, W + 600, H + 600);
-  // janelas inclinadas abertas (lado direito)
-  for (let i = 0; i < 4; i++){
-    const x = 640 + i * 150, y = 760 + i * 18;
-    const wp = jagPoly([[x, y], [x + 120, y - 30], [x + 130, y + 300], [x + 10, y + 330]], 4, i * 11);
-    const og = ctx.createLinearGradient(x, y, x, y + 330); og.addColorStop(0, '#0d1530'); og.addColorStop(1, `rgb(${120 + fireL * 120 | 0},${50 + fireL * 40 | 0},20)`);
-    paper(wp, og, 8);
-    ctx.strokeStyle = '#c99a4a'; ctx.lineWidth = 6; ctx.stroke(wp);
-  }
-  // vigas do teto
-  ctx.strokeStyle = '#8a8f96'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(-300, 520); ctx.lineTo(1400, 470); ctx.moveTo(-300, 620); ctx.lineTo(1400, 570);
-  for (let i = 0; i < 14; i++){ ctx.moveTo(-300 + i * 130, 520 - i * 3.8); ctx.lineTo(-235 + i * 130, 620 - i * 3.8); } ctx.stroke();
-  // piso
-  paper(jagPoly([[-300, 1420], [1400, 1380], [1400, H + 300], [-300, H + 300]], 6, 21), '#4a2e18', 10);
-  ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 4; ctx.beginPath(); for (let i = 0; i < 12; i++){ ctx.moveTo(-300 + i * 150, 1420 - i * 3.5); ctx.lineTo(-500 + i * 200, H + 300); } ctx.stroke();
-  // mesas do salão (centro-esquerda)
-  for (const [x, y] of [[180, 1400], [430, 1395]]){ paper(new Path2D(`M${x - 110},${y - 120} h220 v18 h-220Z`), '#efe6d4', 6); ctx.fillStyle = '#2a1a08'; ctx.fillRect(x - 8, y - 102, 16, 102); }
+/* ---------- interior do convés (vista frontal: salão à esquerda, janelas inclinadas à direita) ---------- */
+const WINS = [[520, 640, 170], [712, 640, 170]];         // x, topo, largura das janelas
+function winPoly(x, y, w){ return [[x + 18, y], [x + w - 18, y], [x + w + 18, 1040], [x - 18, 1040]]; }
+function windowView(pts, t, o = {}){
+  const p = jagPoly(pts, 3, 77); ctx.save(); ctx.clip(p);
+  const x0 = pts[3][0] - 10, y0 = pts[0][1], y1 = pts[2][1];
+  const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#0a1024'); g.addColorStop(.7, '#1f1c36'); g.addColorStop(1, '#30233a');
+  ctx.fillStyle = g; ctx.fillRect(x0, y0 - 10, 260, y1 - y0 + 20);
+  for (let i = 0; i < 4; i++) paper(blob(x0 + ((i * 90 + t * 14) % 300) - 40, y0 + 70 + i * 45, 70, 26, 7, i * 5 + 3), '#161b30', 4, .3);
+  ctx.fillStyle = 'rgba(255,210,140,.85)'; for (let i = 0; i < 12; i++) ctx.fillRect(x0 + hash(i, 8 + pts[0][0]) * 230, y1 - 70 + hash(i, 9) * 55, 4, 4);   // luzes de Lakehurst lá embaixo
+  let fl = 0; for (const lt of LIGHTNING) fl = Math.max(fl, pulse(t, lt, lt + .18));
+  if (fl) { ctx.fillStyle = `rgba(200,220,255,${fl * .45})`; ctx.fillRect(x0, y0 - 10, 260, y1 - y0 + 20); }
+  if (o.glow){ ctx.fillStyle = `rgba(255,120,30,${o.glow * .7})`; ctx.fillRect(x0, y0 - 10, 260, y1 - y0 + 20); }
+  if (o.spark) blueSpark(pts[0][0] + 50, y0 + 80, t, .7);
+  ctx.restore();
+  ctx.strokeStyle = '#b9bec5'; ctx.lineWidth = 10; ctx.stroke(p);
+  ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo((pts[0][0] + pts[1][0]) / 2, y0); ctx.lineTo((pts[2][0] + pts[3][0]) / 2, y1); ctx.stroke();
+}
+function deck2(t, o = {}){ // o: tilt, fireL, glow, spark, extra()
+  const tilt = o.tilt || 0, fireL = o.fireL || 0;
+  ctx.save(); ctx.translate(480, 1100); ctx.rotate(-tilt); ctx.translate(-480, -1100);
+  const g = ctx.createLinearGradient(0, 300, 0, 1400); g.addColorStop(0, '#3a2818'); g.addColorStop(1, '#22160d'); ctx.fillStyle = g; ctx.fillRect(-300, -300, W + 600, H + 600);
+  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 4; ctx.beginPath(); for (let x = -300; x < W + 300; x += 120){ ctx.moveTo(x, 300); ctx.lineTo(x, FLOOR); } ctx.stroke();
+  ctx.fillStyle = '#c9a24a'; ctx.fillRect(-300, 580, W + 600, 10); ctx.fillRect(-300, 1100, W + 600, 8);
+  // vigas do teto (alumínio)
+  ctx.strokeStyle = '#8a8f96'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(-300, 430); ctx.lineTo(1400, 430); ctx.moveTo(-300, 520); ctx.lineTo(1400, 520);
+  for (let i = 0; i < 14; i++){ ctx.moveTo(-300 + i * 130, 430); ctx.lineTo(-235 + i * 130, 520); } ctx.stroke();
+  // salão: quadro com o mapa da rota e arandelas
+  paper(new Path2D('M150,660 h300 v220 h-300Z'), '#c9a24a', 8); ctx.fillStyle = '#16212e'; ctx.fillRect(164, 674, 272, 192);
+  ctx.strokeStyle = '#7fd8ff'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(190, 820); ctx.quadraticCurveTo(300, 690, 410, 760); ctx.stroke(); ctx.setLineDash([]);
+  for (const x of [120, 480]){ const lg = ctx.createRadialGradient(x, 640, 4, x, 640, 90); lg.addColorStop(0, 'rgba(255,220,150,.6)'); lg.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = lg; ctx.fillRect(x - 90, 550, 180, 180); }
+  for (const [x, y, w] of WINS) windowView(winPoly(x, y, w), t, o);
+  ctx.strokeStyle = '#c9ccd2'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(490, 1075); ctx.lineTo(940, 1075); for (let x = 500; x < 940; x += 70){ ctx.moveTo(x, 1075); ctx.lineTo(x, FLOOR); } ctx.stroke();
+  // piso (carpete)
+  paper(jagPoly([[-300, FLOOR], [1400, FLOOR], [1400, H + 300], [-300, H + 300]], 6, 21), '#3a1611', 10);
+  ctx.strokeStyle = 'rgba(201,162,74,.35)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-300, FLOOR + 40); ctx.lineTo(1400, FLOOR + 40); ctx.stroke();
+  // mesas do salão
+  for (const x of [190, 400]){ paper(new Path2D(`M${x - 85},${FLOOR - 112} h170 v16 h-170Z`), '#efe6d4', 6); ctx.fillStyle = '#2a1a08'; ctx.fillRect(x - 7, FLOOR - 96, 14, 96); }
   // fogo vindo de trás (esquerda)
   if (fireL > 0){ const fg = ctx.createLinearGradient(-300, 0, 600, 0); fg.addColorStop(0, `rgba(255,110,30,${fireL * .85})`); fg.addColorStop(1, 'rgba(255,110,30,0)'); ctx.fillStyle = fg; ctx.fillRect(-300, -300, 900, H + 600);
-    for (let i = 0; i < 5; i++) flame(-40 + i * 50, 1420, 240 * fireL + hash(i) * 120, 70, t, i + 3); }
-  if (o.drawExtra) o.drawExtra();
+    for (let i = 0; i < 5; i++) flame(-60 + i * 45, FLOOR, 240 * fireL + hash(i) * 120, 70, t, i + 3); }
+  if (o.glow){ ctx.fillStyle = `rgba(255,120,30,${o.glow * .22})`; ctx.fillRect(-300, -300, W + 600, H + 600); }
+  if (o.extra) o.extra();
   ctx.restore();
 }
-function beams(t, p){ // vigas de alumínio derretendo sobre o centro do salão
-  for (let i = 0; i < 4; i++){
-    const x0 = 120 + i * 120, fall = eOut(clamp(p * 1.4 - i * .12)), ang = .2 + fall * (1 + i * .25) * (i % 2 ? -1 : 1);
-    ctx.save(); ctx.translate(x0, 560 + fall * 640); ctx.rotate(ang);
-    paper(new Path2D('M-180,-12 h360 v24 h-360Z'), '#9a9fa6', 8);
-    ctx.strokeStyle = '#6a6f76'; ctx.lineWidth = 4; ctx.beginPath(); for (let k = -170; k < 170; k += 34){ ctx.moveTo(k, -12); ctx.lineTo(k + 17, 12); } ctx.stroke();
-    const hg = ctx.createLinearGradient(-180, 0, 180, 0); hg.addColorStop(0, 'rgba(255,140,40,.9)'); hg.addColorStop(.3, 'rgba(255,140,40,0)'); ctx.fillStyle = hg; ctx.fillRect(-180, -12, 360, 24);
+function beams(t, p, o = {}){ // vigas de alumínio derretendo e caindo
+  const n = o.n || 4, x0 = o.x0 ?? 130, dx = o.dx ?? 105, top = o.top ?? 500, floor = o.floor ?? 1250;
+  for (let i = 0; i < n; i++){
+    const fall = eOut(clamp(p * 1.4 - i * .12)), ang = .2 + fall * (1 + i * .25) * (i % 2 ? -1 : 1);
+    ctx.save(); ctx.translate(x0 + i * dx, top + fall * (floor - top)); ctx.rotate(ang);
+    paper(new Path2D('M-150,-11 h300 v22 h-300Z'), '#9a9fa6', 8);
+    ctx.strokeStyle = '#6a6f76'; ctx.lineWidth = 4; ctx.beginPath(); for (let k = -140; k < 140; k += 30){ ctx.moveTo(k, -11); ctx.lineTo(k + 15, 11); } ctx.stroke();
+    const hg = ctx.createLinearGradient(-150, 0, 150, 0); hg.addColorStop(0, 'rgba(255,140,40,.9)'); hg.addColorStop(.3, 'rgba(255,140,40,0)'); ctx.fillStyle = hg; ctx.fillRect(-150, -11, 300, 22);
     ctx.restore();
   }
+}
+/* ---------- vista da borda da janela aberta do convés (segunda decisão) ---------- */
+const EDGE = {px:480, py:900, floor:1150};
+function rotPt(x, y, a){ const dx = x - EDGE.px, dy = y - EDGE.py, c = Math.cos(-a), s = Math.sin(-a); return [EDGE.px + dx * c - dy * s, EDGE.py + dx * s + dy * c]; }
+function edgeView(t, o){ // o: tilt, gy (linha da areia), extra() (quem está dentro)
+  const F = EDGE.floor;
+  sky(t, {glow:.9, gx:640, gy:520}); rain(t, .15);
+  ground(t, .9, o.gy); tower(820, o.gy, o.gy - 380, .9);
+  smoke(t, 700, 380, 16, {seed:41, w:520, rise:520, wind:-380, r0:60, r1:220, life:4.2, a:1});
+  ctx.save(); ctx.translate(EDGE.px, EDGE.py); ctx.rotate(-o.tilt); ctx.translate(-EDGE.px, -EDGE.py);
+  // o casco em chamas logo acima
+  paper(jagPoly([[-300, -400], [1400, -400], [1400, 170], [-300, 250]], 10, 51), '#1c120c', 10);
+  ctx.strokeStyle = 'rgba(255,179,90,.75)'; ctx.lineWidth = 4; ctx.beginPath(); for (let x = -300; x < 1400; x += 90){ ctx.moveTo(x, -400); ctx.lineTo(x + 45, 230 - (x + 300) * .047); } ctx.stroke();
+  for (let i = 0; i < 9; i++) flame(-100 + i * 160, 236 - i * 9, 150 + hash(i, 4) * 120, 70, t, i + 20);
+  // parede interior iluminada pelo fogo + moldura inclinada da janela aberta
+  paper(jagPoly([[-300, 250], [450, 236], [492, F], [-300, F]], 6, 61), '#2a1a10', 10);
+  const ig = ctx.createLinearGradient(470, 0, -300, 0); ig.addColorStop(0, 'rgba(255,120,30,.35)'); ig.addColorStop(1, 'rgba(255,120,30,.05)'); ctx.fillStyle = ig; ctx.fill(jagPoly([[-300, 250], [450, 236], [492, F], [-300, F]], 6, 61));
+  ctx.strokeStyle = '#b9bec5'; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(450, 236); ctx.lineTo(492, F); ctx.stroke();
+  // piso do convés e o casco por baixo
+  paper(new Path2D(`M-300,${F} H500 V${F + 34} H-300Z`), '#9aa0a8', 8);
+  paper(jagPoly([[-300, F + 34], [500, F + 34], [420, F + 190], [-300, F + 250]], 6, 71), '#1c120c', 8);
+  if (o.extra) o.extra();
+  ctx.restore();
+}
+function cardBackdrop(a){ // escurece só a faixa dos cartões, sem tapar os personagens
+  if (a <= 0) return;
+  const g = ctx.createLinearGradient(0, 400, 0, 880); g.addColorStop(0, 'rgba(6,4,10,0)'); g.addColorStop(.15, `rgba(6,4,10,${.55 * a})`); g.addColorStop(.85, `rgba(6,4,10,${.55 * a})`); g.addColorStop(1, 'rgba(6,4,10,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 400, W, 480);
 }
 
 /* ---------- Pripyat / Reator 4 ---------- */
@@ -330,12 +391,12 @@ function pripyat(t){
   paper(new Path2D('M470,1400 V1150 L520,1110 H760 V1400Z'), '#14262e', 10);
   paper(new Path2D('M780,1400 V780 h50 V1400Z'), '#d8d2c6', 8);
   ctx.fillStyle = '#b8302a'; for (let k = 0; k < 6; k++) ctx.fillRect(780, 790 + k * 100, 50, 40);
-  paper(jagPoly([[-40, 1400], [1120, 1390], [1120, H + 40], [-40, H + 40]], 8, 31), '#081419', 10);
+  paper(jagPoly([[-40, FLOOR + 6], [1120, FLOOR], [1120, H + 40], [-40, H + 40]], 8, 31), '#081419', 10);
 }
 
 /* ---------- cartões, marcas e cronômetros ---------- */
-const CARD = {A:{x:74, y:590, w:760, h:180}, B:{x:74, y:1010, w:760, h:180}, cA:{x:74, y:560, w:350, h:128}, cB:{x:444, y:560, w:350, h:128}};
-const PILL = {x:74, y:795, w:790, h:190};
+const CARD = {A:{x:100, y:450, w:730, h:120}, B:{x:100, y:714, w:730, h:120}, cA:{x:100, y:450, w:355, h:110}, cB:{x:475, y:450, w:355, h:110}};
+const PILL = {x:100, y:582, w:730, h:120};
 function card(r, letter, lines, a, mark, mp){
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a; const s = lerp(.85, 1, eBack(a));
@@ -365,24 +426,26 @@ function card(r, letter, lines, a, mark, mp){
 function lerpRect(a, b, p){ return {x:lerp(a.x, b.x, p), y:lerp(a.y, b.y, p), w:lerp(a.w, b.w, p), h:lerp(a.h, b.h, p)}; }
 function choiceTimer(t, t0){ // 2 segundos: anel + barra + "ESCOLHA AGORA!"
   const a = prog(t, t0 - .15, t0 + .05) * (1 - prog(t, t0 + 2.05, t0 + 2.25)); if (a <= 0) return;
-  const rem = clamp(2 - (t - t0), 0, 2), cx = PILL.x + 105, cy = PILL.y + PILL.h / 2;
+  const rem = clamp(2 - (t - t0), 0, 2), r = PILL.h * .36, cx = PILL.x + PILL.h * .55, cy = PILL.y + PILL.h / 2;
   ctx.save(); ctx.globalAlpha = a;
-  const p = new Path2D(); p.roundRect(PILL.x, PILL.y, PILL.w, PILL.h, PILL.h / 2); paper(p, 'rgba(10,8,14,.88)', 8);
-  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(cx, cy, 66, 0, 6.283); ctx.stroke();
+  const p = new Path2D(); p.roundRect(PILL.x, PILL.y, PILL.w, PILL.h, PILL.h / 2); paper(p, 'rgba(10,8,14,.9)', 8);
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.stroke();
   const hot = rem < .7 ? '#e0262f' : '#ffb347';
-  ctx.shadowColor = hot; ctx.shadowBlur = 30; ctx.strokeStyle = hot; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(cx, cy, 66, -Math.PI / 2, -Math.PI / 2 + 6.283 * rem / 2); ctx.stroke();
-  ctx.fillStyle = '#efe4cf'; ctx.font = FONT(36); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(rem.toFixed(1).padStart(4, '0') + 's', cx, cy + 2);
+  ctx.shadowColor = hot; ctx.shadowBlur = 24; ctx.strokeStyle = hot; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 6.283 * rem / 2); ctx.stroke();
+  ctx.fillStyle = '#efe4cf'; ctx.font = FONT(Math.round(PILL.h * .22)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(rem.toFixed(1).padStart(4, '0') + 's', cx, cy + 2);
+  const tx0 = PILL.x + PILL.h * 1.15, tw = PILL.x + PILL.w - 34 - tx0;
+  let fs = Math.round(PILL.h * .3); ctx.font = FONT(fs); const mw = ctx.measureText(STR.choose).width; if (mw > tw){ fs = Math.floor(fs * tw / mw); ctx.font = FONT(fs); }
   const pul = 1 + Math.sin(t * 14) * .04;
-  ctx.save(); ctx.translate(PILL.x + 470, cy - 30); ctx.scale(pul, pul); ctx.fillStyle = hot; ctx.font = FONT(46); ctx.fillText('ESCOLHA AGORA!', 0, 0); ctx.restore();
-  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(PILL.x + 220, cy + 22, 500, 22);
-  ctx.shadowColor = hot; ctx.shadowBlur = 24; ctx.fillStyle = hot; ctx.fillRect(PILL.x + 220, cy + 22, 500 * rem / 2, 22);
+  ctx.save(); ctx.translate(tx0 + tw / 2, cy - PILL.h * .15); ctx.scale(pul, pul); ctx.fillStyle = hot; ctx.fillText(STR.choose, 0, 0); ctx.restore();
+  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(tx0, cy + PILL.h * .13, tw, PILL.h * .14);
+  ctx.shadowColor = hot; ctx.shadowBlur = 20; ctx.fillStyle = hot; ctx.fillRect(tx0, cy + PILL.h * .13, tw * rem / 2, PILL.h * .14);
   ctx.restore();
 }
 function bigTimer(t){ // 00:34 no canto superior seguro (começa no "pânico")
   const a = prog(t, 22.48, 22.7) * (1 - prog(t, 62.2, 62.36)); if (a <= 0) return;
-  const rem = clamp(34 - (t - 22.48), 0, 34), cx = BOX.l + 62, cy = BOX.t + 62, zero = rem <= 0;
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); const s = lerp(1.6, 1, eOut(prog(t, 22.48, 22.75))) * .8; ctx.scale(s, s);
+  const rem = clamp(34 - (t - 22.48), 0, 34), cx = BOX.l + 52, cy = BOX.t + 52, zero = rem <= 0;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); const s = lerp(1.6, 1, eOut(prog(t, 22.48, 22.75))) * .72; ctx.scale(s, s);
   const p = new Path2D(); p.arc(0, 0, 70, 0, 6.283); paper(p, '#0c0a10', 8);
   ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(0, 0, 58, 0, 6.283); ctx.stroke();
   const col = zero ? (Math.sin(t * 12) > 0 ? '#e0262f' : '#5a0c10') : rem < 10 ? '#e0262f' : '#ffb347';
@@ -394,24 +457,24 @@ function bigTimer(t){ // 00:34 no canto superior seguro (começa no "pânico")
 
 /* ---------- textos (sempre dentro da zona segura, centralizados nela) ---------- */
 const TEXTS = [
-  // [início, fim, y, tamanho, partes [[texto, cor]...], estilo]
+  // [início, fim, y, tamanho, partes [[texto, cor]...], estilo]  — tempos iguais ao áudio
   [0.00, 5.85, 862, 132, [['1937:', '#efe4cf']], 'thumb'],
-  [0.00, 5.85, 990, 104, [['34 SEGUNDOS', '#ff6a2a']], 'thumb'],
-  [6.06, 12.45, 560, 64, [['6 DE MAIO DE 1937', '#efe4cf']]],
+  [0.00, 5.85, 990, 104, [[STR.sec34, '#ff6a2a']], 'thumb'],
+  [6.06, 12.45, 560, 64, [[STR.date, '#efe4cf']]],
   [9.74, 12.45, 690, 112, [['HINDENBURG', '#d9dde3']]],
-  [10.76, 12.45, 1330, 54, [['O MAIOR DIRIGÍVEL', '#ffcf70']]],
-  [13.36, 17.40, 560, 104, [['200.000 m³', '#7fd8ff']]],
-  [15.40, 17.40, 1230, 78, [['HIDROGÊNIO', '#efe4cf']]],
-  [16.70, 17.40, 1345, 92, [['INFLAMÁVEL!', '#e0262f']]],
-  [19.40, 24.05, 1340, 46, [['LAKEHURST · NOVA JERSEY', '#cfd8e6']]],
-  [20.48, 22.40, 600, 84, [['FAÍSCA', '#8fe0ff']]],
-  [22.62, 24.05, 640, 140, [['PÂNICO!', '#e0262f']]],
-  [24.18, 27.70, 580, 80, [['PRIMEIRA DECISÃO', '#ffcf70']]],
-  [25.52, 27.70, 700, 52, [['O FOGO COMEÇOU LÁ ATRÁS', '#efe4cf']]],
-  [46.59, 47.80, 580, 80, [['SEGUNDA DECISÃO', '#ffcf70']]],
-  [62.58, 65.70, 860, 136, [['36 MORTOS', '#e0262f']]],
-  [64.10, 65.70, 1000, 84, [['62 SOBREVIVERAM', '#efe4cf']]],
-  [65.92, 69.00, 600, 44, [['VOCÊ SOBREVIVEU AO HINDENBURG', '#cfe9f2']]],
+  [10.76, 12.45, 1290, 54, [[STR.largest, '#ffcf70']]],
+  [13.36, 17.40, 560, 104, [[STR.vol, '#7fd8ff']]],
+  [15.40, 17.40, 1180, 78, [[STR.h2, '#efe4cf']]],
+  [16.70, 17.40, 1285, 92, [[STR.flam, '#e0262f']]],
+  [19.40, 22.40, 1300, 46, [[STR.place, '#cfd8e6']]],
+  [20.48, 22.40, 600, 84, [[STR.spark, '#8fe0ff']]],
+  [22.62, 24.05, 640, 140, [[STR.panic, '#e0262f']]],
+  [24.18, 27.70, 560, 80, [[STR.d1, '#ffcf70']]],
+  [25.52, 27.70, 680, 52, [[STR.fireBack, '#efe4cf']]],
+  [46.59, 47.80, 560, 80, [[STR.d2, '#ffcf70']]],
+  [62.58, 65.70, 860, 136, [[STR.dead, '#e0262f']]],
+  [64.10, 65.70, 1000, 84, [[STR.surv, '#efe4cf']]],
+  [65.92, 69.00, 600, 44, [[STR.youSurv, '#cfe9f2']]],
   [69.90, DUR + 1, 850, 124, [['1986:', '#efe4cf']]],
   [69.02, DUR + 1, 990, 124, [['CHERNOBYL?', '#7fd8ff']]],
 ];
@@ -444,22 +507,23 @@ function camShake(t){
 }
 
 /* ---------- cenas ---------- */
-const HERO_RIM = '#ff8a3d';
-function scene1(t){ // GANCHO / capa
-  const glow = prog(t, 4.0, 5.3);
-  sky(t, {glow:glow * .9, gx:700, gy:600});
-  rain(t, .28);
-  airship(600 + t * 3, 560, 1000, -.03, t, {spark:t > .25 ? 1 : 0, glow:.25 + glow * .75});
-  ground(t, .25 + glow * .6, 1425);
-  tower(800, 1425, 1080, .3 + glow * .5);
-  const og = ctx.createRadialGradient(560, 900, 50, 560, 900, 900); og.addColorStop(0, `rgba(255,110,30,${.18 + glow * .3})`); og.addColorStop(1, 'rgba(255,110,30,0)'); ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
-  hero(200, 1416, .56, {t, rim:HERO_RIM, rimA:.75, eyes:t < .25 ? .2 : (t > 4.1 ? 1.25 : 1), look:.6});
-  // relógio 00:34 acendendo
-  const ca = prog(t, 0, .35); if (ca > 0){ ctx.save(); ctx.globalAlpha = ca; const p = new Path2D(); p.roundRect(CX - 140, 662, 280, 96, 16); paper(p, '#0c0a10', 8);
-    ctx.shadowColor = '#ff5a2a'; ctx.shadowBlur = 24 * ca; ctx.fillStyle = '#ff7a3a'; ctx.font = FONT(64); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('00:34', CX, 712); ctx.restore(); }
-  if (glow > 0){ ctx.fillStyle = `rgba(255,140,40,${pulse(t, 5.0, 5.9) * .45})`; ctx.fillRect(0, 0, W, H); }
+const RUNP = t => mixPose(POSE.runA, POSE.runB, .5 + .5 * Math.sin(t * 22));
+function clock34(t){ // relógio 00:34 acendendo (gancho)
+  const ca = prog(t, 0, .35) * (1 - prog(t, 5.7, 5.9)); if (ca <= 0) return;
+  ctx.save(); ctx.globalAlpha = ca; const p = new Path2D(); p.roundRect(CX - 140, 662, 280, 96, 16); paper(p, '#0c0a10', 8);
+  ctx.shadowColor = '#ff5a2a'; ctx.shadowBlur = 24 * ca; ctx.fillStyle = '#ff7a3a'; ctx.font = FONT(64); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('00:34', CX, 712); ctx.restore();
 }
-function scene2(t){ // contexto do gás: exterior → raio-X
+function sceneIntro(t){ // 0–11 s: dentro do convés do Hindenburg (capa limpa de 0,5 a 3 s)
+  const flash = prog(t, 4.0, 5.3) * (1 - prog(t, 6.2, 7.5));
+  deck2(t, {glow:flash, spark:t > .25 && t < 6 ? 1 : 0, extra:() => {
+    figure(650, FLOOR, .34, {hat:true, color:'#2a2a33', eyes:t > 4.2 && t < 7 ? 1.3 : 1});
+    figure(800, FLOOR, .34, {dress:true, color:'#5a2a3a', eyes:t > 4.2 && t < 7 ? 1.3 : 1});
+    hero(250, FLOOR, .42, {t, rim:'#ff8a3d', rimA:.75, eyes:t < .25 ? .2 : (t > 4.1 && t < 7 ? 1.25 : 1), look:t < 6 ? .7 : Math.sin(t * 1.5) * .8});
+  }});
+  clock34(t);
+  if (flash > 0){ ctx.fillStyle = `rgba(255,140,40,${pulse(t, 5.0, 5.9) * .4})`; ctx.fillRect(0, 0, W, H); }
+}
+function scene2(t){ // 11–17,5 s: o dirigível por fora → raio-X
   const xr = eInOut(prog(t, 12.45, 12.95));
   if (xr < 1){
     sky(t, {glow:.12}); rain(t, .25);
@@ -470,86 +534,93 @@ function scene2(t){ // contexto do gás: exterior → raio-X
     ctx.save(); ctx.globalAlpha = xr;
     ctx.fillStyle = '#04101f'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(80,170,230,.12)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < W; i += 60){ ctx.moveTo(i, 0); ctx.lineTo(i, H); } for (let j = 0; j < H; j += 60){ ctx.moveTo(0, j); ctx.lineTo(W, j); } ctx.stroke();
-    airship(500, 940, 1300, -.02, t, {xray:true, labels:t > 13.2, redP:prog(t, 15.2, 15.6)});
+    airship(480, 920, 1240, -.02, t, {xray:true, labels:t > 13.2, redP:prog(t, 15.2, 15.6)});
     ctx.restore();
   }
 }
-function scene3(t){ // faísca e pânico
-  const lt = t - 17.54, fire = prog(t, 21.28, 24.2) * .28;
-  sky(t, {glow:fire * 2.2, gx:200, gy:820});
-  rain(t, .3);
+function scene3(t){ // 17,5–22,5 s: aproximação em Lakehurst e a faísca (sem bonecos no chão)
+  const lt = t - 17.54, fire = prog(t, 21.28, 22.5) * .2;
+  sky(t, {glow:fire * 2.2, gx:200, gy:820}); rain(t, .3);
   ground(t, fire * 2, 1500); tower(800, 1500, 1060, fire * 1.5);
   airship(560 + lt * 8, 840 + lt * 6, 900, -.04, t, {fire, glow:fire * 1.4, spark:t > 20.4 && t < 21.6 ? 1.4 : 0});
-  for (let i = 0; i < 6; i++) figure(300 + i * 70, 1500, .12, {pose:t > 22.5 ? mixPose(POSE.runA, POSE.runB, .5 + .5 * Math.sin(t * 20 + i)) : POSE.stand});
   if (t > 20.48 && t < 21.3) sparks(t, 130, 790, 22, 500, 3, '140,210,255', .5, 300);
   if (fire > 0) smoke(t, 160, 760, 14, {seed:3, w:160, rise:520, wind:220, r0:30, r1:150, life:3.2, a:clamp(fire * 5)});
   if (t > 20.48){ ctx.fillStyle = `rgba(160,220,255,${pulse(t, 20.48, 20.75) * .55})`; ctx.fillRect(0, 0, W, H); }
 }
-function heroDeck(t, x, s, o = {}){ hero(x, 1416, s, {t, rim:'#ff8a3d', rimA:.35, ...o}); }
-function scene4(t){ // decisão 1: convés inclinando
-  const tilt = lerp(.0, .11, prog(t, 24.2, 36)), fireL = lerp(.2, .75, prog(t, 24.2, 36));
-  deck(t, tilt, fireL, {drawExtra:() => {
-    for (const [x, c, d] of [[170, '#5a2a3a', 1], [300, '#2a3440', 0], [430, '#3a4a5a', 1]]) figure(x, 1420, .3, {dress:!!d, color:c, hat:!d, eyes:1.2});
-    heroDeck(t, 640, .48, {look:Math.sin(t * 3) * .8, eyes:1.15});
+function scenePanic(t){ // 22,5–24,2 s: o pânico dentro do convés
+  const lt = prog(t, 22.48, 24.18);
+  deck2(t, {tilt:lerp(0, .04, lt), fireL:lerp(.05, .25, lt), extra:() => {
+    figure(lerp(560, 780, lt), FLOOR, .34, {hat:true, color:'#2a2a33', pose:RUNP(t), eyes:1.3});
+    figure(lerp(380, 640, lt), FLOOR, .34, {dress:true, color:'#5a2a3a', pose:RUNP(t + .3), eyes:1.3});
+    hero(250, FLOOR, .42, {t, rim:'#ff8a3d', rimA:.4, eyes:1.3, look:-1, pose:POSE.up});
+  }});
+  embers(t, 20, lt);
+}
+const PASSENGERS = [[170, '#5a2a3a', 1], [290, '#2a3440', 0], [410, '#3a4a5a', 1]];
+function scene4(t){ // decisão 1: convés de passeio inclinando, perto das janelas
+  const lt = prog(t, 24.2, 36), tilt = lerp(.04, .11, lt), fireL = lerp(.25, .75, lt);
+  deck2(t, {tilt, fireL, extra:() => {
+    for (const [x, c, d] of PASSENGERS) figure(x, FLOOR, .32, {dress:!!d, color:c, hat:!d, eyes:1.2});
+    hero(620, FLOOR, .42, {t, rim:'#ff8a3d', rimA:.35, look:Math.sin(t * 3) * .8, eyes:1.15});
   }});
   smoke(t, 60, 900, 10, {seed:9, w:120, rise:600, wind:300, r0:40, r1:180, life:4, a:fireL * .8});
   embers(t, 30, fireL);
-  const dim = prog(t, 27.6, 28.0) * .45; if (dim){ ctx.fillStyle = `rgba(6,4,10,${dim})`; ctx.fillRect(0, 0, W, H); }
-  card(CARD.A, 'A', ['CENTRO DO SALÃO'], prog(t, 27.84, 28.14), null, 0);
-  card(CARD.B, 'B', ['JANELAS DO CONVÉS'], prog(t, 30.98, 31.28), null, 0);
+  cardBackdrop(prog(t, 27.6, 28.0));
+  card(CARD.A, 'A', STR.aCenter, prog(t, 27.84, 28.14), null, 0);
+  card(CARD.B, 'B', STR.bWindows, prog(t, 30.98, 31.28), null, 0);
   choiceTimer(t, 34.05);
 }
 function scene5(t){ // resultado 1
-  const tilt = lerp(.11, .16, prog(t, 36, 43.5)), fireL = .8;
-  const runP = prog(t, 41.55, 43.3);
-  deck(t, tilt, fireL, {drawExtra:() => {
-    for (const [x, c, d] of [[170, '#5a2a3a', 1], [300, '#2a3440', 0], [430, '#3a4a5a', 1]]) figure(x, 1420, .3, {dress:!!d, color:c, hat:!d, eyes:1.25, pose:POSE.up});
-    beams(t, prog(t, 37.0, 38.7));
-    smoke(t, 300, 1350, 18, {seed:12, w:420, rise:500, wind:40, r0:60, r1:230, life:3.5, a:prog(t, 39.0, 40.6)});
-    const hx = lerp(640, 800, eInOut(runP));
-    heroDeck(t, hx, .48, {pose:runP > 0 && runP < 1 ? mixPose(POSE.runA, POSE.runB, .5 + .5 * Math.sin(t * 22)) : POSE.stand, eyes:1.2, look:1});
+  const tilt = lerp(.11, .16, prog(t, 36, 43.5)), runP = prog(t, 41.55, 43.3);
+  deck2(t, {tilt, fireL:.8, extra:() => {
+    for (const [x, c, d] of PASSENGERS) figure(x, FLOOR, .32, {dress:!!d, color:c, hat:!d, eyes:1.25, pose:POSE.up});
+    beams(t, prog(t, 37.0, 38.7), {x0:130, dx:105, top:500, floor:1250, n:4});
+    smoke(t, 290, FLOOR - 40, 18, {seed:12, w:360, rise:480, wind:40, r0:60, r1:200, life:3.5, a:prog(t, 39.0, 40.6)});
+    hero(lerp(620, 760, eInOut(runP)), FLOOR, .42, {t, rim:'#ff8a3d', rimA:.35, pose:runP > 0 && runP < 1 ? RUNP(t) : POSE.stand, eyes:1.2, look:1});
   }});
   embers(t, 40, 1);
   const cp = eInOut(prog(t, 36.0, 36.4));
-  ctx.fillStyle = `rgba(6,4,10,${.45 * (1 - cp) + .15})`; ctx.fillRect(0, 0, W, H);
-  card(lerpRect(CARD.A, CARD.cA, cp), 'A', ['CENTRO DO SALÃO'], 1, 'x', prog(t, 36.05, 36.4));
-  card(lerpRect(CARD.B, CARD.cB, cp), 'B', ['JANELAS DO CONVÉS'], 1, t > 41.46 ? 'ok' : null, prog(t, 41.46, 41.8));
+  cardBackdrop(1 - cp * .5);
+  card(lerpRect(CARD.A, CARD.cA, cp), 'A', STR.aCenter, 1, 'x', prog(t, 36.05, 36.4));
+  card(lerpRect(CARD.B, CARD.cB, cp), 'B', STR.bWindows, 1, t > 41.46 ? 'ok' : null, prog(t, 41.46, 41.8));
 }
-function burningShip(t, fire, y, ang, x = 560){
-  airship(x, y, 1000, ang, t, {fire, glow:.9});
-  smoke(t, x - 200, y - 60, 22, {seed:21, w:600, rise:900, wind:260, r0:60, r1:260, life:4.5, a:1});
+function insiders(t, scared){ // quem continua dentro da estrutura
+  figure(150, EDGE.floor, .3, {hat:true, color:'#2a2a33', eyes:1.25, pose:scared ? POSE.up : POSE.stand});
+  figure(280, EDGE.floor, .3, {dress:true, color:'#5a2a3a', eyes:1.25, pose:scared ? POSE.up : POSE.stand});
 }
-function scene6(t){ // decisão 2: exterior em chamas
-  const lt = prog(t, 43.5, 56);
-  sky(t, {glow:.9, gx:520, gy:1000}); rain(t, .18);
-  ground(t, .9, 1425); tower(800, 1425, 1010, .9);
-  burningShip(t, lerp(.45, .9, lt), lerp(980, 1150, lt), lerp(-.18, -.32, lt));
-  embers(t, 70, 1);
-  const dim = prog(t, 47.7, 48.1) * .5; if (dim){ ctx.fillStyle = `rgba(6,4,10,${dim})`; ctx.fillRect(0, 0, W, H); }
-  card(CARD.A, 'A', ['PULAR NA', 'AREIA FOFA'], prog(t, 47.96, 48.26), null, 0);
-  card(CARD.B, 'B', ['ESPERAR', 'TOCAR O SOLO'], prog(t, 51.38, 51.68), null, 0);
+function scene6(t){ // decisão 2: na borda da janela aberta, a areia de Lakehurst logo abaixo
+  const lt = prog(t, 43.5, 56), tilt = lerp(.12, .2, lt), gy = lerp(1720, 1430, lt);
+  edgeView(t, {tilt, gy, extra:() => insiders(t, false)});
+  const [hx, hy] = rotPt(400, EDGE.floor, tilt);
+  hero(hx, hy, .36, {t, rim:'#ff8a3d', rimA:.5, eyes:1.2, look:1});
+  embers(t, 60, 1);
+  cardBackdrop(prog(t, 47.7, 48.1));
+  card(CARD.A, 'A', STR.aJump, prog(t, 47.96, 48.26), null, 0);
+  card(CARD.B, 'B', STR.bWait, prog(t, 51.38, 51.68), null, 0);
   choiceTimer(t, 53.95);
 }
-function scene7(t, o = {}){ // resultado 2
-  const crash = eOut(prog(t, 55.95, 56.6));
-  sky(t, {glow:.95, gx:600, gy:1200}); rain(t, .15);
-  ground(t, .95, 1425); tower(800, 1425, 1010, .95);
-  burningShip(t, .9 + crash * .1, lerp(1150, 1300, crash), lerp(-.32, -.05, crash), lerp(560, 900, crash));
-  if (t > 55.95) sparks(t, 900, 1400, 40, 900, 7, '255,170,70', .8, 700);
-  // herói: salta (59,0), cai na areia (59,72), corre contra o vento
+function scene7(t, o = {}){ // resultado 2: B esmagado dentro; A salta da janela para a areia
+  const crash = eOut(prog(t, 55.95, 56.6)), tilt = lerp(.2, .05, crash), gy = lerp(1430, FLOOR + 10, crash);
+  edgeView(t, {tilt, gy, extra:() => {
+    insiders(t, true);
+    beams(t, prog(t, 56.0, 56.9), {x0:110, dx:95, top:300, floor:1080, n:3});
+    if (t > 56.3) for (let i = 0; i < 4; i++) flame(60 + i * 90, EDGE.floor, 180 * prog(t, 56.3, 57.2), 60, t, i + 40);
+    smoke(t, 220, EDGE.floor - 60, 12, {seed:44, w:300, rise:400, wind:-60, r0:40, r1:160, life:3, a:prog(t, 56.6, 57.4)});
+  }});
+  if (t > 55.95) sparks(t, 560, gy - 20, 40, 900, 7, '255,170,70', .8, 700);
   const fall = prog(t, 59.0, 59.72), runP = prog(t, 60.3, 62.3);
-  const hx = t < 59.72 ? lerp(470, 175, eOut(fall)) : lerp(175, 150, eInOut(runP)), hy = t < 59 ? 1330 : lerp(1330, 1416, fall) - Math.sin(Math.PI * fall) * 170;
-  if (t >= 58.42){
-    const pose = t < 59.72 ? POSE.fall : (runP > 0 ? mixPose(POSE.runA, POSE.runB, .5 + .5 * Math.sin(t * 22)) : POSE.up);
-    hero(hx, hy, lerp(.42, .5, eInOut(runP)), {t, pose, rim:'#ff8a3d', rimA:.6, eyes:1.2, look:-1, flip:runP > 0});
-  }
-  if (t > 59.72) smoke(t, 175, 1416, 8, {seed:31, w:160, rise:120, wind:-40, r0:20, r1:90, life:1.2, a:1 - prog(t, 60.5, 61.2), cols:['#8a7a5a', '#a08e68', '#b8a47a']});
-  smoke(t, 760, 1400, 16, {seed:33, w:500, rise:700, wind:380, r0:80, r1:260, life:4, a:1});
+  const [sx, sy] = rotPt(400, EDGE.floor, tilt);
+  let hx = sx, hy = sy;
+  if (t >= 59.0 && t < 59.72){ hx = lerp(sx, 620, eOut(fall)); hy = lerp(sy, FLOOR, fall) - Math.sin(Math.PI * fall) * 140; }
+  else if (t >= 59.72){ hx = lerp(620, 770, eInOut(runP)); hy = FLOOR; }
+  const pose = t < 59 ? POSE.stand : t < 59.72 ? POSE.fall : (runP > 0 && runP < 1 ? RUNP(t) : POSE.up);
+  hero(hx, hy, lerp(.36, .42, eInOut(runP)), {t, pose, rim:'#ff8a3d', rimA:.6, eyes:1.2, look:1});
+  if (t > 59.72) smoke(t, 620, FLOOR, 8, {seed:31, w:160, rise:110, wind:40, r0:20, r1:90, life:1.2, a:1 - prog(t, 60.5, 61.2), cols:['#8a7a5a', '#a08e68', '#b8a47a']});
   embers(t, 70, 1);
-  ctx.fillStyle = 'rgba(6,4,10,.12)'; ctx.fillRect(0, 0, W, H);
   if (o.noCards) return;
-  card(CARD.cA, 'A', ['PULAR NA', 'AREIA FOFA'], 1, t > 58.42 ? 'ok' : null, prog(t, 58.42, 58.8));
-  card(CARD.cB, 'B', ['ESPERAR', 'TOCAR O SOLO'], 1, 'x', prog(t, 55.95, 56.3));
+  cardBackdrop(.6);
+  card(CARD.cA, 'A', STR.aJump, 1, t > 58.42 ? 'ok' : null, prog(t, 58.42, 58.8));
+  card(CARD.cB, 'B', STR.bWait, 1, 'x', prog(t, 55.95, 56.3));
 }
 let frozen = null;
 function scene8(t){ // congela em P&B (mantém vermelho e laranja)
@@ -568,10 +639,10 @@ function scene8(t){ // congela em P&B (mantém vermelho e laranja)
 }
 function scene9(t){ // Chernobyl
   pripyat(t);
-  hero(300, 1416, .58, {t, back:true, rim:'#7fd8ff', rimA:.6});
+  hero(300, FLOOR, .55, {t, back:true, rim:'#7fd8ff', rimA:.6});
 }
-const SCENES = [[0, 5.93, scene1], [5.93, 17.54, scene2], [17.54, 24.18, scene3], [24.18, 36.0, scene4], [36.0, 43.49, scene5], [43.49, 55.95, scene6], [55.95, 62.36, scene7], [62.36, 65.80, scene8], [65.80, DUR + 1, scene9]];
-const FADES = {1:.3, 2:.3, 3:.25, 5:.35, 6:0, 7:0, 8:0}; // índice da cena que entra → duração do cruzamento (0 = corte seco)
+const SCENES = [[0, 11.0, sceneIntro], [11.0, 17.54, scene2], [17.54, 22.48, scene3], [22.48, 24.18, scenePanic], [24.18, 36.0, scene4], [36.0, 43.49, scene5], [43.49, 55.95, scene6], [55.95, 62.36, scene7], [62.36, 65.80, scene8], [65.80, DUR + 1, scene9]];
+const FADES = {1:.4, 2:.3, 3:.2, 6:.35}; // índice da cena que entra → duração do cruzamento (0 = corte seco)
 const buf = document.createElement('canvas'); buf.width = W; buf.height = H; const bctx = buf.getContext('2d');
 
 /* ---------- quadro ---------- */
@@ -579,12 +650,12 @@ function draw(t){
   t = clamp(t, 0, DUR);
   const [sx, sy] = camShake(t);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  ctx.setTransform(1.03, 0, 0, 1.03, -16 + sx, -29 + sy); // leve margem para o tremor não mostrar borda
+  ctx.setTransform(1.02, 0, 0, 1.02, -9.6 + sx, -16.7 + sy); // zoom de 2% centrado na Safe Zone (margem para o tremor)
   let i = SCENES.findIndex(([a, b]) => t >= a && t < b); if (i < 0) i = SCENES.length - 1;
   const fd = FADES[i] || 0, [a] = SCENES[i];
   if (fd && t < a + fd){
     SCENES[i - 1][2](t);
-    const keep = ctx; ctx = bctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.setTransform(1.03, 0, 0, 1.03, -16 + sx, -29 + sy); SCENES[i][2](t); ctx = keep;
+    const keep = ctx; ctx = bctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.setTransform(1.02, 0, 0, 1.02, -9.6 + sx, -16.7 + sy); SCENES[i][2](t); ctx = keep;
     ctx.globalAlpha = prog(t, a, a + fd); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(buf, 0, 0); ctx.globalAlpha = 1;
   } else SCENES[i][2](t);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -606,6 +677,7 @@ const SHOW_SAFE = /safe/.test(location.hash);
 const audio = new Audio(); audio.preload = 'auto';
 let hasAudio = false, running = false, t0 = 0, lastA = -1, lastPerf = 0;
 const fileIn = document.getElementById('file'), loadBtn = document.getElementById('load'), goBtn = document.getElementById('go'), ui = document.getElementById('ui');
+goBtn.textContent = STR.start; loadBtn.textContent = STR.load;
 loadBtn.addEventListener('click', () => fileIn.click());
 fileIn.addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;

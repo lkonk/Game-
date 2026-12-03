@@ -18,6 +18,15 @@ the free zone plus a 24–30 px cushion so nothing touches its edges. The horizo
 content is **x = 471**, not 540. Scenery (sky, ground, smoke, buildings) may and should fill the whole
 frame; only the important layer is held inside the box.
 
+### Preset `central` (when the user asks for it)
+
+Some episodes use a tighter, centred zone: **content box x 90–870, y 330–1340**, with y < 320, y > 1350
+and x > 880 kept free. Then `SAFE = {l:0, r:880, t:320, b:1350}`, `BOX = {l:90, r:870, t:330, b:1340}`,
+`CX = 480`, characters' feet on `FLOOR = 1328` (12 px inside the box because the camera zooms 2% around the
+box centre), cards 730 px wide from x 100, the stacked decision layout in y 450–834 so the characters
+below (y ≈ 1000–1328) are never covered. Check with `--preset central`.
+`shorts/curto-04-hindenburg.html` uses this preset.
+
 ## What goes inside the box
 
 - **Texts:** centred on x 471, auto-shrunk to fit 794 px of width, each line kept between y 408 and 1416.
@@ -48,10 +57,11 @@ frame; only the important layer is held inside the box.
 Run the checker on the seconds where each scene has the most on screen (titles + cards + character):
 ```bash
 node "$SKILL_DIR/scripts/check_safe.mjs" shorts/<name>.html sheet.jpg 1.5 12 24 35 50 60
+node "$SKILL_DIR/scripts/check_safe.mjs" --preset central shorts/<name>.html sheet.jpg 1.5 12 24 35 50 60
 ```
 It works on any short in `shorts/` (Canvas or SVG; the page only has to open at `#t=<s>p`), draws the
 zones over the 9:16 frame and writes a contact sheet. Look at it: no text, card, timer, mark or
 character may cross a red area or the green dashes. Fix and run again before rendering the MP4.
 
-`shorts/curto-04-hindenburg.html` is the reference implementation (BOX, TEXT_K, CARD/PILL, the clamped
+`shorts/curto-04-hindenburg.html` is the reference implementation (central preset: BOX, HBOX, FLOOR, CARD/PILL, cardBackdrop, the clamped
 `hero()`, `#safe`).
