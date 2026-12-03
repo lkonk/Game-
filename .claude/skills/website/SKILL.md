@@ -59,6 +59,14 @@ The MP4s and the site folder are git-ignored: they are rebuilt from the HTML whe
 
 `shorts/curto-01-nao-procure-um-medico.html` implements it at the end of its script: copy that block.
 
+## Sound effects
+
+If the page exposes `window.__render.sfx()` (an async function returning a WAV of its sound effects in
+base64, rendered with `OfflineAudioContext` from the same cue list the page plays live), `render.mjs`
+mixes it under the narration (`amix` + limiter) automatically. Keep effects light: about 12 dB below the
+narration on average, whooshes peaking around −18 to −24 dB, impacts no louder than −8 dB.
+`shorts/curto-04-hindenburg.html` is the reference (CUES, SYN, sfxPump, renderSfxWav).
+
 ## Syncing an animation to a narration
 
 1. Transcribe with word timings: `pip install faster-whisper`, then run the `medium` model with
