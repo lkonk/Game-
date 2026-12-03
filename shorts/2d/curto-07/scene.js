@@ -41,14 +41,16 @@ function beach(c, t, o = {}) {
   if (sea < 740) for (let i = 0; i < 14; i++) { const x = R(i, 6) * W, y = lerp(sea + 10, 790, R(i, 7)); c.fillStyle = 'rgba(60,50,36,.4)'; c.beginPath(); c.ellipse(x, y, 20 + R(i, 8) * 40, 6, 0, 0, 7); c.fill(); }
   c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); for (let x = -600; x <= W + 600; x += 20) c.lineTo(x, sea + 3 * Math.sin(x * 0.05 + t * 3)); for (let x = W + 600; x >= -600; x -= 20) c.lineTo(x, sea + 10 + 3 * Math.sin(x * 0.04 + t * 2)); c.fill();
   c.fillStyle = lg(c, 0, 790, 0, H, [[0, '#e8d4a0'], [1, '#c8b07a']]); c.beginPath(); c.moveTo(-600, 800); c.quadraticCurveTo(W / 2, 780, W + 600, 800); c.lineTo(W + 600, H + 600); c.lineTo(-600, H + 600); c.fill();
-  if (o.palms !== 0) { palm(c, -10, 980, 1.0, t, 0.25); palm(c, 690, 960, 0.9, t, -0.25); palm(c, 620, 860, 0.6, t, -0.15); }
+  if (o.palms !== 0 && !o.people) beachPalms(c, t);
   if (o.dim) { c.fillStyle = `rgba(10,20,30,${o.dim})`; c.fillRect(-600, -600, W + 1200, H + 1200); }
 }
+// coqueiros da frente: desenhados depois das pessoas, para ninguém andar por cima deles
+function beachPalms(c, t) { palm(c, 620, 860, 0.6, t, -0.15); palm(c, -10, 980, 1.0, t, 0.25); palm(c, 690, 960, 0.9, t, -0.25); }
 // turistas pequenos de costas indo para o mar / passeando
 function tourists(c, t, n, y0, s, seed, mode = 'walk') {
   for (let i = 0; i < n; i++) { const k = i + seed, x = R(i, seed + 1) * (W + 100) - 50, y = y0 + R(i, seed + 2) * 60, sc = s * (0.85 + R(i, seed + 3) * 0.3);
     const back = mode === 'away', P = mode === 'idle' ? { blink: blinkAt(fract(t * 0.3 + R(i, 9)) * 3, [1]), mouth: 'smile', turn: (R(i, 4) - 0.5), look: [(R(i, 4) - 0.5) * 2, 0] } : { ...walkP(t + k, 7, 0.8), back, turn: back ? 0 : 0.6 };
-    figure(c, x + (mode === 'away' ? 0 : Math.sin(t * 0.3 + k) * 20), y - (mode === 'away' ? fract(t * 0.05 + R(i, 5)) * 60 : 0), sc, P, t, civ(k, { hat: k % 4 === 1 ? 'cap' : undefined, hatC: ['#e04a3a', '#3a6ab8'][k % 2] })); }
+    figure(c, x + (mode === 'away' ? 0 : Math.sin(t * 0.3 + k) * 20), y - (mode === 'away' ? 30 + 30 * Math.sin(t * 0.25 + i * 1.7) : 0), sc, P, t, civ(k, { hat: k % 4 === 1 ? 'cap' : undefined, hatC: ['#e04a3a', '#3a6ab8'][k % 2] })); }
 }
 function hotel(c, x, y, s, o = {}) {
   c.save(); c.translate(x, y); c.scale(s, s);
@@ -80,7 +82,7 @@ function hill(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); c.beginP
 /* ---------- herói de pé na praia (abertura e loop) ---------- */
 function shotHook(t, z) {
   const C = cam(z, HX, 735);
-  bgBlur(c => { apply(c, C); beach(c, t, { sea: 560 }); for (let i = 0; i < 9; i++) fish(c, 40 + R(i, 3) * 640, 640 + R(i, 4) * 140, 0.6, t, i); tourists(c, t, 7, 700, 0.28, 3, 'away'); }, 2);
+  bgBlur(c => { apply(c, C); beach(c, t, { sea: 560, people: 1 }); for (let i = 0; i < 9; i++) fish(c, 40 + R(i, 3) * 640, 640 + R(i, 4) * 140, 0.6, t, i); tourists(c, t, 7, 700, 0.28, 3, 'away'); beachPalms(c, t); }, 2);
   const lk = holdSeq(t, [[0, 0.7], [1.3, -0.4], [2.5, 0.8], [3.8, 0.1]]);
   figC({ hL: [-110, -190], hR: [lerp(104, 150, range(t, 2.4, 2.7)), lerp(-184, -400, range(t, 2.4, 2.7))], turn: lk, look: [lk * 1.1, -0.3], tilt: -lk * 0.06, brow: 1.1, browUp: lk > 0.3 ? 1 : 0, mouth: 'o', up: 0.6, blink: blinkAt(t, [1.9, 4.4]), sweat: 1, cape: 1.2 }, t, HX, 1294, 1.2, HERO, C);
   specks(ctx, t, 20, 0.3); vignette(ctx, 0.55);
@@ -106,7 +108,7 @@ add(M.data, M.tai, (t, tl) => {
 // 3. Tailândia, praia cheia de turistas
 add(M.tai, M.antes, (t, tl) => {
   const C = cam(1.02 + tl * 0.02, HX, 800);
-  bgBlur(c => { apply(c, C); beach(c, t); umbrella(c, 120, 900, 0.8, '#e04a3a'); umbrella(c, 560, 880, 0.7, '#3a8ad8'); tourists(c, t, 6, 860, 0.36, 11, 'idle'); }, 2);
+  bgBlur(c => { apply(c, C); beach(c, t, { people: 1 }); umbrella(c, 120, 900, 0.8, '#e04a3a'); umbrella(c, 560, 880, 0.7, '#3a8ad8'); tourists(c, t, 6, 860, 0.36, 11, 'idle'); beachPalms(c, t); }, 2);
   for (let i = 0; i < 3; i++) { const d = i % 2 ? 1 : -1, x = fract(R(i, 7) + tl * 0.07 * d) * (W + 300) - 150; figC({ ...walkP(t + i, 7), turn: d * 0.6, look: [d * 0.8, 0], mouth: 'smile', blink: blinkAt(tl, [i + 0.5]) }, t, x, 1150 + i * 40, 0.7, civ(i + 21, { hat: i === 0 ? 'cap' : undefined }), C); }
   figC({ hL: [-150, -260], hR: [60, -420], turn: 0.2, look: [0.3, 0], mouth: 'smile', brow: -0.3, blink: blinkAt(tl, [1.2]), hold: [null, (c, x, y) => { c.beginPath(); c.arc(x, y - 30, 26, 0, 7); fillInk(c, '#7a5a2a', 2); c.strokeStyle = '#e8e0d0'; c.lineWidth = 4; c.beginPath(); c.moveTo(x + 6, y - 50); c.lineTo(x + 18, y - 84); c.stroke(); }] }, t, HX, 1300, 1.0, HERO, C);
   vignette(ctx, 0.45);
@@ -128,7 +130,7 @@ add(M.antes, M.areia, (t, tl) => {
 // 5. na areia... ninguém sentiu nada
 add(M.areia, M.recua, (t, tl) => {
   const C = cam(1.02 + tl * 0.02, HX, 800);
-  bgBlur(c => { apply(c, C); beach(c, t); umbrella(c, 520, 920, 0.9, '#f0b84a'); tourists(c, t, 5, 880, 0.38, 31, 'idle'); }, 2);
+  bgBlur(c => { apply(c, C); beach(c, t, { people: 1 }); umbrella(c, 520, 920, 0.9, '#f0b84a'); tourists(c, t, 5, 880, 0.38, 31, 'idle'); beachPalms(c, t); }, 2);
   figC({ hL: [-150, -300], hR: [150, -300], lean: -0.05, turn: -0.1, look: [0, -0.2], blink: 1, mouth: 'smile', brow: -0.4, drop: Math.sin(t * 1.5) * 3 }, t, HX, 1290, 1.0, HERO, C);
   vignette(ctx, 0.45);
 });
@@ -141,14 +143,14 @@ add(M.recua, M.peixes, (t, tl) => {
 // 7. peixes se debatem na areia molhada; os turistas vão olhar
 add(M.peixes, M.L6, (t, tl) => {
   const C = cam(1.04 + tl * 0.03, HX, 900);
-  bgBlur(c => { apply(c, C); beach(c, t, { sea: 560 }); tourists(c, t, 6, 720, 0.3, 41, 'away'); }, 2.5);
+  bgBlur(c => { apply(c, C); beach(c, t, { sea: 560, people: 1 }); tourists(c, t, 6, 720, 0.3, 41, 'away'); beachPalms(c, t); }, 2.5);
   apply(ctx, C); for (let i = 0; i < 7; i++) fish(ctx, 60 + i * 95 + R(i, 3) * 30, 980 + R(i, 4) * 140, 1.3, t, i); ctx.setTransform(1, 0, 0, 1, 0, 0);
   vignette(ctx, 0.5);
 });
 // 8. ESCOLHA 1: A sair da praia agora / B chegar mais perto para ver
 const leaveA = (c, t) => { c.fillStyle = lg(c, 0, 0, 0, H, [[0, '#4aa0c8'], [1, '#c8e8e4']]); c.fillRect(-600, -600, W + 1200, H + 1200); hill(c, HX, 800, 1.4);
   for (let i = 0; i < 6; i++) palm(c, -40 + i * 150, 1000, 0.8, t, (R(i, 3) - 0.5) * 0.4); c.fillStyle = '#c8b07a'; c.fillRect(-600, 1000, W + 1200, 600); c.fillStyle = '#8a7a5a'; c.beginPath(); c.moveTo(250, 1000); c.lineTo(430, 1000); c.lineTo(620, H + 600); c.lineTo(60, H + 600); c.fill(); };
-const closerB = (c, t) => { beach(c, t, { sea: 560 }); for (let i = 0; i < 9; i++) fish(c, 40 + R(i, 3) * 640, 640 + R(i, 4) * 140, 0.6, t, i); tourists(c, t, 8, 700, 0.3, 51, 'away'); };
+const closerB = (c, t) => { beach(c, t, { sea: 560, people: 1 }); for (let i = 0; i < 9; i++) fish(c, 40 + R(i, 3) * 640, 640 + R(i, 4) * 140, 0.6, t, i); tourists(c, t, 8, 700, 0.3, 51, 'away'); beachPalms(c, t); };
 const D1 = { L: M.L6, a: M.a1, b: M.b1, t: M.t1, rev: M.rev1, title: 'ESCOLHA 1', sub: 'O mar recuou. O que você faz?', A: ['Sair da praia', 'agora'], B: ['Chegar mais perto', 'para ver'], iconA: 'run', iconB: 'eye', ok: 'A' };
 add(M.L6, M.rev1 + 1.6, t => choiceScene(t, D1, leaveA, closerB));
 // 11. A! o mar recuando é o aviso: ele corre avisando todo mundo
@@ -161,7 +163,7 @@ add(M.rev1 + 1.6, M.menina, (t, tl) => {
 // 12. uma menina de 10 anos lembrou da aula de geografia e esvaziou a praia
 add(M.menina, M.corre, (t, tl) => {
   const C = cam(1.02 + tl * 0.015, HX, 800), run = range(t, 34.6, 35.4);
-  bgBlur(c => { apply(c, C); beach(c, t, { sea: 560 }); for (let i = 0; i < 7; i++) { const d = i % 2 ? 1 : -1, x = run > 0 ? R(i, 3) * W + (t - 34.6) * 260 * d : R(i, 3) * W; figure(c, x, 860 + R(i, 4) * 80, 0.36, run > 0 ? { ...walkP(t + i, 12, 1.2), turn: d * 0.7, mouth: 'open', brow: 1 } : { turn: -0.5, look: [-0.6, 0], brow: 0.6, blink: blinkAt(t, [32.5 + i * 0.3]) }, t, civ(i + 61)); } }, 2.5);
+  bgBlur(c => { apply(c, C); beach(c, t, { sea: 560, people: 1 }); for (let i = 0; i < 7; i++) { const d = i % 2 ? 1 : -1, x = run > 0 ? R(i, 3) * W + (t - 34.6) * 260 * d : R(i, 3) * W; figure(c, x, 860 + R(i, 4) * 80, 0.36, run > 0 ? { ...walkP(t + i, 12, 1.2), turn: d * 0.7, mouth: 'open', brow: 1 } : { turn: -0.5, look: [-0.6, 0], brow: 0.6, blink: blinkAt(t, [32.5 + i * 0.3]) }, t, civ(i + 61)); } beachPalms(c, t); }, 2.5);
   const shout = 0.5 + 0.5 * Math.sin(t * 9);
   figC({ hL: [-110, -190], hR: [210, -470 + Math.sin(t * 5) * 20], turn: 0.4, look: [0.6, -0.2], mouth: shout > 0.4 ? 'open' : 'o', brow: 1.1, blink: blinkAt(tl, [1.5, 3.6]), up: 0.6 }, t, 300, 1200, 0.72, civ(4, { skin: SKINS[3], top: ['#f4a4c4', '#e07aa4', '#a84a74'], sleeve: ['#f4a4c4', '#e07aa4', '#a84a74'], hair: { c: '#c89a50', style: 'long' }, legs: ['#4a6ab8', '#34509a', '#22386a'] }), C);
   vignette(ctx, 0.5);
@@ -204,7 +206,7 @@ add(M.rev2 + 1.6, M.andares, (t, tl) => {
 });
 // 20. nos andares altos dos prédios de concreto, muita gente escapou
 add(M.andares, M.onda, (t, tl) => {
-  const C = cam(1.02 + tl * 0.02, HX, 700), fy = lerp(1100, 900, ease(range(tl, 0, 2.0)));
+  const C = cam(1.02 + tl * 0.02, HX, 700, 0, 150), fy = lerp(1100, 900, ease(range(tl, 0, 2.0)));
   apply(ctx, C); hotelB(ctx, t);
   for (let i = 0; i < 6; i++) figure(ctx, 170 + i * 64, 410, 0.17, { hR: [150, -500 + Math.sin(t * 8 + i) * 40], turn: (R(i, 3) - 0.5), mouth: 'open', brow: 0.9, blink: blinkAt(t, [56 + i * 0.4]) }, t, civ(i + 71));
   for (let i = 0; i < 5; i++) figure(ctx, 190 + i * 74, 515, 0.17, { hL: [-150, -500 + Math.sin(t * 7 + i) * 40], turn: (R(i, 5) - 0.5), mouth: 'o', brow: 1 }, t, civ(i + 81));
