@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Como Sobreviver a Esse Dia — EPISÓDIO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{display:flex;align-items:center;justify-content:center}
+/* 1080x1920 escalado para caber inteiro na tela do celular, sem rolagem */
+#c{display:block;width:min(100vw,calc(100dvh*9/16));height:min(100dvh,calc(100vw*16/9));background:#070b18}
+#bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(94vw,520px);z-index:5;transition:opacity .3s}
+#bar.hide{opacity:0;pointer-events:none}
+#bar button{min-height:56px;border-radius:14px;border:1px solid rgba(239,228,207,.35);background:rgba(12,10,16,.78);color:#efe4cf;font:700 15px/1.1 'Cinzel',Georgia,serif;letter-spacing:.06em;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#bar button:active{transform:scale(.97)}
+#rec{grid-column:1/-1;background:rgba(160,20,30,.85)!important}
+#file{display:none}
+#msg{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);color:#efe4cf;font:700 13px/1.3 system-ui,sans-serif;background:rgba(0,0,0,.6);padding:6px 12px;border-radius:10px;z-index:6;display:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<div id="msg"></div>
+<div id="bar">
+  <button id="load" type="button">Carregar Áudio (.mp3)</button>
+  <button id="play" type="button">Play</button>
+  <button id="restart" type="button">Reiniciar</button>
+  <button id="hide" type="button">Esconder botões</button>
+  <button id="rec" type="button">● Gravar e Baixar Vídeo</button>
+  <input id="file" type="file" accept="audio/*,.mp3">
+</div>
+<script>
+{
+'use strict';
+/* =====================================================================
+   SCENES — ajuste rápido. Tempos em segundos do áudio do ElevenLabs.
+   Regra: nenhum bloco parado por mais de 2,5 s (cada bloco tem câmera própria).
+   cam: x/y = deslocamento da câmera virtual, zoom, tilt (radianos).
+   ===================================================================== */
+const SCENES = [
+  {t0:0.0, t1:2.2, name:'gancho',   text:'1937: 34 SEGUNDOS', cam:{x:0,   y:0,   zoom:1.12, tilt:-0.02}}, // 0,0 "Trinta e quatro segundos..." (conflito imediato)
+  {t0:2.2, t1:4.5, name:'ameaça',   text:'BOLA DE FOGO',      cam:{x:-60, y:-30, zoom:1.25, tilt:0.03}},  // 2,2 "...vire uma bola de FOGO"
+  {t0:4.5, t1:7.0, name:'contexto', text:'6 DE MAIO DE 1937', cam:{x:40,  y:20,  zoom:1.0,  tilt:0}},     // 4,5 "6 de maio de 1937"
+  {t0:7.0, t1:9.5, name:'decisão',  text:'A OU B?',           cam:{x:0,   y:-40, zoom:1.18, tilt:-0.015}},// 7,0 pergunta
+];
+const DUR = SCENES[SCENES.length - 1].t1; // duração total (troque pela duração do áudio)
+
+/* ---------- palco, zona segura (preset central) ---------- */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 1080, H = 1920;
+const BOX = {l:90, r:870, t:330, b:1340}, CX = (BOX.l + BOX.r) / 2; // texto e personagem sempre aqui dentro
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, p) => a + (b - a) * p;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOut = p => 1 - Math.pow(1 - p, 3);
+const FONT = s => `900 ${s}px Cinzel, Georgia, serif`;
+
+/* ---------- câmera virtual 2.5D com mola (nada de movimento linear duro) ---------- */
+const cam = {x:0, y:0, zoom:1, tilt:0, vx:0, vy:0, vz:0, vt:0};
+function springTo(target, dt, k = 38, d = 11){ // mola amortecida em cada eixo
+  for (const [p, v, key] of [['x', 'vx', 'x'], ['y', 'vy', 'y'], ['zoom', 'vz', 'zoom'], ['tilt', 'vt', 'tilt']]){
+    const a = k * (target[key] - cam[p]) - d * cam[v]; cam[v] += a * dt; cam[p] += cam[v] * dt;
+  }
+}
+function sceneAt(t){ return SCENES.find(s => t >= s.t0 && t < s.t1) || SCENES[SCENES.length - 1]; }
+function camTarget(t){ // alvo do bloco + respiração orgânica (Math.sin) para nunca ficar parado
+  const s = sceneAt(t).cam;
+  return {x:s.x + Math.sin(t * .9) * 14, y:s.y + Math.cos(t * .7) * 10, zoom:s.zoom + Math.sin(t * .5) * .012, tilt:s.tilt + Math.sin(t * .6) * .006};
+}
+/* parallax: z = 0.3 fundo, 1.0 principal, 1.5 primeiro plano */
+function layer(z, drawFn){
+  ctx.save();
+  ctx.translate(W / 2, H * .55); ctx.rotate(cam.tilt * z);
+  const s = 1 + (cam.zoom - 1) * z; ctx.scale(s, s);
+  ctx.translate(-W / 2 - cam.x * z, -H * .55 - cam.y * z);
+  drawFn(); ctx.restore();
+}
+function shadow(x, y, w, h, a = .35){ // sombra projetada no chão
+  ctx.save(); ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.beginPath(); ctx.ellipse(x, y, w, h, 0, 0, 6.283); ctx.fill(); ctx.restore();
+}
+
+/* ---------- arte de exemplo (substitua por episódio) ---------- */
+function drawBack(t){ const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05070f'); g.addColorStop(1, '#2a1a24'); ctx.fillStyle = g; ctx.fillRect(-400, -400, W + 800, H + 800);
+  ctx.fillStyle = '#141a2c'; for (let i = 0; i < 6; i++){ const x = i * 260 - 200 + Math.sin(t * .3 + i) * 20; ctx.beginPath(); ctx.ellipse(x, 520 + (i % 2) * 90, 220, 70, 0, 0, 6.283); ctx.fill(); } }
+function drawMain(t){
+  const fy = Math.sin(t * 1.6) * 12; // flutuação
+  shadow(540, 1130, 420, 40);
+  ctx.save(); ctx.translate(540, 820 + fy);
+  const g = ctx.createLinearGradient(0, -110, 0, 110); g.addColorStop(0, '#e6e9ed'); g.addColorStop(1, '#5d636b');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 440, 110, 0, 0, 6.283); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#2a2418'; ctx.fillRect(-400, 1180, W + 800, 900);
+}
+function drawFront(t){ ctx.fillStyle = 'rgba(20,16,12,.9)'; for (let i = 0; i < 4; i++){ const x = i * 380 - 120; ctx.beginPath(); ctx.moveTo(x, 1500); ctx.lineTo(x + 160, 1240 + Math.sin(t + i) * 8); ctx.lineTo(x + 320, 1500); ctx.fill(); } }
+function drawText(t){
+  const s = sceneAt(t), p = prog(t, s.t0, s.t0 + .25), out = prog(t, s.t1 - .15, s.t1), a = p * (1 - out); if (a <= 0) return;
+  ctx.save(); let size = 96; ctx.font = FONT(size); const w = ctx.measureText(s.text).width, k = Math.min(1, (BOX.r - BOX.l - 40) / w);
+  ctx.translate(CX, BOX.t + 140); ctx.scale(lerp(2.2, 1, eOut(p)) * k, lerp(2.2, 1, eOut(p)) * k); ctx.globalAlpha = a;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0d0907'; ctx.lineWidth = size * .14; ctx.strokeText(s.text, 0, 0); ctx.fillStyle = '#efe4cf'; ctx.fillText(s.text, 0, 0);
+  ctx.restore();
+}
+
+/* ---------- quadro ---------- */
+let lastT = 0;
+function draw(t){
+  const dt = clamp(t - lastT, 0, 1 / 20); lastT = t;
+  springTo(camTarget(t), dt || 1 / 60);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  layer(.3, () => drawBack(t));
+  layer(1.0, () => drawMain(t));
+  layer(1.5, () => drawFront(t));
+  drawText(t);
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+}
+
+/* ---------- áudio, relógio e controles ---------- */
+const audio = new Audio(); audio.preload = 'auto'; audio.crossOrigin = 'anonymous';
+let actx = null, recDest = null, hasAudio = false, playing = false, clock0 = 0, paused = 0;
+const $ = id => document.getElementById(id), msg = s => { $('msg').textContent = s; $('msg').style.display = s ? 'block' : 'none'; };
+function ensureAudioGraph(){ // AudioContext: alto-falante + trilha para a gravação
+  if (actx) return; actx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = actx.createMediaElementSource(audio); recDest = actx.createMediaStreamDestination();
+  src.connect(actx.destination); src.connect(recDest);
+}
+function now(){ return hasAudio ? audio.currentTime : (playing ? (performance.now() - clock0) / 1000 : paused); }
+function play(){ ensureAudioGraph(); actx.resume(); playing = true;
+  if (hasAudio) audio.play(); else clock0 = performance.now() - paused * 1000; $('play').textContent = 'Pause'; }
+function pause(){ playing = false; if (hasAudio) audio.pause(); else paused = now(); $('play').textContent = 'Play'; }
+function restart(){ if (hasAudio) audio.currentTime = 0; paused = 0; clock0 = performance.now(); lastT = 0; Object.assign(cam, {x:0, y:0, zoom:1, tilt:0, vx:0, vy:0, vz:0, vt:0}); }
+$('load').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; audio.src = URL.createObjectURL(f); hasAudio = true; $('load').textContent = '✓ ' + f.name.slice(0, 18); };
+$('play').onclick = () => playing ? pause() : play();
+$('restart').onclick = () => { restart(); if (!playing) draw(0); };
+$('hide').onclick = () => $('bar').classList.add('hide');
+cv.addEventListener('click', () => $('bar').classList.toggle('hide'));
+/* gravação: canvas.captureStream + AudioContext + MediaRecorder → download */
+$('rec').onclick = () => {
+  if (!window.MediaRecorder || !cv.captureStream){ msg('Este navegador não grava vídeo. Use Chrome/Edge no Android ou computador.'); return; }
+  ensureAudioGraph(); actx.resume();
+  const stream = cv.captureStream(60); if (hasAudio) recDest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+  const type = ['video/mp4;codecs=avc1,mp4a', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  const rec = new MediaRecorder(stream, {mimeType:type, videoBitsPerSecond:12e6}), chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => { const blob = new Blob(chunks, {type:rec.mimeType}), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'episodio.' + (rec.mimeType.includes('mp4') ? 'mp4' : 'webm'); a.click(); msg(''); $('bar').classList.remove('hide'); };
+  $('bar').classList.add('hide'); restart(); play(); rec.start(250); msg('● gravando…');
+  const stopAt = () => { if (now() >= DUR || (hasAudio && audio.ended)){ rec.stop(); pause(); } else requestAnimationFrame(stopAt); }; stopAt();
+};
+function loop(){ const t = clamp(now(), 0, DUR); draw(t); if (playing && !hasAudio && t >= DUR) pause(); requestAnimationFrame(loop); }
+draw(0); requestAnimationFrame(loop);
+/* modo de renderização (#render) para a skill /website */
+if (/render/.test(location.hash)){ $('bar').style.display = 'none';
+  window.__render = {duration:DUR, ready:document.fonts ? document.fonts.ready.then(() => true) : Promise.resolve(true),
+    seek(t, fps = 30){ const steps = Math.max(1, Math.round(60 / fps)); for (let i = 0; i < steps; i++) draw(Math.max(0, t - (steps - 1 - i) / 60)); }};
+}
+}
+</script>
+</body>
+</html>
