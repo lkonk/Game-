@@ -164,7 +164,7 @@ const qs = new URLSearchParams(location.search);
 window.ready = document.fonts.load('700 50px Cap').then(() => document.fonts.ready).then(() => true);
 if (qs.has('t')) window.ready.then(() => window.renderAt(parseFloat(qs.get('t'))));
 else if (!qs.has('render')) {
-  const audio = new Audio('../../audio/curto-06-lisboa.mp3');
+  const audio = new Audio('../../audio/curto-06-lisboa-v3.mp3');
   let t0 = null;
   document.body.addEventListener('click', () => { audio.currentTime = 0; audio.play(); t0 = performance.now(); });
   const loop = () => { const t = t0 ? ((performance.now() - t0) / 1000) % DURATION : 0; window.renderAt(t); requestAnimationFrame(loop); };

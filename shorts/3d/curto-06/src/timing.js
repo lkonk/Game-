@@ -1,6 +1,7 @@
-// Tempos das falas (s) em shorts/audio/curto-06-lisboa.mp3 (2 s de cronômetro inseridos aos 27,65 e 49,45)
-export const M = { L1: 0, data: 5.67, santos: 8.79, igr: 10.53, hora: 13.59, treme: 15.18, seis: 17.79, teto: 20.31,
-  L6: 22.41, a1: 23.28, b1: 25.77, t1: 27.65, rev1: 29.95, desab: 30.62, cais: 34.73, recua: 39.44,
-  L10: 43.40, a2: 44.36, b2: 46.49, t2: 49.45, rev2: 51.7, onda: 52.33, duas: 55.07, alto: 58.99, sob: 61.45,
-  stats: 62.44, L14: 67.18, aman: 69.31, END: 71.3 };
-export const DUR = 72.0;
+// Tempos das falas (s) em shorts/audio/curto-06-lisboa-v3.mp3 (roteiro v3; 2 s de cronômetro inseridos aos 13,1 e 42,95 do original)
+export const M = { L1: 0, teto2: 1.95, data: 3.09, chao: 5.91,
+  L6: 7.62, a1: 8.49, b1: 11.04, t1: 12.75, rev1: 15.55, velas: 19.13, era: 21.56, dia: 23.03, igr: 24.77, seis: 26.66,
+  cais: 29.72, nem: 32.45, ate: 34.85, recua: 36.44,
+  L10: 38.96, a2: 39.86, b2: 41.99, t2: 44.7, rev2: 47.25, onda: 49.99, duas: 53.44, alto: 55.24, sob: 57.70,
+  stats: 58.75, pct: 60.94, L14: 63.73, prox: 65.92, END: 68.23 };
+export const DUR = 68.9;

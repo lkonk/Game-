@@ -165,7 +165,7 @@ export function wave(w = 60) {
 export function smokeColumn(scene, n = 10, { x = 0, z = 0, y = 0, color = 0x3a3434, scale = 1, seed = 1 } = {}) {
   const puffs = []; const m = toon(color);
   for (let i = 0; i < n; i++) { const p = mk(new THREE.IcosahedronGeometry(0.6 * scale, 1), m, [0, 0, 0], 0.02); scene.add(p); puffs.push(p); }
-  puffs.update = (t) => puffs.forEach((p, i) => { const k = ((t * 0.07 + i / n + seed * 0.13) % 1); p.position.set(x + Math.sin(i * 2.1 + seed) * 0.5 * scale + k * 3 * scale, y + k * 9 * scale, z + Math.cos(i * 1.7) * 0.5 * scale); p.scale.setScalar(0.6 + k * 2.4); });
+  puffs.update = (t) => puffs.forEach((p, i) => { const k = ((t * 0.07 + i / n + seed * 0.13) % 1); p.position.set(x + Math.sin(i * 2.1 + seed) * 0.5 * scale + k * 3 * scale, y + k * 9 * scale, z + Math.cos(i * 1.7) * 0.5 * scale); const fade = Math.min(1, k / 0.12) * (1 - Math.max(0, (k - 0.75) / 0.25)); p.scale.setScalar((0.6 + k * 2.4) * Math.max(0.001, fade)); });
   return puffs;
 }
 export function fires(scene, pts, size = 1) {

@@ -145,3 +145,12 @@ export function commentBox(ctx, t, t0, tType, t1, WORD = 'IODO') {
 export function flash(ctx, t, t0, d = 0.25, color = '255,255,255', peak = 0.85) {
   if (t < t0 || t > t0 + d) return; ctx.fillStyle = `rgba(${color},${peak * (1 - (t - t0) / d)})`; ctx.fillRect(0, 0, W, H);
 }
+// pergunta do gancho em texto grande, já inteira no quadro 1 (acima do rosto, dentro da zona segura)
+export function hookQ(ctx, t, t0, t1, lines, sub = '', col = '#ffd23a') {
+  const k = t0 <= 0.001 && t < 0.4 ? 1 : vis(t, t0, t1, 0.2, 0.25); if (k <= 0) return;
+  ctx.save(); ctx.translate(W / 2 - 30, 0); ctx.globalAlpha = clamp(k * 1.4);
+  const px = Math.min(...lines.map(l => fitPx(ctx, l, 78, 520)));
+  lines.forEach((l, i) => { ctx.save(); ctx.translate(0, 300 + i * (px + 2)); ctx.rotate(-0.025); ctx.scale(k, k); txt(ctx, l, 0, 0, px, i === lines.length - 1 ? col : '#fff', 14); ctx.restore(); });
+  if (sub) { ctx.save(); ctx.translate(0, 300 + lines.length * (px + 2) - 2); ctx.scale(k, k); txt(ctx, sub, 0, 0, 50, '#efe4cf', 10); ctx.restore(); }
+  ctx.restore();
+}
