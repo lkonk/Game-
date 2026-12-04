@@ -153,11 +153,11 @@ export const bokeh = new BokehPass(scene, camera, { focus: 3, aperture: 0.01, ma
 export const bloom = new UnrealBloomPass(new THREE.Vector2(Wd / 2, Ht / 2), 0.45, 0.6, 0.82); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }';
-export const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value: 0 }, dip: { value: 0 }, bw: { value: 0 }, vig: { value: 0.45 }, warm: { value: 1 }, lift: { value: 0.03 } }, vertexShader: VS,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float t, dip, bw, vig, warm, lift; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + t * 3.0) * 43758.5453); }
+export const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value: 0 }, dip: { value: 0 }, bw: { value: 0 }, bwAll: { value: 0 }, vig: { value: 0.45 }, warm: { value: 1 }, lift: { value: 0.03 } }, vertexShader: VS,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float t, dip, bw, bwAll, vig, warm, lift; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + t * 3.0) * 43758.5453); }
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.299,0.587,0.114));
       vec3 w = mix(c * vec3(0.9, 0.97, 1.06), c * vec3(1.07, 1.0, 0.9), smoothstep(0.1, 0.75, l)); c = mix(c, w, warm); c = c * (1.0 - lift) + lift * vec3(0.16, 0.12, 0.14);
-      float red = smoothstep(0.1, 0.32, c.r - max(c.g, c.b)); c = mix(c, vec3(l), bw * (1.0 - red));
+      float red = smoothstep(0.1, 0.32, c.r - max(c.g, c.b)); c = mix(c, vec3(l), bw * (1.0 - red * (1.0 - bwAll)));
       float v = smoothstep(1.0, 0.3, length((vUv - 0.5) * vec2(1.0, 1.2))); c *= mix(1.0 - vig, 1.0, v); c += (h(vUv * 700.0) - 0.5) * 0.012; c *= 1.0 - dip;
       gl_FragColor = vec4(c, 1.0); }` });
 composer.addPass(grade);

@@ -112,7 +112,7 @@ export function reactor(parent, x, z, s = 1, { burning = true } = {}) {
   const sm = smoke(g, V(-2, 38, 2), { n: 34, rise: 5, wind: [2.2, 0.4], size: [10, 46], life: 10, op: 0.9, spread: 10, color: '#6a5660', lit: '#ffb070', litK: 0.7 });
   const em = motes(g, 220, [-30, 30, -20, 60, 60, 40], '#ffb060', 0.8, 0.9);
   return { g, update(t, on = burning) { fire.intensity = on ? 6000 * (0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 3.7)) : 0; core.emissiveIntensity = on ? 3.5 + Math.sin(t * 7) : 0;
-    beams.forEach((b, i) => { b.visible = on; b.material.opacity = (i ? 0.25 : 0.75) * (0.9 + 0.1 * Math.sin(t * 13 + i)); }); glow.visible = on; sm.update(t, on ? 1 : 0); em.update(t * 2); em.pts.visible = on; } };
+    beams.forEach((b, i) => { b.visible = on; b.material.opacity = (i ? 0.25 : 0.75) * (window.BEAM_K ?? 1) * (0.9 + 0.1 * Math.sin(t * 13 + i)); }); glow.visible = on; sm.update(t, on ? 1 : 0); em.update(t * 2); em.pts.visible = on; } };
 }
 
 /* ---------- rua: poste soviético, quiosque, cerca, tampa de bueiro, rachaduras e poças ---------- */

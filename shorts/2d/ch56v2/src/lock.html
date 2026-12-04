@@ -1,0 +1,16 @@
+<script>
+/* ===== STYLE_LOCK · Chernobyl 1986 · bloco idêntico nos 5 atos (mudar nos 5 ao mesmo tempo) ===== */
+window.STYLE_LOCK = Object.freeze({
+  HUMAN_HEIGHT: 1.8,                                   // todos os humanos, sem exceção
+  W: 720, H: 1280, FPS: 30, EXPORT: '1080x1920',
+  FOV: { base: 40, close: 36, wide: 44 },
+  BLOOM: { strengthMax: 0.6, thresholdMin: 0.85, radius: 0.5 },
+  LIGHT: { pointMax: 2.0, decay: 0 },                  // luz pontual/holofote travada em <= 2.0
+  MARGIN: 0.5,                                         // 0,5 s de respiro antes e 0,5 s de último quadro preso depois
+  PALETTE: { porao: '#0b1613', noite: '#0e1a2a', telhado: '#24161a', corte: '#2a1a1c', escritorio: '#141814', vestiario: '#181c1c',
+             amanhecer: '#b8c4cc', dourado: '#ecd0a0', traje: '#27323f', fogo: '#ff7a30', W: '#ffffff', Y: '#ffd23a', G: '#7fffa0' },
+  LEGEND: { size: 84, x: 330, y: 830, maxW: 520, pop: 0.14, out: 0.1,  // centro da zona segura (20% topo, 25% base, 16% direita)
+            css: "font: 800 84px 'RC'; text-align: center; color: #fff; -webkit-text-stroke: 7px #0a0806; paint-order: stroke fill;" },
+  TRANS: { flash: [5.0, 0.18, 0.85], zoomIn: [5.0, 0.25, 0.92], punch: [32.0, 0.15, 1.12], dip: [46.0, 0.22], bw: [54.0, 56.0] },
+});
+</script>

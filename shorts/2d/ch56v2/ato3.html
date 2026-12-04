@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=720"><title>Chernobyl 56 s · Ato 3</title>
+<style>
+  @font-face { font-family: 'RC'; src: url('../kit/fonts/roboto-condensed-latin-800-normal.woff2') format('woff2'); font-weight: 800; }
+  @font-face { font-family: 'RC'; src: url('../kit/fonts/roboto-condensed-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+  html, body { margin: 0; background: #000; overflow: hidden; }
+  #stage { position: relative; width: 720px; height: 1280px; }
+  #stage canvas { position: absolute; left: 0; top: 0; display: block; }
+  #c { z-index: 2; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../../3d/curto-05/node_modules/three/build/three.module.js", "three/addons/": "../../3d/curto-05/node_modules/three/examples/jsm/" } }
+</script>
+<script>
+/* ===== STYLE_LOCK · Chernobyl 1986 · bloco idêntico nos 5 atos (mudar nos 5 ao mesmo tempo) ===== */
+window.STYLE_LOCK = Object.freeze({
+  HUMAN_HEIGHT: 1.8,                                   // todos os humanos, sem exceção
+  W: 720, H: 1280, FPS: 30, EXPORT: '1080x1920',
+  FOV: { base: 40, close: 36, wide: 44 },
+  BLOOM: { strengthMax: 0.6, thresholdMin: 0.85, radius: 0.5 },
+  LIGHT: { pointMax: 2.0, decay: 0 },                  // luz pontual/holofote travada em <= 2.0
+  MARGIN: 0.5,                                         // 0,5 s de respiro antes e 0,5 s de último quadro preso depois
+  PALETTE: { porao: '#0b1613', noite: '#0e1a2a', telhado: '#24161a', corte: '#2a1a1c', escritorio: '#141814', vestiario: '#181c1c',
+             amanhecer: '#b8c4cc', dourado: '#ecd0a0', traje: '#27323f', fogo: '#ff7a30', W: '#ffffff', Y: '#ffd23a', G: '#7fffa0' },
+  LEGEND: { size: 84, x: 330, y: 830, maxW: 520, pop: 0.14, out: 0.1,  // centro da zona segura (20% topo, 25% base, 16% direita)
+            css: "font: 800 84px 'RC'; text-align: center; color: #fff; -webkit-text-stroke: 7px #0a0806; paint-order: stroke fill;" },
+  TRANS: { flash: [5.0, 0.18, 0.85], zoomIn: [5.0, 0.25, 0.92], punch: [32.0, 0.15, 1.12], dip: [46.0, 0.22], bw: [54.0, 56.0] },
+});
+</script>
+</head>
+<body><div id="stage"><canvas id="c" width="720" height="1280"></canvas></div>
+<script src="../kit/kit.js"></script>
+<script>window.COMIC = true; window.BLOCKY = true;</script>
+<script type="module">
+import { act } from './runtime.js';
+// ATO 3 · 18–32 s · o cenário piora (núcleo desce, risco de explosão de vapor, alguém precisa abrir as válvulas)
+act({ n: 3, a: 18, b: 32, sets: ['corte', 'office'], cast: ['sci'],
+  legends: [[18.8, 20.4, 'NÚCLEO DERRETIDO', 'Y'], [24.4, 25.45, 'EXPLOSÃO DE VAPOR', 'Y'], [25.7, 26.9, 'AINDA PIOR', 'Y'], [28.2, 29.9, 'ABRIR AS VÁLVULAS', 'W']],
+  shots: [
+    // 7 · corte do reator: o núcleo derretido desce
+    [18.0, 21.5, 'corte', 'corte', (t, k, X) => { const { V, lerpV } = X;
+      return { pos: lerpV([3.4, 3.6, 13.5], [1.6, 3.3, 11.5], k), look: V(0, 2.6, 0), fov: 40, focus: 13, ap: 0.002, o: { k: 0.05 + 0.45 * k }, roll: 0.02 }; }],
+    // 8 · o brilho quase encosta na água, vapor crescendo
+    [21.5, 25.5, 'corte', 'corte', (t, k, X) => { const { V, lerpV } = X;
+      return { pos: lerpV([-2.6, 2.0, 9.0], [-1.2, 1.6, 7.4], k), look: V(0, 1.45, 0), fov: 40, focus: 8, ap: 0.004, o: { k: 0.5 + 0.5 * k }, roll: -0.025 }; }],
+    // 9 · escritório à noite: cientistas em pé atrás da mesa (folga >= 0,4), mesa em primeiro plano esconde da cintura para baixo
+    [25.5, 28.0, 'office', 'office', (t, k, X) => { const { V, lerpV, place, aim, K, blinkAt } = X, sp = [[-0.25, -1.42], [0.7, -1.45], [1.55, -1.4], [2.3, 0.15]];
+      K.sci.forEach((p, i) => place(p, sp[i][0], 0, sp[i][1], { yaw: aim(sp[i][0], sp[i][1], sp[i][0] * 0.3, 0.1), look: [0, -0.45], brow: 0.6, mouth: i === 1 ? 'o' : 'line', hR: i === 1 ? [80, -250 - Math.sin(t * 3) * 10] : null, blink: blinkAt(t, 26.2 + i * 0.5) }));
+      return { pos: lerpV([-0.55, 1.62, 1.25], [-0.45, 1.6, 1.0], k), look: V(0.6, 1.38, -1.45), fov: 40, focus: V(0.7, 1.45, -1.45), ap: 0.006, roll: 0.015 }; }],
+    // 10 · detalhe da planta: o lápis vermelho circula as válvulas do porão
+    [28.0, 32.0, 'office', 'office', (t, k, X) => { const { V, kk, S } = X, vp = S.office.valvePt();
+      return { pos: vp.clone().add(V(0.24 - 0.06 * k, 0.78 - 0.1 * k, 0.55 - 0.1 * k)), look: vp.clone().add(V(0.02, 0, -0.02)), fov: 38, focus: vp, ap: 0.008, o: { pencil: kk(t, 28.3, 30.6) }, roll: 0.03 }; }],
+  ] });
+</script>
+</body></html>
