@@ -29,16 +29,28 @@
   const taper = (x0, y0, x1, y1, w0, w1) => c => { const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a);
     c.moveTo(x0 + nx * w0 / 2, y0 + ny * w0 / 2); c.lineTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2); c.arc(x1, y1, w1 / 2, a + PI / 2, a - PI / 2, true);
     c.lineTo(x0 - nx * w0 / 2, y0 - ny * w0 / 2); c.arc(x0, y0, w0 / 2, a - PI / 2, a + PI / 2, true); c.closePath(); };
+  // membro com volume: largura na raiz, barriga do músculo (puxada para o lado bs) e ponta
+  const mus = (x0, y0, x1, y1, w0, wm, w1, bs = 0) => c => { const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, a = Math.atan2(dy, dx);
+    const P = (k, o) => [x0 + dx * k + nx * o, y0 + dy * k + ny * o], A = wm / 2 * 1.22 * (1 + bs * 0.28), B = wm / 2 * 1.22 * (1 - bs * 0.28);
+    c.moveTo(...P(0, w0 / 2)); c.bezierCurveTo(...P(0.24, A), ...P(0.55, A), ...P(1, w1 / 2)); c.arc(x1, y1, w1 / 2, a + PI / 2, a - PI / 2, true);
+    c.bezierCurveTo(...P(0.55, -B), ...P(0.24, -B), ...P(0, -w0 / 2)); c.arc(x0, y0, w0 / 2, a - PI / 2, a + PI / 2, true); c.closePath(); };
+  // tipos de corpo: base (o de antes), A heroico (proporção do banner), B robusto (bloco), C encorpado (cartoon de cabeça maior)
+  const BODIES = {
+    base: { hs: 1, sw: 76, tw: 74, tb: 58, ua: [46, 46, 36], fa: [38, 38, 27], th: [54, 54, 40], sh: [40, 40, 26], hand: 1, foot: 1, neck: 38, st: 36, cp: 0, arms: 98 },
+    A: { hs: 0.84, sw: 88, tw: 94, tb: 58, ua: [54, 66, 40], fa: [50, 56, 30], th: [60, 62, 40], sh: [42, 52, 24], hand: 1.35, foot: 1.25, neck: 48, st: 42, cp: 1, arms: 106, hip: -276, sh0: -440, leg: [142, 136], arm: [112, 104] },
+    B: { hs: 0.98, sw: 88, tw: 98, tb: 88, ua: [66, 70, 58], fa: [60, 62, 50], th: [80, 80, 64], sh: [66, 66, 54], hand: 1.55, foot: 1.5, neck: 58, st: 46, cp: 0.4, arms: 108 },
+    C: { hs: 1.14, sw: 82, tw: 88, tb: 72, ua: [58, 64, 46], fa: [52, 56, 38], th: [70, 72, 52], sh: [56, 60, 38], hand: 1.55, foot: 1.5, neck: 46, st: 42, cp: 0.6, arms: 102 },
+  };
   const box = (x0, y0, x1, y1, m = 30) => [Math.min(x0, x1) - m, Math.min(y0, y1) - m, Math.max(x0, x1) + m, Math.max(y0, y1) + m];
   const rivet = (c, x, y, r = 3) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = BZ[3]; c.fill(); c.beginPath(); c.arc(x - r * 0.35, y - r * 0.35, r * 0.4, 0, 7); c.fillStyle = 'rgba(255,236,190,.8)'; c.fill(); };
   const strap = (c, pts, w, col = LT[1]) => { line(c, pts, w + 3.6, INKC); line(c, pts, w, col); };
 
-  function hand(c, x, y, a, col, sd) { c.save(); c.translate(x, y); c.rotate(a); c.scale(1, sd);
+  function hand(c, x, y, a, col, sd, k = 1) { c.save(); c.translate(x, y); c.rotate(a); c.scale(k, sd * k);
     part(c, p => { p.moveTo(-6, -12); p.quadraticCurveTo(14, -15, 23, -9); p.quadraticCurveTo(30, 0, 23, 10); p.quadraticCurveTo(12, 15, -6, 12); p.closePath(); }, col[1], col[2], { dx: -4, dy: -4, lw: 3.4 });
     part(c, p => { p.moveTo(2, -9); p.quadraticCurveTo(10, -22, 21, -17); p.quadraticCurveTo(18, -8, 9, -5); p.closePath(); }, col[1], col[2], { dx: -3, dy: -3, lw: 3 });
     for (const k of [-3, 2.5, 7.5]) curve(c, 15, k, 21, k + 0.5, 26, k * 1.15, 1.6); c.restore(); }
 
-  function pauldron(c, sx, sy, ex, ey, sd) { const a = Math.atan2(ey - sy, ex - sx); c.save(); c.translate(sx, sy); c.rotate(a - PI / 2);
+  function pauldron(c, sx, sy, ex, ey, sd, k = 1) { const a = Math.atan2(ey - sy, ex - sx); c.save(); c.translate(sx, sy); c.rotate(a - PI / 2); c.scale(k, Math.sqrt(k));
     for (let i = 2; i >= 0; i--) { const yy = -10 + i * 17;
       part(c, p => { p.moveTo(-31, yy - 9); p.quadraticCurveTo(0, yy - 24, 31, yy - 9); p.lineTo(30, yy + 8); p.quadraticCurveTo(0, yy - 4, -30, yy + 8); p.closePath(); }, BZ[1], BZ[2], { dx: -6 * sd, dy: -5, hi: BZ[0], hx: 3 * sd, hy: 4, lw: 3.2 });
       rivet(c, -20, yy - 3, 2.6); rivet(c, 20, yy - 3, 2.6); }
@@ -166,9 +178,11 @@
     const sq = P.sq || 0, drop = (P.drop || 0) * 1.2, br = Math.sin(t * 2.4 + (O.ph || 0)) * 2.2;
     const arm = !!O.helmet, st = O.hair && O.hair.style, fem = !arm && (O.fem || st === 'long' || st === 'bun'), kid = !!O.kid, back = !!P.back, S = O.skin;
     c.save(); c.translate(x, y); c.scale(s * (1 - sq * 0.5) * (P.flip ? -1 : 1), s * (1 + sq)); c.rotate(P.lean || 0);
-    const hipY = -250 + drop, shY = -420 + drop - br * 0.6, hy = shY - 90 - (P.up || 0) * 6 - br * 0.4;
+    const B0 = BODIES[O.body || window.BODY || 'base'] || BODIES.base, bk = arm ? 1 : fem ? 0.8 : 0.9, BS = BODIES.base, mixB = (a, b, k) => Array.isArray(a) ? a.map((v, i) => b[i] + (v - b[i]) * k) : b + (a - b) * k;
+    const B = arm ? B0 : { ...B0, ...Object.fromEntries(['ua', 'fa', 'th', 'sh', 'tw', 'tb', 'neck', 'hand', 'foot'].map(k => [k, mixB(B0[k], BS[k], k === 'tb' ? 1 : bk * (fem && (k === 'ua' || k === 'fa') ? 0.55 : 1))])), sw: mixB(B0.sw, BS.sw, fem ? 0.5 : 0.9) }, cp = B.cp, LG = B.leg || [128, 122], AR = B.arm || [104, 96];
+    const hipY = (B.hip || -250) + drop, shY = (B.sh0 || -420) + drop - br * 0.6, hy = shY - 90 - (P.up || 0) * 6 - br * 0.4;
     const longHair = !arm && st === 'long' && !back && O.hat !== 'scarf';
-    const headAt = (pre) => { c.save(); c.translate((P.turn || 0) * 6, hy); c.rotate(P.tilt || 0); if (kid) { c.translate(0, 60); c.scale(1.24, 1.24); c.translate(0, -60); }
+    const headAt = (pre) => { c.save(); c.translate((P.turn || 0) * 6, hy); c.rotate(P.tilt || 0); { const k = (kid ? 1.24 : 1) * B.hs; if (k !== 1) { c.translate(0, 60); c.scale(k, k); c.translate(0, -60); } }
       if (pre) { const hc = O.hair.c; part(c, p => { p.moveTo(-50, -40); p.quadraticCurveTo(-72, 40, -64, 104); p.quadraticCurveTo(0, 116, 64, 104); p.quadraticCurveTo(72, 40, 50, -40); p.closePath(); }, hc, dk(hc, 0.35), { dx: -10, dy: -6, hatch: [-80, -40, 80, 120] }); for (let i = -2; i <= 2; i++) curve(c, i * 22, 10, i * 30, 60, i * 28, 104, 1.3, 'rgba(10,6,4,.55)'); }
       else head(c, P, t, O, arm, fem, kid); c.restore(); };
     if (P.only === 'crest') { if (arm) { c.save(); c.translate((P.turn || 0) * 6, hy); c.rotate(P.tilt || 0); crest(c, t, P); c.restore(); } c.restore(); return; }
@@ -176,17 +190,18 @@
     const cape = p => { p.moveTo(-74, shY - 10); p.bezierCurveTo(-104, shY + 90, -120 + cw, -220, -120 + cw, -116);
       for (let i = 0; i <= 9; i++) { const xx = lerp(-120 + cw, 120 + cw * 0.6, i / 9); p.lineTo(xx, -116 + Math.sin(i * 1.9 + t * 4) * 5 + (i % 2 ? 16 : 0) + R(i, 3) * 9); }
       p.bezierCurveTo(120, -220, 104, shY + 90, 74, shY - 10); p.closePath(); };
-    const legs = [-1, 1].map(sd => { const [fdx, lift] = (sd < 0 ? P.fL : P.fR) || [0, 0]; const fx = sd * 36 + fdx, fy = -16 - lift;
-      const [kx, ky] = ik(sd * 30, hipY, fx, fy, 128, 122, -sd * 0.35); return { sd, kx, ky, fx, fy }; });
+    const legs = [-1, 1].map(sd => { const [fdx, lift] = (sd < 0 ? P.fL : P.fR) || [0, 0]; const fx = sd * B.st + fdx + cp * 10 * (sd < 0 ? 1 : -0.4), fy = -16 - lift, hx0 = sd * (30 + (B.st - 36) * 0.5), hy0 = hipY + sd * cp * 6;
+      const [kx, ky] = ik(hx0, hy0, fx, fy, LG[0], LG[1], -sd * 0.35); return { sd, kx, ky, fx, fy, hx0, hy0 }; });
     const drawLeg = L => { const ax = L.fx, ay = L.fy - 12;
-      if (arm) { part(c, taper(L.kx, L.ky, ax, ay, 40, 26), S[1], S[2], { dx: -7, dy: 0, hatch: box(L.kx, L.ky, ax, ay) });
-        for (let i = 0; i < 4; i++) { const k = 0.42 + i * 0.16, px = lerp(L.kx, ax, k), py = lerp(L.ky, ay, k); strap(c, [[px - 15, py - 5 + (i % 2) * 8], [px + 15, py + 3 - (i % 2) * 8]], 3.4); }
-        part(c, p => { p.moveTo(ax - 16, ay); p.quadraticCurveTo(ax - 20, ay + 20, ax - 12, ay + 24); p.lineTo(ax + 12, ay + 24); p.quadraticCurveTo(ax + 20, ay + 20, ax + 16, ay); p.closePath(); }, S[1], S[2], { dx: -4, dy: -3, lw: 3.4 });
-        rr(c, ax - 19, ay + 21, 38, 8, 3); c.fillStyle = LT[2]; c.fill(); sk(c, 2.6); strap(c, [[ax - 15, ay + 10], [ax + 15, ay + 14]], 3); }
+      const FT = () => { c.save(); c.translate(ax, ay + 26); c.scale(B.foot, B.foot); c.translate(-ax, -ay - 26); };
+      if (arm) { part(c, mus(L.kx, L.ky, ax, ay, ...B.sh, -L.sd * 0.6), S[1], S[2], { dx: -7, dy: 0, hatch: box(L.kx, L.ky, ax, ay) });
+        for (let i = 0; i < 4; i++) { const k = 0.42 + i * 0.16, px = lerp(L.kx, ax, k), py = lerp(L.ky, ay, k); const hw = lerp(B.sh[1], B.sh[2], k) * 0.42; strap(c, [[px - hw, py - 5 + (i % 2) * 8], [px + hw, py + 3 - (i % 2) * 8]], 3.4); }
+        FT(); part(c, p => { p.moveTo(ax - 16, ay); p.quadraticCurveTo(ax - 20, ay + 20, ax - 12, ay + 24); p.lineTo(ax + 12, ay + 24); p.quadraticCurveTo(ax + 20, ay + 20, ax + 16, ay); p.closePath(); }, S[1], S[2], { dx: -4, dy: -3, lw: 3.4 });
+        rr(c, ax - 19, ay + 21, 38, 8, 3); c.fillStyle = LT[2]; c.fill(); sk(c, 2.6); strap(c, [[ax - 15, ay + 10], [ax + 15, ay + 14]], 3); c.restore(); }
       else { const pc = O.legs;
-        part(c, taper(L.kx, L.ky, ax, ay, 36, 28), pc[1], pc[2], { dx: -8, dy: 0, hatch: box(L.kx, L.ky, ax, ay) });
-        part(c, p => rr(p, ax - 19, ay - 6, 38, 34, 12), O.boots[0], O.boots[1], { dx: -5, dy: -4, hi: 'rgba(255,240,220,.18)', hx: 3, hy: 3, lw: 3.6 }); line(c, [[ax - 18, ay + 22], [ax + 18, ay + 22]], 1.6); }
-      const tc = arm ? S : O.legs; part(c, taper(L.sd * 30, hipY, L.kx, L.ky, arm ? 54 : 48, arm ? 40 : 38), tc[1], tc[2], { dx: -9, dy: 0, hatch: box(L.sd * 30, hipY, L.kx, L.ky) });
+        part(c, mus(L.kx, L.ky, ax, ay, B.sh[0] + 2, B.sh[0] + 4, B.sh[2] + 8, 0), pc[1], pc[2], { dx: -8, dy: 0, hatch: box(L.kx, L.ky, ax, ay) });
+        FT(); part(c, p => rr(p, ax - 19, ay - 6, 38, 34, 12), O.boots[0], O.boots[1], { dx: -5, dy: -4, hi: 'rgba(255,240,220,.18)', hx: 3, hy: 3, lw: 3.6 }); line(c, [[ax - 18, ay + 22], [ax + 18, ay + 22]], 1.6); c.restore(); }
+      const tc = arm ? S : O.legs; part(c, arm ? mus(L.hx0, L.hy0, L.kx, L.ky, ...B.th, L.sd * 0.5) : mus(L.hx0, L.hy0, L.kx, L.ky, B.th[0] + 2, B.th[1] + 2, B.th[2] + 4, 0), tc[1], tc[2], { dx: -9, dy: 0, hatch: box(L.hx0, L.hy0, L.kx, L.ky) });
       if (!arm) { curve(c, L.kx - 14, L.ky - 6, L.kx, L.ky + 2, L.kx + 12, L.ky - 8, 1.5, 'rgba(26,17,12,.6)'); curve(c, L.kx - 10, L.ky + 10, L.kx + 2, L.ky + 14, L.kx + 12, L.ky + 6, 1.3, 'rgba(26,17,12,.5)'); }
       else curve(c, L.kx - 10, L.ky + 2, L.kx, L.ky + 8, L.kx + 10, L.ky + 2, 1.5, 'rgba(26,17,12,.55)'); };
     const sw = (((P.fL || [0])[0]) + ((P.fR || [0])[0])) * 0.25;
@@ -194,22 +209,23 @@
         for (let i = 8; i >= 0; i--) p.lineTo(lerp(-w1, w1, i / 8) + sw, hem + (i % 2 ? 6 : 0) + Math.sin(i * 2.3 + t * 3) * 2); p.closePath(); };
       part(c, path, col[1], col[2], { dx: -16, dy: -4, hatch: [-w1 - 20, top, w1 + 20, hem + 10] });
       for (let i = -2; i <= 2; i++) curve(c, i * 20, top + 14, i * 22 + sw * 0.5, (top + hem) / 2, i * 26 + sw, hem - 2, 1.5, 'rgba(26,17,12,.55)'); };
-    const drawArm = sd => { const sx = sd * 76, sy = shY + 8, h = sd < 0 ? P.hL : P.hR, [tx, ty] = h ? [h[0], h[1] * 1.2] : [sd * 98, shY + 205];
-      const [ex, ey, hx, hy2] = ik(sx, sy, tx, ty, 104, 96, sd < 0 ? 'auto-' : 'auto+'), fa = Math.atan2(hy2 - ey, hx - ex);
-      if (arm) { part(c, taper(sx, sy, ex, ey, 46, 36), S[1], S[2], { dx: -8, dy: -2, hatch: box(sx, sy, ex, ey) });
-        part(c, taper(sx, sy, lerp(sx, ex, 0.5), lerp(sy, ey, 0.5), 46, 42), RD[1], RD[2], { dx: -8, dy: -3 });
-        pauldron(c, sx, sy, ex, ey, sd); }
-      else { part(c, taper(sx, sy, ex, ey, 40, 34), O.sleeve[1], O.sleeve[2], { dx: -8, dy: -2, hatch: box(sx, sy, ex, ey) });
+    const drawArm = sd => { const sx = sd * B.sw, sy = shY + 8 - sd * cp * 5, h = sd < 0 ? P.hL : P.hR, [tx, ty] = h ? [h[0] * (h[0] * sd > 60 ? B.sw / 76 : 1), h[1] * 1.2] : [sd * B.arms, shY + 8 + (AR[0] + AR[1]) * 0.985 + sd * cp * 4];
+      const [ex, ey, hx, hy2] = ik(sx, sy, tx, ty, AR[0], AR[1], sd < 0 ? 'auto-' : 'auto+'), fa = Math.atan2(hy2 - ey, hx - ex);
+      if (arm) { part(c, mus(sx, sy, ex, ey, ...B.ua, -sd * 0.5), S[1], S[2], { dx: -8, dy: -2, hatch: box(sx, sy, ex, ey) });
+        part(c, taper(sx, sy, lerp(sx, ex, 0.45), lerp(sy, ey, 0.45), B.ua[0] + 4, B.ua[1] * 1.12), RD[1], RD[2], { dx: -8, dy: -3 });
+        pauldron(c, sx, sy, ex, ey, sd, Math.min(1.22, B.ua[1] / 46)); }
+      else { part(c, taper(sx, sy, ex, ey, B.ua[0] + 4, B.ua[2] + 12), O.sleeve[1], O.sleeve[2], { dx: -8, dy: -2, hatch: box(sx, sy, ex, ey) });
         curve(c, lerp(sx, ex, 0.4) - 8, lerp(sy, ey, 0.4), lerp(sx, ex, 0.55), lerp(sy, ey, 0.55) + 4, lerp(sx, ex, 0.7) + 8, lerp(sy, ey, 0.7), 1.4, 'rgba(26,17,12,.5)'); }
-      const fore = arm ? S : (O.fore || O.sleeve); part(c, taper(ex, ey, hx, hy2, arm ? 38 : 33, arm ? 27 : 25), fore[1], fore[2], { dx: -6, dy: -2, hatch: box(ex, ey, hx, hy2) });
-      if (arm) { const a0 = 0.42, a1 = 0.94; part(c, taper(lerp(ex, hx, a0), lerp(ey, hy2, a0), lerp(ex, hx, a1), lerp(ey, hy2, a1), 40, 31), LT[1], LT[2], { dx: -5, dy: -2, hi: LT[0], hx: 2, hy: 2, lw: 3 });
+      const fore = arm ? S : (O.fore || O.sleeve); part(c, mus(ex, ey, hx, hy2, ...B.fa, -sd * 0.4), fore[1], fore[2], { dx: -6, dy: -2, hatch: box(ex, ey, hx, hy2) });
+      if (arm) { const a0 = 0.42, a1 = 0.94; part(c, taper(lerp(ex, hx, a0), lerp(ey, hy2, a0), lerp(ex, hx, a1), lerp(ey, hy2, a1), B.fa[1] * 0.92 + 4, B.fa[2] + 6), LT[1], LT[2], { dx: -5, dy: -2, hi: LT[0], hx: 2, hy: 2, lw: 3 });
         for (const k of [0.55, 0.7, 0.85]) { const px = lerp(ex, hx, k), py = lerp(ey, hy2, k), nx = -Math.sin(fa), ny = Math.cos(fa); line(c, [[px - nx * 12, py - ny * 12], [px + nx * 12, py + ny * 12]], 1.4, 'rgba(255,230,190,.45)'); } }
       else if (!O.hands && fore !== O.sleeve) { const px = lerp(ex, hx, 0.02), py = lerp(ey, hy2, 0.02); }
       if (P.hold && P.hold[sd < 0 ? 0 : 1]) P.hold[sd < 0 ? 0 : 1](c, hx, hy2);
-      hand(c, hx, hy2, fa, O.hands || S, -sd); };
+      hand(c, hx, hy2, fa, O.hands || S, -sd, B.hand); };
     const torsoP = (w, wb, top, bot) => p => { p.moveTo(-w, top); p.bezierCurveTo(-w - 12, top + 58, -wb - 12, bot - 46, -wb, bot); p.quadraticCurveTo(0, bot + 10, wb, bot); p.bezierCurveTo(wb + 12, bot - 46, w + 12, top + 58, w, top); p.quadraticCurveTo(0, top - 16, -w, top); p.closePath(); };
     const drawTorso = () => {
-      if (arm) { const tp = torsoP(74, 58, shY - 8, hipY + 4);
+      const kx = arm ? B.tw / 74 : (B.tw - 6) / 68; c.save(); c.scale(kx, 1);
+      if (arm) { const tp = torsoP(74, B.tb / kx, shY - 8, hipY + 4);
         part(c, tp, BZ[1], BZ[2], { dx: -26, dy: -8, hatch: [-100, shY - 30, 100, hipY + 20], hi: BZ[0], hx: 10, hy: 10 });
         c.save(); c.beginPath(); tp(c); c.clip();
         if (!back) { line(c, [[0, shY - 16], [0, shY + 90]], 2.6); for (const sd of [-1, 1]) { curve(c, sd * 72, shY + 26, sd * 44, shY + 98, sd * 4, shY + 90, LI); curve(c, sd * 70, shY + 6, sd * 34, shY + 28, sd * 6, shY + 14, 1.6, 'rgba(26,17,12,.6)'); rivet(c, sd * 22, shY + 10); rivet(c, sd * 54, shY + 52); } }
@@ -219,9 +235,9 @@
         for (let i = 0; i < 7; i++) { const a = R(i, 21) * 6, px = (R(i, 22) - 0.5) * 110, py = lerp(shY, hipY, R(i, 23)); line(c, [[px, py], [px + Math.cos(a) * 12, py + Math.sin(a) * 6]], 1.2, 'rgba(255,236,190,.45)'); }
         if (!back) { strap(c, [[-50, shY - 4], [56, hipY - 8]], 12); c.save(); c.setLineDash([3, 5]); line(c, [[-46, shY + 4], [52, hipY - 14]], 1.2, 'rgba(255,225,180,.6)'); c.restore(); }
         c.restore(); c.beginPath(); tp(c); sk(c);
-        rr(c, -62, hipY - 18, 124, 22, 5); c.fillStyle = LT[1]; c.fill(); sk(c, 3.2);
+        c.restore(); c.save(); c.scale(B.tb / 58, 1); rr(c, -62, hipY - 18, 124, 22, 5); c.fillStyle = LT[1]; c.fill(); sk(c, 3.2);
         for (let i = -2; i <= 2; i++) { part(c, p => rr(p, i * 23 - 9, hipY - 16, 18, 18, 3), BZ[1], BZ[2], { dx: -3, dy: -3, hi: BZ[0], hx: 2, hy: 2, lw: 2.4 }); rivet(c, i * 23, hipY - 7, 2.4); } }
-      else { const w = fem ? 64 : 68, wb = fem ? 50 : 62, tp = torsoP(w, wb, shY - 8, hipY + 14), T = O.top;
+      else { const w = fem ? 64 : 68, wb = (fem ? Math.max(50, B.tb - 10) : Math.max(62, B.tb + 4)) / kx, tp = torsoP(w, wb, shY - 8, hipY + 14), T = O.top;
         part(c, tp, T[1], T[2], { dx: -22, dy: -8, hatch: [-100, shY - 30, 100, hipY + 30], hi: T[0], hx: 8, hy: 8 });
         c.save(); c.beginPath(); tp(c); c.clip();
         for (const sd of [-1, 1]) curve(c, sd * 60, shY + 40, sd * 40, shY + 70, sd * 44, shY + 104, 1.5, 'rgba(26,17,12,.55)');
@@ -232,15 +248,16 @@
         c.restore(); c.beginPath(); tp(c); sk(c);
         if (!back) { if (fem) { c.beginPath(); c.moveTo(-26, shY - 18); c.quadraticCurveTo(0, shY + 22, 26, shY - 18); sk(c, 2.6); }
           else for (const sd of [-1, 1]) part(c, p => { p.moveTo(sd * 4, shY + 20); p.lineTo(sd * 30, shY - 18); p.lineTo(sd * 40, shY + 8); p.closePath(); }, T[0], T[2], { dx: -3 * sd, dy: -2, lw: 2.6 }); } }
+      c.restore();
     };
-    const neck = () => { part(c, taper(0, shY - 2, 0, hy + 36, 38, 32), S[1], S[2], { dx: -8, dy: 0 });
-      c.save(); c.beginPath(); taper(0, shY - 2, 0, hy + 36, 38, 32)(c); c.clip(); c.fillStyle = 'rgba(90,50,30,.4)'; c.fillRect(-30, hy + 50, 60, 26); c.restore();
+    const neck = () => { part(c, taper(0, shY - 2, 0, hy + 36, B.neck, B.neck - 6), S[1], S[2], { dx: -8, dy: 0 });
+      c.save(); c.beginPath(); taper(0, shY - 2, 0, hy + 36, B.neck, B.neck - 6)(c); c.clip(); c.fillStyle = 'rgba(90,50,30,.4)'; c.fillRect(-30, hy + 50, 60, 26); c.restore();
       if (!fem && !kid && !back) curve(c, -2, hy + 82, 2, hy + 86, 3, hy + 92, 1.4, 'rgba(26,17,12,.5)'); };
-    const drape = () => { const d = p => { p.moveTo(-90, shY + 18); p.quadraticCurveTo(-82, shY - 24, -40, shY - 26); p.quadraticCurveTo(0, shY - 12, 40, shY - 26); p.quadraticCurveTo(82, shY - 24, 90, shY + 18); p.quadraticCurveTo(52, shY + 44, 0, shY + 36); p.quadraticCurveTo(-52, shY + 44, -90, shY + 18); p.closePath(); };
+    const drape = () => { c.save(); c.scale(B.sw / 76, 1); const d = p => { p.moveTo(-90, shY + 18); p.quadraticCurveTo(-82, shY - 24, -40, shY - 26); p.quadraticCurveTo(0, shY - 12, 40, shY - 26); p.quadraticCurveTo(82, shY - 24, 90, shY + 18); p.quadraticCurveTo(52, shY + 44, 0, shY + 36); p.quadraticCurveTo(-52, shY + 44, -90, shY + 18); p.closePath(); };
       part(c, d, RD[1], RD[2], { dx: -16, dy: -8, hatch: [-100, shY - 30, 100, shY + 50], hi: RD[0], hx: 5, hy: 6 });
       for (const k of [-60, -30, 20, 52]) curve(c, k, shY - 14, k + 8, shY + 8, k + 2, shY + 30, 1.6, 'rgba(30,6,4,.6)');
       curve(c, -70, shY + 4, 0, shY + 22, 70, shY + 4, 1.6, 'rgba(30,6,4,.55)');
-      part(c, p => p.arc(-54, shY + 18, 12, 0, 7), BZ[1], BZ[2], { dx: -4, dy: -3, hi: BZ[0], hx: 3, hy: 3, lw: 3 }); c.beginPath(); c.arc(-54, shY + 18, 6.5, 0, 7); sk(c, 1.4); rivet(c, -54, shY + 18, 2.4); };
+      part(c, p => p.arc(-54, shY + 18, 12, 0, 7), BZ[1], BZ[2], { dx: -4, dy: -3, hi: BZ[0], hx: 3, hy: 3, lw: 3 }); c.beginPath(); c.arc(-54, shY + 18, 6.5, 0, 7); sk(c, 1.4); rivet(c, -54, shY + 18, 2.4); c.restore(); };
     const capeFolds = (front) => { c.save(); c.beginPath(); cape(c); c.clip();
       for (let i = -2; i <= 2; i++) { const x0 = i * 26, x1 = i * 46 + cw * (0.6 + i * 0.1); c.beginPath(); c.moveTo(x0, shY + 20); c.quadraticCurveTo(x0 + i * 10 + cw * 0.3, -260, x1, -110); c.lineTo(x1 + 12, -110); c.quadraticCurveTo(x0 + i * 10 + 10 + cw * 0.3, -260, x0 + 4, shY + 20); c.closePath(); c.fillStyle = front ? 'rgba(20,4,2,.35)' : 'rgba(10,2,2,.4)'; c.fill();
         curve(c, x0, shY + 20, x0 + i * 10 + cw * 0.3, -260, x1, -110, 1.6, 'rgba(20,4,2,.7)'); }
@@ -248,18 +265,18 @@
 
     if (!back) {
       if (longHair) headAt(true);
-      if (arm) { part(c, cape, RD[2], RD[3], { dx: -14, dy: 0, lw: LW }); capeFolds(false); }
+      if (arm) { c.save(); c.scale(B.sw / 76, 1); part(c, cape, RD[2], RD[3], { dx: -14, dy: 0, lw: LW }); capeFolds(false); c.restore(); }
       for (const L of legs) drawLeg(L);
-      if (arm) { skirt(hipY - 6, hipY + 78, 58, 70, RD);
-        for (let i = 0; i < 7; i++) { const px = -54 + i * 18 + sw * 0.3; part(c, p => rr(p, px - 8, hipY - 4, 16, 64, 4), LT[1], LT[2], { dx: -4, dy: -2, hi: LT[0], hx: 2, hy: 2, lw: 2.6 }); rivet(c, px, hipY + 52, 3); } }
-      else if (fem) skirt(hipY - 6, hipY + 118, 56, 82, O.top);
+      if (arm) { skirt(hipY - 6, hipY + 78, B.tb, B.tb + 12 + (B.st - 36), RD);
+        for (let i = 0; i < 7; i++) { const px = (-54 + i * 18) * B.tb / 58 + sw * 0.3; part(c, p => rr(p, px - 8, hipY - 4, 16, 64, 4), LT[1], LT[2], { dx: -4, dy: -2, hi: LT[0], hx: 2, hy: 2, lw: 2.6 }); rivet(c, px, hipY + 52, 3); } }
+      else if (fem) skirt(hipY - 6, hipY + 118, Math.max(56, B.tb - 4), 82 + (B.tb - 58) * 0.6, O.top);
       drawTorso(); neck(); drawArm(-1); drawArm(1); if (arm) drape(); headAt();
     } else {
       for (const L of legs) drawLeg(L);
-      if (arm) skirt(hipY - 6, hipY + 78, 58, 70, RD); else if (fem) skirt(hipY - 6, hipY + 118, 56, 82, O.top);
+      if (arm) skirt(hipY - 6, hipY + 78, B.tb, B.tb + 12 + (B.st - 36), RD); else if (fem) skirt(hipY - 6, hipY + 118, Math.max(56, B.tb - 4), 82 + (B.tb - 58) * 0.6, O.top);
       drawArm(-1); drawArm(1); drawTorso(); neck();
-      if (arm) { part(c, cape, RD[1], RD[2], { dx: -18, dy: 0, hatch: [-130, shY - 20, 130, -90], hi: RD[0], hx: 8, hy: 0 }); capeFolds(true);
-        part(c, p => { p.moveTo(-84, shY + 14); p.quadraticCurveTo(-80, shY - 26, -40, shY - 28); p.quadraticCurveTo(0, shY - 22, 40, shY - 28); p.quadraticCurveTo(80, shY - 26, 84, shY + 14); p.quadraticCurveTo(0, shY + 40, -84, shY + 14); p.closePath(); }, RD[1], RD[2], { dx: -12, dy: -6, hi: RD[0], hx: 4, hy: 5 }); }
+      if (arm) { c.save(); c.scale(B.sw / 76, 1); part(c, cape, RD[1], RD[2], { dx: -18, dy: 0, hatch: [-130, shY - 20, 130, -90], hi: RD[0], hx: 8, hy: 0 }); capeFolds(true);
+        part(c, p => { p.moveTo(-84, shY + 14); p.quadraticCurveTo(-80, shY - 26, -40, shY - 28); p.quadraticCurveTo(0, shY - 22, 40, shY - 28); p.quadraticCurveTo(80, shY - 26, 84, shY + 14); p.quadraticCurveTo(0, shY + 40, -84, shY + 14); p.closePath(); }, RD[1], RD[2], { dx: -12, dy: -6, hi: RD[0], hx: 4, hy: 5 }); c.restore(); }
       headAt();
     }
     // sujeira e manchas de aquarela, só por cima do próprio desenho
