@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Mina dos 33</title>
+<style>
+@font-face{font-family:RC;src:url(fonts/roboto-condensed-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:block}
+:root{--bg:#000;--ink:#efe4cf;--panel:rgba(12,10,16,.8);--line:rgba(239,228,207,.35);--rec:rgba(160,20,30,.88)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{display:flex;align-items:center;justify-content:center}
+/* 1080x1920 escalado para caber inteiro na tela do celular, sem rolagem */
+#c{display:block;width:min(100vw,calc(100dvh*9/16));height:min(100dvh,calc(100vw*16/9));background:#000}
+#bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(calc(100vw - 32px),520px);z-index:5;transition:opacity .3s}
+#bar.hide{opacity:0;pointer-events:none}
+#bar button{min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:800 16px/1.1 RC,'Arial Narrow',sans-serif;letter-spacing:.04em;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#bar button:active{transform:scale(.97)}
+#rec{grid-column:1/-1;background:var(--rec)!important}
+#file{display:none}
+#msg{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);color:var(--ink);font:700 13px/1.3 system-ui,sans-serif;background:rgba(0,0,0,.6);padding:6px 12px;border-radius:10px;z-index:6;display:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<div id="msg"></div>
+<div id="bar">
+  <button id="play" type="button">Play</button>
+  <button id="restart" type="button">Reiniciar</button>
+  <button id="prev" type="button">◀ Cena</button>
+  <button id="next" type="button">Cena ▶</button>
+  <button id="ab" type="button">Versão A/B</button>
+  <button id="dbg" type="button">Revisão (zona segura)</button>
+  <button id="mus" type="button">Trilha .mp3 (opcional)</button>
+  <button id="hide" type="button">Esconder botões</button>
+  <button id="rec" type="button">● Gravar e baixar vídeo</button>
+  <input id="file" type="file" accept="audio/*,.mp3">
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>window.gsap || document.write('<script src="vendor/gsap.min.js"><\/script>')</script>
+<!-- BLOCOS (cada arquivo é um módulo pequeno; a ordem importa) -->
+<script src="src/00-config.js"></script>
+<script src="src/01-core.js"></script>
+<script src="src/02-camera.js"></script>
+<script src="src/03-light.js"></script>
+<script src="src/04-hero.js"></script>
+<script src="src/05-set-mina.js"></script>
+<script src="src/06-set-fora.js"></script>
+<script src="src/07-ui.js"></script>
+<script src="src/08-cenas-1.js"></script>
+<script src="src/09-cenas-2.js"></script>
+<script src="src/10-audio.js"></script>
+<script src="src/11-main.js"></script>
+</body>
+</html>
