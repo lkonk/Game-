@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { blocky, poseBlocky } from './blocky.js';
 export { THREE };
 
 export const Wd = 720, Ht = 1280;
@@ -115,11 +116,15 @@ function barkTex() { if (_bark) return _bark; const [c, x] = cv(128, 256); x.fil
 /* ---------- personagens 2D em cartaz (alta resolução, sombreamento suave, contorno de luz) ---------- */
 export const people = [];
 const CH = () => window.COMIC ? 440 : 400; // traço HQ: canvas mais alto para caber a crista
-export function cutout(O, h = 1.75, res = 2) { const ch = CH(), [c, x] = cv(256 * res, ch * res), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+export function cutout(O, h = 1.75, res = 2) { if (window.BLOCKY) { const R = blocky(O, h); scene.add(R.root); R.root.visible = false; const p = { m: R.root, R, O, P: {}, blk: true, res }; people.push(p); return p; }
+  const ch = CH(), [c, x] = cv(256 * res, ch * res), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(h * 256 / 400 * 1.12, h * 1.12 * ch / 400), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }));
   m.geometry.translate(0, ch === 400 ? h * 0.56 - 0.04 : h * 1.12 * ch / 400 * (0.5 - 8 / ch), 0); m.castShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.4 });
   scene.add(m); const p = { m, x, t, O, P: {}, res, key: [-1, 0.25], keyC: 'rgba(255,226,180,', rimC: 'rgba(150,200,255,', rim: 0.35, shade: 0.22, tint: null }; people.push(p); m.visible = false; return p; }
-export function drawPerson(p, t) { const x = p.x, W = 256, H = x.canvas.height / p.res; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(p.res, 0, 0, p.res, 0, 0);
+const xrayM = new THREE.MeshBasicMaterial({ color: '#4a9cff', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+function drawBlocky(p, t) { const P = p.P, R = p.R; p.m.rotation.y += (P.back ? Math.PI : 0) + (P.turn || 0) * 0.8 * (P.back ? -1 : 1); poseBlocky(R, P, t, p.O);
+  const want = p.tint ? 'x' : 'n'; if (R.mode !== want) { R.root.traverse(o => { if (!o.isMesh) return; if (want === 'x') { o.userData.m0 = o.material; o.material = o === R.fpl ? o.material : xrayM; } else if (o.userData.m0) o.material = o.userData.m0; }); R.mode = want; } }
+export function drawPerson(p, t) { if (p.blk) return drawBlocky(p, t); const x = p.x, W = 256, H = x.canvas.height / p.res; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(p.res, 0, 0, p.res, 0, 0);
   (window.COMIC ? figureComic : figure)(x, 128, H - 8, 0.62, { ...p.P, noShadow: true }, t, p.O); x.globalCompositeOperation = 'source-atop';
   const [kx] = p.key, a = kx < 0 ? 0 : W, bb = kx < 0 ? W : 0;
   let g = x.createLinearGradient(a, 0, bb, 0); g.addColorStop(0, p.keyC + '0.22)'); g.addColorStop(0.45, p.keyC + '0)'); g.addColorStop(0.62, 'rgba(20,24,40,0)'); g.addColorStop(1, `rgba(20,24,40,${p.shade})`); x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -168,7 +173,8 @@ const nrmMat = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, useM
 const nrmCache = new Map();
 function renderNormals() { const hid = [], sw = [];
   scene.traverse(o => { if (!o.visible) return; if (o.isPoints || o.isSprite || o.isLine) { o.visible = false; hid.push(o); return; } if (!o.isMesh) return;
-    const m = o.material; if (Array.isArray(m) || m.blending === THREE.AdditiveBlending || (m.transparent && !m.alphaTest) || m.depthWrite === false || m.userData.noInk) { o.visible = false; hid.push(o); return; }
+    const m = o.material; if (Array.isArray(m)) { if (m.some(x => x.blending === THREE.AdditiveBlending || (x.transparent && !x.alphaTest))) { o.visible = false; hid.push(o); return; } sw.push([o, m]); o.material = nrmMat; return; }
+    if (m.blending === THREE.AdditiveBlending || (m.transparent && !m.alphaTest) || m.depthWrite === false || m.userData.noInk) { o.visible = false; hid.push(o); return; }
     let nm = nrmMat; if (m.map && m.alphaTest > 0) { nm = nrmCache.get(m); if (!nm) { nm = nrmMat.clone(); nm.uniforms.map.value = m.map; nm.uniforms.useMap.value = 1; nrmCache.set(m, nm); } }
     sw.push([o, m]); o.material = nm; });
   const bg = scene.background, fog = scene.fog, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); scene.background = null; scene.fog = null;
