@@ -26,15 +26,15 @@ const hd = (p, h = 1.5) => p.m.position.clone().add(V(0, h, 0));
 
 /* ---------- luz por cenário ---------- */
 const L = {
-  porao: { env: 0.12, bg: '#0a1311', fog: ['#0b1613', 5, 26], exp: 1.6, bloom: [0.55, 0.72], warm: 0.5 },
-  night: { env: 0.05, bg: '#0a1424', fog: ['#0e1a2a', 40, 220], exp: 1.15, bloom: [0.5, 0.75], warm: 0.8 },
+  porao: { env: 0.12, bg: '#0a1311', fog: ['#0b1613', 5, 26], exp: 1.6, bloom: [0.55, 0.85], warm: 0.5 },
+  night: { env: 0.05, bg: '#0a1424', fog: ['#0e1a2a', 40, 220], exp: 1.15, bloom: [0.5, 0.85], warm: 0.8 },
   day: { bg: '#bcd6e8', fog: ['#d8dcd0', 40, 160], exp: 1.0, bloom: [0.35, 0.85], warm: 1 },
-  dawn: { env: 0.2, bg: '#b4c4d4', fog: ['#b8c4cc', 30, 150], exp: 1.0, bloom: [0.4, 0.82], warm: 0.5 },
-  gold: { env: 0.3, bg: '#f0d4a0', fog: ['#ecd0a0', 30, 170], exp: 1.05, bloom: [0.5, 0.78], warm: 1 },
+  dawn: { env: 0.2, bg: '#b4c4d4', fog: ['#b8c4cc', 30, 150], exp: 1.0, bloom: [0.4, 0.85], warm: 0.5 },
+  gold: { env: 0.3, bg: '#f0d4a0', fog: ['#ecd0a0', 30, 170], exp: 1.05, bloom: [0.5, 0.85], warm: 1 },
   office: { env: 0.25, bg: '#243228', exp: 1.05, bloom: [0.3, 0.9], warm: 0.6 },
   locker: { env: 0.3, bg: '#9aa8a4', exp: 1.0, bloom: [0.3, 0.9], warm: 0.6 },
-  corte: { env: 0.2, bg: '#2a1a1c', exp: 1.1, bloom: [0.85, 0.55], warm: 1 },
-  roof: { env: 0.18, bg: '#1c1016', fog: ['#2c1a1c', 40, 300], exp: 1.35, bloom: [0.7, 0.7], warm: 1 },
+  corte: { env: 0.2, bg: '#2a1a1c', exp: 1.1, bloom: [0.85, 0.85], warm: 1 },
+  roof: { env: 0.18, bg: '#1c1016', fog: ['#2c1a1c', 40, 300], exp: 1.35, bloom: [0.7, 0.85], warm: 1 },
 };
 
 /* ---------- planos ---------- */
@@ -98,7 +98,7 @@ shot(14, 'town', 'dawn', (t, k) => { K.fire.slice(0, 2).forEach((p, i) => place(
   return { pos: lerpV([2.5, 2.2, 24], [-1.0, 2.4, 23], k), look: V(-8, 1.8, 10), fov: 40, focus: 15, ap: 0.003, drain: true }; });
 // 15 · os três saem ao ar livre, ao amanhecer
 shot(15, 'town', 'gold', (t, k) => { const ts = t - CUTS[14], e = ease(ts / 2.2), up = Math.sin(Math.min(1, ts / 1.6) * Math.PI);
-  [[-0.2, 6.2], [0.7, 6.6], [-1.1, 6.9]].forEach(([x, z], i) => place(SUITS[i], x + (i - 1) * 0.15, 0, z + e * 4.2 + (i === 0 ? 0 : 0.3), { ...(ts < 2.6 ? walkP(t * 1.4 + i, 4, 0.5) : {}), maskOff: ts > 0.8, hR: ts < 1.9 ? [26, -330 + up * 20] : null, brow: 0.2, mouth: ts > 1.6 ? 'smile' : 'line', look: [0, 0], blink: blinkAt(t, 54.2 + i) }));
+  [[-0.2, 6.2], [0.7, 6.6], [-1.1, 6.9]].forEach(([x, z], i) => place(SUITS[i], x + (i - 1) * 0.15, 0, z + e * 4.2 + (i === 0 ? 0 : 0.3), { ...(ts < 2.6 ? walkP(t * 1.4 + i, 4, 0.5) : {}), maskOff: false, hR: ts < 1.9 ? [26, -330 + up * 20] : null, brow: 0.2, mouth: ts > 1.6 ? 'smile' : 'line', look: [0, 0], blink: blinkAt(t, 54.2 + i) }));
   return { pos: lerpV([0.2, 1.45, 17.8], [0.2, 1.4, 14.8], ease(ts / 3.8)), look: V(0.1, 1.45, 5), fov: 38, focus: V(0.1, 1.5, 10), ap: 0.006 }; });
 
 /* ---------- render ---------- */
