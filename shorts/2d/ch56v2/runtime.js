@@ -42,6 +42,8 @@ const shake = (t, t0, amp, dec = 3) => { const e = t - t0; if (e < 0) return V(0
 const blinkAt = (t, b) => Math.max(0, 1 - Math.abs(t - b) / 0.08);
 const walkP = (t, sp = 5, amp = 0.7) => window.walkP(t, sp, amp);
 const torches = (ps, ks = [1, 1, 1], dir = null) => ps.map(({ x, z }, i) => ({ on: ks[i] > 0, k: ks[i], p: V(x + 0.2, 1.18, z - 0.25), d: dir ? dir(i, x, z) : V(0, -0.08, -1) }));
+// Linha do tempo sincronizada com a voz real (ElevenLabs, 41 s): [tempo do roteiro de 56 s, tempo final]. Cada cena é encurtada, a animação em si não muda.
+export const WARP = [[0, 0], [2.5, 3.0], [5, 5.1], [8.4, 8.5], [11.6, 10.7], [15, 12.2], [18, 13.5], [21.5, 16.5], [25.5, 19.9], [28, 21.0], [32, 23.2], [36, 26.6], [39.7, 29.3], [43, 32.0], [46, 34.2], [49, 36.3], [52.6, 38.8], [56, 42.0]];
 export const H = { V, lerpV, ease, kk, place, aim, shake, blinkAt, walkP, torches, clamp, PI: Math.PI };
 
 /* ---------- ato ---------- */
@@ -88,9 +90,12 @@ export function act(cfg) {
         c.save(); c.globalAlpha = clamp(q * 1.4); c.translate(LG.x, LG.y); c.scale(0.7 + 0.3 * q, 0.7 + 0.3 * q); fitT(c, s, 0, 0, LG.size, t >= TR.bw[0] + 0.6 ? LOCK.PALETTE.W : (LOCK.PALETTE[col] || col), LG.maxW); c.restore(); }
       const e = t - TR.flash[0]; if (!HOLD && e > 0 && e < TR.flash[1]) { c.save(); c.fillStyle = `rgba(255,248,230,${TR.flash[2] * (1 - e / TR.flash[1])})`; c.fillRect(0, 0, LOCK.W, LOCK.H); c.restore(); } } };
   // linha do tempo do arquivo: 0,5 s de respiro (primeiro quadro parado) + ato + 0,5 s com o último quadro preso
-  const M0 = LOCK.MARGIN, D = (b - a) + 2 * M0, last = b - 1 / LOCK.FPS;
-  window.ACT = { n, a, b, margin: M0 }; window.DURATION = D; window.renderGlobal = renderGlobal;
-  window.renderAt = (tau) => { const tg = a + tau - M0; if (tg < a) renderGlobal(a, true); else if (tg > last + 1e-6) renderGlobal(last, true); else renderGlobal(tg, false); };
+  const M0 = LOCK.MARGIN, last0 = b - 1 / LOCK.FPS;
+  const fwd = (t) => { const A = WARP; if (t <= A[0][0]) return A[0][1]; for (let i = 1; i < A.length; i++) if (t <= A[i][0]) return A[i - 1][1] + (t - A[i - 1][0]) / (A[i][0] - A[i - 1][0]) * (A[i][1] - A[i - 1][1]); return A[A.length - 1][1]; };
+  const inv = (u) => { const A = WARP; for (let i = 1; i < A.length; i++) if (u <= A[i][1]) return A[i - 1][0] + (u - A[i - 1][1]) / (A[i][1] - A[i - 1][1]) * (A[i][0] - A[i - 1][0]); return A[A.length - 1][0]; };
+  const na = fwd(a), nb = fwd(b), D = (nb - na) + 2 * M0, lastN = inv(nb - 1 / LOCK.FPS);
+  window.ACT = { n, a, b, margin: M0, na, nb }; window.DURATION = D; window.renderGlobal = renderGlobal;
+  window.renderAt = (tau) => { const un = na + tau - M0; if (un < na) renderGlobal(a, true); else if (un > nb - 1 / LOCK.FPS + 1e-6) renderGlobal(lastN, true); else renderGlobal(inv(un), false); };
   window.ready = document.fonts.load("800 50px RC").then(() => true);
   if (!location.search.includes('render')) { let s0 = null; const loop = (ts) => { if (s0 === null) s0 = ts; window.renderAt(((ts - s0) / 1000) % D); requestAnimationFrame(loop); }; window.ready.then(() => requestAnimationFrame(loop)); }
 }
