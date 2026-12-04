@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Híbrido v2</title>
+<style>
+  @font-face { font-family: 'RC'; src: url('../kit/fonts/roboto-condensed-latin-800-normal.woff2') format('woff2'); font-weight: 800; }
+  @font-face { font-family: 'RC'; src: url('../kit/fonts/roboto-condensed-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+  html, body { margin: 0; background: #000; overflow: hidden; }
+  #stage { position: relative; width: 720px; height: 1280px; }
+  #stage canvas { position: absolute; left: 0; top: 0; display: block; }
+  #c { z-index: 2; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../../3d/curto-05/node_modules/three/build/three.module.js", "three/addons/": "../../3d/curto-05/node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body><div id="stage"><canvas id="c" width="720" height="1280"></canvas></div>
+<script src="../kit/kit.js"></script>
+
+<script type="module" src="test.js"></script>
+</body></html>
