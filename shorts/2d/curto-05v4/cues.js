@@ -28,6 +28,21 @@
     [M.L13, 'shutter', 0.36], [M.L13 + 0.02, 'boom', 0.28], [M.quar, 'hit', 0.28], [M.vazia - 0.2, 'whoosh', 0.3, { dur: 0.45, f0: 400, f1: 1800, p0: -0.5, p1: 0.5 }],
     [M.L14 - 0.05, 'glitch', 0.3], [M.L14, 'shutter', 0.3], [M.qual, 'pop', 0.22], [M.qual + 0.18, 'pop', 0.22], [M.qual + 0.36, 'pop', 0.22], ...TYPE(M.coment + 0.3, 12), [M.mais, 'hit', 0.26], [M.mais + 0.1, 'chime', 0.18],
     [LOOP_T(DUR) - 0.1, 'riser', 0.3, { dur: 0.9 }], [DUR - 0.5, 'whoosh', 0.4, { dur: 0.5, f0: 500, f1: 4200, p0: 0, p1: 0 }],
+    // --- efeitos por cena (sem narração do alto-falante) ---
+    // passos: caminhada das crianças, herói indo para o ônibus, pés na praça
+    ...Array.from({ length: 6 }, (_, i) => [M.manha + 0.2 + i * 0.42, 'footstep', 0.22]),
+    ...Array.from({ length: 6 }, (_, i) => [M.L12 - 1.2 + i * 0.36, 'footstep', 0.26]),
+    ...Array.from({ length: 4 }, (_, i) => [M.dia2 + 0.5 + i * 0.5, 'footstep', 0.18]),
+    // motor e buzina do comboio, freio na praça
+    [M.mil - 0.2, 'engine', 0.2, { dur: M.alto - M.mil + 0.6 }], [M.mil + 0.4, 'hit', 0.12],
+    [M.L12 - 0.1, 'engine', 0.16, { dur: 3.2 }], [M.sob, 'hiss', 0.12, { dur: 0.5, f: 2400 }],
+    // chiado do alto-falante no lugar da voz: estática, guincho e crepitar
+    [M.alto - 0.1, 'beep', 0.1], [M.alto, 'hiss', 0.14, { dur: M.tres - M.alto + 0.4, f: 3600 }], [M.tres - 0.05, 'static', 0.12, { dur: 0.6 }],
+    [M.tres + 0.5, 'hiss', 0.1, { dur: 0.9, f: 2900 }],
+    // multidão reagindo ao aviso
+    [M.alto + 0.3, 'murmur', 0.07, { dur: M.L10 - M.alto - 0.4 }],
+    // cena da chuva de poeira e do herói tocando a pele
+    [M.esf + 0.8, 'water', 0.16, { dur: 1.4 }],
   ].sort((a, b) => a[0] - b[0]);
   function LOOP_T(d) { return d - 1.35; }
 })();

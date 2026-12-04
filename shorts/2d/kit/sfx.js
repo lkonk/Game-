@@ -54,6 +54,18 @@ const SYN = {
       e.gain.setValueAtTime(.0001, w); e.gain.exponentialRampToValueAtTime(g * k, w + 1.2); e.gain.setValueAtTime(g * k, w + dur - 1); e.gain.exponentialRampToValueAtTime(.0001, w + dur); s.connect(e); e.connect(out); }
     const n = nz(ac, w, dur), lp = filt(ac, 'lowpass', 380), e = ac.createGain(); e.gain.setValueAtTime(.0001, w); e.gain.exponentialRampToValueAtTime(g * .5, w + 1.5); e.gain.setValueAtTime(g * .5, w + dur - 1); e.gain.exponentialRampToValueAtTime(.0001, w + dur); n.connect(lp); lp.connect(e); e.connect(out); },
   static(ac, out, w, g, o = {}){ const dur = o.dur || 1, n = nz(ac, w, dur), bp = filt(ac, 'bandpass', 2400, .7); n.connect(bp); bp.connect(envG(ac, out, w, .05, dur, g)); },
+  footstep(ac, out, w, g){ const n = nz(ac, w, .09), lp = filt(ac, 'lowpass', 1400); n.connect(lp); lp.connect(envG(ac, out, w, .003, .07, g * .8));
+    osc(ac, 'sine', w, .14, 110, 55).connect(envG(ac, out, w, .004, .12, g * .6)); },
+  hiss(ac, out, w, g, o = {}){ const dur = o.dur || 1.5, n = nz(ac, w, dur), bp = filt(ac, 'bandpass', o.f || 3800, .6); n.connect(bp);
+    const e = ac.createGain(); e.gain.setValueAtTime(0.0001, w); e.gain.exponentialRampToValueAtTime(g, w + .08); e.gain.setValueAtTime(g, w + dur - .25); e.gain.exponentialRampToValueAtTime(.0001, w + dur); bp.connect(e); e.connect(out);
+    for (let k = 0; k < Math.round(dur * 14); k++){ const ww = w + hash(k, 21) * dur; const c = nz(ac, ww, .012), hp = filt(ac, 'highpass', 5000); c.connect(hp); hp.connect(envG(ac, out, ww, .001, .01, g * (.6 + hash(k, 22) * .8))); } },
+  engine(ac, out, w, g, o = {}){ const dur = o.dur || 2, n = nz(ac, w, dur), lp = filt(ac, 'lowpass', 340); n.connect(lp);
+    const e = ac.createGain(); e.gain.setValueAtTime(0.0001, w); e.gain.exponentialRampToValueAtTime(g * .5, w + .3); e.gain.setValueAtTime(g * .5, w + dur - .3); e.gain.exponentialRampToValueAtTime(.0001, w + dur); lp.connect(e); e.connect(out);
+    for (const f of [42, 84]){ const s = osc(ac, 'sawtooth', w, dur, f, f * 1.01), l2 = filt(ac, 'lowpass', 260); s.connect(l2); l2.connect(envG(ac, out, w, .2, dur - .2, g * .18)); } },
+  murmur(ac, out, w, g, o = {}){ const dur = o.dur || 3, n = nz(ac, w, dur), bp = filt(ac, 'bandpass', 700, .7), lp = filt(ac, 'lowpass', 1800); n.connect(bp); bp.connect(lp);
+    const e = ac.createGain(); e.gain.setValueAtTime(0.0001, w); e.gain.exponentialRampToValueAtTime(g, w + .6); e.gain.setValueAtTime(g * .8, w + dur - .8); e.gain.exponentialRampToValueAtTime(.0001, w + dur); lp.connect(e); e.connect(out); },
+  bell(ac, out, w, g){ [880, 1320].forEach((f, i) => osc(ac, 'sine', w, 1.2, f, f).connect(envG(ac, out, w, .004, 1.1, g * (1 - i * .4)))); },
+  creak(ac, out, w, g, o = {}){ const dur = o.dur || 1, s = osc(ac, 'sawtooth', w, dur, 160, 260), bp = filt(ac, 'bandpass', 900, 4); s.connect(bp); bp.connect(envG(ac, out, w, dur * .4, dur * .5, g * .3)); },
   water(ac, out, w, g, o = {}){ const dur = o.dur || 2, n = nz(ac, w, dur), hp = filt(ac, 'highpass', 1200), lp = filt(ac, 'lowpass', 6000); n.connect(hp); hp.connect(lp);
     const e = ac.createGain(); e.gain.setValueAtTime(.0001, w); e.gain.exponentialRampToValueAtTime(g, w + .25); e.gain.setValueAtTime(g, w + Math.max(.3, dur - .3)); e.gain.exponentialRampToValueAtTime(.0001, w + dur); lp.connect(e); e.connect(out); },
 };
