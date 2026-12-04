@@ -49,6 +49,13 @@ function jacketFront(col, o = {}) { const [c, x] = cloth(col, { folds: 3 });
   for (let i = 0; i < 3; i++) { x.fillStyle = shade(col, -0.5); x.beginPath(); x.arc(142, 130 + i * 38, 6, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(140, 128 + i * 38, 2, 0, 7); x.fill(); }
   for (const px of [44, 168]) { x.fillStyle = shade(col, -0.12); x.fillRect(px, 168, 46, 40); inkLine(x, [[px, 168], [px + 46, 168], [px + 46, 182], [px, 182], [px, 168]], 2.4); stitch(x, [[px + 3, 206], [px + 43, 206]]); }
   stitch(x, [[60, 10], [64, 250]]); stitch(x, [[196, 10], [192, 250]]); return c; }
+// roupa de mergulho / casaco de bombeiro: zíper central, gola alta, faixas refletivas opcionais
+function zipFront(col, O) { const [c, x] = cloth(col, { folds: 2 }); inkLine(x, [[128, 0], [128, 256]], 3.2);
+  x.fillStyle = shade(col, -0.25); x.fillRect(86, 0, 84, 26); inkLine(x, [[86, 26], [170, 26]], 2.6);
+  for (let i = 0; i < 9; i++) { x.fillStyle = '#c8c8c0'; x.fillRect(124, 30 + i * 24, 8, 3); }
+  if (O.bands) for (const y of [110, 190]) { x.fillStyle = O.bands; x.fillRect(0, y, 256, 18); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(0, y + 3, 256, 3); inkLine(x, [[0, y], [256, y]], 2.4); inkLine(x, [[0, y + 18], [256, y + 18]], 2.4); }
+  if (O.patch) { x.fillStyle = O.patch; x.fillRect(180, 60, 46, 26); inkLine(x, [[180, 60], [226, 60], [226, 86], [180, 86], [180, 60]], 2.2); }
+  return c; }
 // couraça dourada do herói: peitoral, abdômen em placas, rebites, riscos
 function cuirass() { const [c, x] = cvs(256); const g = x.createLinearGradient(0, 0, 256, 256); g.addColorStop(0, '#e8c878'); g.addColorStop(0.5, '#c49a48'); g.addColorStop(1, '#7a5626'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
   grain(x, 256, 256, 1600, 0.06);
@@ -93,7 +100,8 @@ function drawFace(x, P, t, O, k) { const W = 256; x.clearRect(0, 0, W, W); const
   if (brow > 0.6) inkLine(x, [[122, ey - 34], [126, ey - 22]], 2, 'rgba(26,17,12,.55)');
   // boca
   const my = kid ? 196 : 200, m = P.mouth || 'line';
-  if (m === 'o') { x.fillStyle = '#3a1410'; x.beginPath(); x.ellipse(128, my, 18, 22, 0, 0, 7); x.fill(); x.fillStyle = '#c8564a'; x.beginPath(); x.ellipse(128, my + 10, 11, 8, 0, 0, 7); x.fill(); x.strokeStyle = INK; x.lineWidth = 3.5; x.beginPath(); x.ellipse(128, my, 18, 22, 0, 0, 7); x.stroke(); }
+  if (O.mask && !P.maskOff) { /* respirador cobre a boca */ }
+  else if (m === 'o') { x.fillStyle = '#3a1410'; x.beginPath(); x.ellipse(128, my, 18, 22, 0, 0, 7); x.fill(); x.fillStyle = '#c8564a'; x.beginPath(); x.ellipse(128, my + 10, 11, 8, 0, 0, 7); x.fill(); x.strokeStyle = INK; x.lineWidth = 3.5; x.beginPath(); x.ellipse(128, my, 18, 22, 0, 0, 7); x.stroke(); }
   else if (m === 'smile') { x.fillStyle = '#3a1410'; x.beginPath(); x.moveTo(98, my - 6); x.quadraticCurveTo(128, my + 30, 158, my - 6); x.quadraticCurveTo(128, my + 4, 98, my - 6); x.fill(); x.fillStyle = '#fbf6ea'; x.fillRect(110, my - 3, 36, 6);
     inkLine(x, [[96, my - 8], [104, my - 4]], 3); inkLine(x, [[152, my - 4], [160, my - 8]], 3); x.strokeStyle = INK; x.lineWidth = 3.5; x.beginPath(); x.moveTo(98, my - 6); x.quadraticCurveTo(128, my + 30, 158, my - 6); x.stroke(); }
   else { if (O.fem) { x.fillStyle = '#b8524a'; x.beginPath(); x.ellipse(128, my + 3, 20, 6, 0, 0, 7); x.fill(); } inkLine(x, [[106, my + 2], [118, my - 1], [140, my - 1], [152, my + 3]], 4.5); inkLine(x, [[118, my + 13], [138, my + 13]], 1.8, 'rgba(26,17,12,.45)'); }
@@ -108,7 +116,7 @@ export function blocky(O = {}, h = 1.75) {
   _bs = 1000 + Math.round(((O.skin && O.skin[1] || '#888').charCodeAt(3) + (O.top && O.top[1] || '#888').charCodeAt(4)) * 37) + (kid ? 7 : 0);
   const skin = (O.skin || ['#d8b48a', '#c49a6c', '#9c7650'])[1], top = hero ? '#a82428' : mute((O.top || ['', '#4e4e5e'])[1], 0.5), legsC = hero ? '#2a2430' : mute((O.legs || ['', '#363638'])[1], 0.2);
   const bootC = hero ? '#4a3020' : (O.boots || ['', '#1c1410'])[1], hairC = O.hair ? O.hair.c : '#2a1a10';
-  const M = { skin: mat(skinTex(skin), { roughness: 0.7, emissive: skin, emissiveIntensity: 0.05 }), hair: mat(hairTex(hairC)), legs: mat(T(cloth(legsC, { stitch: true })[0])), boot: mat(bootTex(bootC), { roughness: 0.55 }),
+  const M = { glove: mat(T(cloth('#1a1a1c', { folds: 2 })[0]), { roughness: 0.5 }), skin: mat(skinTex(skin), { roughness: 0.7, emissive: skin, emissiveIntensity: 0.05 }), hair: mat(hairTex(hairC)), legs: mat(T(cloth(legsC, { stitch: true })[0])), boot: mat(bootTex(bootC), { roughness: 0.55 }),
     top: mat(T(cloth(top, { stitch: true })[0])), gold: mat(goldTex(), { metalness: 0.75, roughness: 0.32, color: '#fff2d0' }), red: mat(T(cloth('#a82428', { folds: 7 })[0])),
     leather: mat(T(cloth('#5a3c24', { folds: 2, stitch: true })[0]), { roughness: 0.6 }), dark: mat(T(cloth('#2a2430', { stitch: true })[0])) };
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const s0 = h / 2.04; root.userData.s0 = s0;
@@ -125,7 +133,7 @@ export function blocky(O = {}, h = 1.75) {
   const pelv = new THREE.Group(); pelv.position.y = D.hipY; body.add(pelv);
   rb(pelv, 0.42, D.pelvH, 0.26, hero ? M.dark : M.legs, 0, D.pelvH / 2 - 0.02, 0);
   const chest = new THREE.Group(); chest.position.y = D.pelvH - 0.04; pelv.add(chest);
-  const wT = 0.6, wB = 0.42, frontTex = hero ? T(cuirass()) : T(jacketFront(top, { dress: fem && O.hat === 'scarf', tie: !fem && !kid && (O.tie || (_bs % 3 === 0)) ? '#5a2a2a' : null, shirt: kid ? '#f2ead8' : undefined }));
+  const wT = 0.6, wB = 0.42, frontTex = hero ? T(cuirass()) : O.front ? T(zipFront(top, O)) : T(jacketFront(top, { dress: !!O.longCoat, dress2: fem && O.hat === 'scarf', tie: !fem && !kid && (O.tie || (_bs % 3 === 0)) ? '#5a2a2a' : null, shirt: kid ? '#f2ead8' : undefined }));
   const sideM = hero ? M.gold : M.top, frontM = mat(frontTex, hero ? { metalness: 0.7, roughness: 0.35, color: '#fff2d0' } : {});
   const torso = mesh(chest, trap(wT, wB, D.chestH, 0.31, 0.27, 0.04), [sideM, sideM, sideM, sideM, frontM, hero ? M.gold : M.top], 0, D.chestH / 2, 0);
   torso.userData.inkArr = true;
@@ -133,7 +141,7 @@ export function blocky(O = {}, h = 1.75) {
   rb(chest, wB + 0.03, 0.06, 0.29, hero ? M.leather : mat(T(cloth('#3a2a1e', { folds: 0 })[0]), { roughness: 0.5 }), 0, 0.02, 0, 0.015); rb(chest, 0.07, 0.05, 0.02, M.gold, 0, 0.02, 0.15, 0.01);
   if (hero) { // pteruges: tiras de couro em volta do quadril
     for (let i = 0; i < 9; i++) { const a = -PI * 0.95 + i * (PI * 1.9 / 8), r = 0.225; const s = rb(pelv, 0.075, 0.2, 0.03, i % 2 ? M.leather : M.red, Math.sin(a) * r, 0.0, Math.cos(a) * r * 0.66, 0.01); s.rotation.y = a; } }
-  if (fem && !kid) { const sk = mesh(pelv, new THREE.CylinderGeometry(0.24, 0.33, 0.5, 8), mat(T(cloth(top, { folds: 8 })[0])), 0, -0.16, 0); sk.rotation.y = PI / 8; }
+  if ((fem && !kid) || O.longCoat) { const sk = mesh(pelv, new THREE.CylinderGeometry(0.24, 0.33, O.longCoat ? 0.62 : 0.5, 8), mat(T(cloth(top, { folds: 8 })[0])), 0, O.longCoat ? -0.22 : -0.16, 0); sk.rotation.y = PI / 8; }
   // gola / lenço de pioneiro / colarinho
   if (kid) { const sc = rb(chest, 0.2, 0.12, 0.04, mat(T(cloth('#c8302a', { folds: 2 })[0])), 0, D.chestH - 0.1, 0.15, 0.01); sc.rotation.z = PI / 4; sc.scale.set(0.8, 0.8, 1); }
   // braços: ombro > braço > cotovelo > antebraço > mão com polegar
@@ -145,7 +153,7 @@ export function blocky(O = {}, h = 1.75) {
     if (!hero && !O.sleeveShort) rb(el, 0.155, 0.04, 0.16, mat(T(cloth(shade(top, -0.25).replace(/rgb\((\d+),(\d+),(\d+)\)/, (_, r, g, b) => '#' + [r, g, b].map(v => (+v).toString(16).padStart(2, '0')).join('')), { folds: 0 })[0])), 0, -D.fa + 0.01, 0, 0.01);
     if (hero) for (let i = 0; i < 3; i++) rb(el, 0.155, 0.018, 0.16, M.gold, 0, -0.06 - i * 0.06, 0, 0.005);
     const hd = new THREE.Group(); hd.position.y = -D.fa - 0.02; el.add(hd);
-    rb(hd, 0.13, 0.13, 0.1, M.skin, 0, -0.06, 0.005, 0.035); const th = rb(hd, 0.045, 0.08, 0.05, M.skin, -sd * 0.065, -0.035, 0.035, 0.018); th.rotation.z = sd * 0.5;
+    const HM = O.gloves ? M.glove : M.skin; rb(hd, 0.13, 0.13, 0.1, HM, 0, -0.06, 0.005, 0.035); const th = rb(hd, 0.045, 0.08, 0.05, HM, -sd * 0.065, -0.035, 0.035, 0.018); th.rotation.z = sd * 0.5;
     return { sh, el, hd, sd }; });
   // cabeça
   const neck = new THREE.Group(); neck.position.y = D.chestH; chest.add(neck); rb(neck, 0.18, 0.08, 0.18, M.skin, 0, 0.01, 0);
@@ -157,6 +165,9 @@ export function blocky(O = {}, h = 1.75) {
   if (!hero) rb(head, HW * 0.86, 0.035, 0.03, M.skin, 0, 0.012, HD / 2 - 0.02, 0.012); // queixo
   const [fc, fx] = cvs(256); const ftex = toTex(fc); const fmat = new THREE.MeshStandardMaterial({ map: ftex, emissiveMap: ftex, emissive: '#ffffff', emissiveIntensity: 0.16, transparent: true, alphaTest: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.75 });
   fmat.userData.noInk = true; const fpl = new THREE.Mesh(new THREE.PlaneGeometry(HW * 0.98, HH * 0.98), fmat); fpl.position.set(0, HH / 2, HD / 2 + 0.002); fpl.renderOrder = 2; head.add(fpl);
+  if (O.mask) { const mk = new THREE.Group(); head.add(mk); R.mask = mk; const mg = mat(T(cloth('#4a4e50', { folds: 1 })[0]), { roughness: 0.55 }), mg2 = mat(T(cloth('#242628', { folds: 0 })[0]), { roughness: 0.6 });
+    rb(mk, HW * 0.84, HH * 0.4, 0.13, mg, 0, HH * 0.26, HD / 2 + 0.07, 0.04); rb(mk, HW * 0.9, 0.035, 0.12, mg2, 0, HH * 0.47, HD / 2 + 0.06, 0.01);
+    for (const sd of [-1, 1]) { rb(mk, 0.1, 0.1, 0.1, mg2, sd * 0.15, HH * 0.18, HD / 2 + 0.16, 0.03); rb(mk, 0.03, 0.05, HD * 0.9, mg2, sd * (HW / 2 + 0.02), HH * 0.4, 0, 0.01); } }
   // cabelo / chapéu / capacete
   const hairG = new THREE.Group(); head.add(hairG);
   if (hero) { // gálea dourada com aba, protetores de bochecha e crista vermelha em blocos
@@ -179,7 +190,10 @@ export function blocky(O = {}, h = 1.75) {
     if (st === 'long') { rb(hairG, HW + 0.05, HH * 1.05, 0.12, M.hair, 0, HH * 0.3, -HD / 2 - 0.01, 0.05); for (const sd of [-1, 1]) rb(hairG, 0.08, HH * 0.95, HD * 0.55, M.hair, sd * (HW / 2 + 0.03), HH * 0.42, -0.02, 0.03); }
     if (st === 'bun') rb(hairG, 0.18, 0.15, 0.15, M.hair, 0, HH + 0.06, -0.1, 0.06);
     if (st === 'curly') for (let i = 0; i < 6; i++) rb(hairG, 0.12, 0.1, 0.12, M.hair, (i % 3 - 1) * 0.18, HH + 0.02, -0.12 + Math.floor(i / 3) * 0.16, 0.05);
-    if (O.hat === 'cap' || (!fem && !kid && _bs % 4 === 1)) { const cM = mat(T(cloth(mute(O.hatC || '#3a3a44', 0.2), { folds: 3, stitch: true })[0]));
+    if (O.hat === 'hard' || O.hat === 'fire') { const hm = mat(T(cloth(O.hatC || '#e0b030', { folds: 1, stitch: true })[0]), { roughness: 0.4 });
+      rb(hairG, HW + 0.07, 0.17, HD + 0.08, hm, 0, HH + 0.0, -0.005, 0.07); rb(hairG, HW + 0.05, 0.03, HD + 0.16, hm, 0, HH - 0.075, 0.035, 0.012); rb(hairG, 0.06, 0.05, HD, hm, 0, HH + 0.11, 0, 0.02);
+      if (O.hat === 'fire') rb(hairG, HW + 0.06, 0.2, 0.05, hm, 0, HH * 0.55, -HD / 2 - 0.045, 0.02); }
+    else if (O.hat === 'cap' || (!O.noCap && !fem && !kid && _bs % 4 === 1)) { const cM = mat(T(cloth(mute(O.hatC || '#3a3a44', 0.2), { folds: 3, stitch: true })[0]));
       rb(hairG, HW + 0.07, 0.11, HD + 0.09, cM, 0, HH + 0.02, 0.0, 0.04); rb(hairG, HW * 0.7, 0.025, 0.14, cM, 0, HH - 0.03, HD / 2 + 0.06, 0.01); } }
   // capa do herói em 4 placas articuladas
   if (O.cape) { R.cape = []; let par = chest; const cw = 0.62, sl = 0.24, cM = M.red;
@@ -222,5 +236,5 @@ export function poseBlocky(R, P = {}, t = 0, O = {}) {
   if (R.crest) R.crest.forEach((p, i) => { p.rotation.z = Math.sin(t * 4 - i * 0.5) * 0.04 * (1 + (P.cape || 0)); });
   // rosto
   drawFace(R.fx, P, t, { ...O, stubble: O.stubble ?? (!R.kid && !R.fem), kid: R.kid, fem: R.fem }, 1); R.ftex.needsUpdate = true;
-  R.head.visible = true; R.fpl.visible = !back;
+  R.head.visible = true; R.fpl.visible = !back; if (R.mask) R.mask.visible = !P.maskOff;
 }
