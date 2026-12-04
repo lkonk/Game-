@@ -101,12 +101,13 @@ export function tree(parent, x, z, s = 1, leaf = '#6f9a4a') { const g = new THRE
 
 /* ---------- personagens 2D em cartaz (alta resolução, sombreamento suave, contorno de luz) ---------- */
 export const people = [];
-export function cutout(O, h = 1.75, res = 2) { const [c, x] = cv(256 * res, 400 * res), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(h * 256 / 400 * 1.12, h * 1.12), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }));
-  m.geometry.translate(0, h * 0.56 - 0.04, 0); m.castShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.4 });
+const CH = () => window.COMIC ? 440 : 400; // traço HQ: canvas mais alto para caber a crista
+export function cutout(O, h = 1.75, res = 2) { const ch = CH(), [c, x] = cv(256 * res, ch * res), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(h * 256 / 400 * 1.12, h * 1.12 * ch / 400), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }));
+  m.geometry.translate(0, ch === 400 ? h * 0.56 - 0.04 : h * 1.12 * ch / 400 * (0.5 - 8 / ch), 0); m.castShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.4 });
   scene.add(m); const p = { m, x, t, O, P: {}, res, key: [-1, 0.25], keyC: 'rgba(255,226,180,', rimC: 'rgba(150,200,255,', rim: 0.35, shade: 0.22, tint: null }; people.push(p); m.visible = false; return p; }
-export function drawPerson(p, t) { const x = p.x, W = 256, H = 400; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(p.res, 0, 0, p.res, 0, 0);
-  figure(x, 128, 392, 0.62, { ...p.P, noShadow: true }, t, p.O); x.globalCompositeOperation = 'source-atop';
+export function drawPerson(p, t) { const x = p.x, W = 256, H = x.canvas.height / p.res; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(p.res, 0, 0, p.res, 0, 0);
+  (window.COMIC ? figureComic : figure)(x, 128, H - 8, 0.62, { ...p.P, noShadow: true }, t, p.O); x.globalCompositeOperation = 'source-atop';
   const [kx] = p.key, a = kx < 0 ? 0 : W, bb = kx < 0 ? W : 0;
   let g = x.createLinearGradient(a, 0, bb, 0); g.addColorStop(0, p.keyC + '0.22)'); g.addColorStop(0.45, p.keyC + '0)'); g.addColorStop(0.62, 'rgba(20,24,40,0)'); g.addColorStop(1, `rgba(20,24,40,${p.shade})`); x.fillStyle = g; x.fillRect(0, 0, W, H);
   g = x.createLinearGradient(bb, 0, a, 0); g.addColorStop(0, p.rimC + p.rim + ')'); g.addColorStop(0.08, p.rimC + '0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);

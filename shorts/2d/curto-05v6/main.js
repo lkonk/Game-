@@ -11,7 +11,7 @@ const rings = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(new THR
 /* ---------- personagens ---------- */
 const hero = cutout(HERO, 1.78, 3);
 const crowd = Array.from({ length: 10 }, (_, i) => cutout(civ(i + 30, i % 3 === 1 ? { hat: 'scarf', hatC: '#a84a4a' } : {}), 1.5 + (i % 3) * 0.1, 1));
-const kids = Array.from({ length: 3 }, (_, i) => cutout(civ(40 + i, {}), 1.05, 1));
+const kids = Array.from({ length: 3 }, (_, i) => cutout(civ(40 + i, { kid: 1 }), 1.05, 1));
 const mom = cutout(civ(51, {}), 1.6, 1);
 const LEG = cutout(civ(7, { helmet: true, hair: null, top: HERO.top, sleeve: HERO.sleeve, cape: HERO.cape, chest: true, belt: HERO.belt }), 1.6, 1);
 const place = (p, x, y, z, P = {}, L = {}) => { p.m.position.set(x, y, z); p.m.visible = true; p.P = P; Object.assign(p, { key: [-1, 0], keyC: 'rgba(255,226,180,', rimC: 'rgba(150,200,255,', rim: 0.35, shade: 0.22, tint: null }, L); };
