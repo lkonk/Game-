@@ -49,7 +49,7 @@ shot(0, M.crash, 'room', 'room', cover);
 shot(M.crash, M.expl, 'room', 'room', (t, k) => { place(hero, 0.62, 0, -0.62, { turn: 0.4 - 0.8 * ease(k * 2), look: [-0.8, 0], brow: 1, mouth: 'o', blink: 0, sweat: 1, cape: 0.5 }, NIGHT);
   return { pos: lerpV([2.0, 1.25, 1.7], [1.7, 1.3, 1.2], k).add(shake(t, M.crash, 0.05)), look: V(0.4, 1.45, -1.4), fov: 40, focus: 'hero', ap: 0.008, ex: -1, roll: 0.03 * Math.sin(t * 9) * Math.exp(-(t - M.crash) * 1.5) }; });
 // 3. explosão vista pela janela, herói de costas
-shot(M.expl, M.blue, 'room', 'room', (t, k) => { place(hero, 1.25, 0, -1.0, { back: true, turn: 0.1, look: [-0.3, -0.2], brow: 1, mouth: 'o' }, NIGHT);
+shot(M.expl, M.blue, 'room', 'room', (t, k) => { place(hero, 1.7, 0, -0.75, { back: true, turn: 0.1, look: [-0.3, -0.2], brow: 1, mouth: 'o' }, NIGHT);
   return { pos: lerpV([1.7, 1.5, 2.3], [1.5, 1.55, 1.8], k).add(shake(t, M.expl, 0.08, 2)), look: V(-5.6, 2.2, -21.7), fov: 40, focus: 20, ap: 0.004, ex: t - M.expl, roll: -0.02 }; });
 // 4. luz azul no rosto, perfil
 shot(M.blue, M.L2, 'room', 'room', (t, k) => { place(hero, 0.3, 0, -1.85, { turn: -0.85, look: [-0.9, -0.1], brow: 0.7, mouth: 'line', blink: blinkAt(t, 5.2) }, { ...NIGHT, key: [-1, 0], keyC: 'rgba(170,220,255,', shade: 0.35 });
@@ -57,7 +57,7 @@ shot(M.blue, M.L2, 'room', 'room', (t, k) => { place(hero, 0.3, 0, -1.85, { turn
 // 5. Pripyat à noite, a usina no horizonte
 shot(M.L2, M.L3, 'town', 'night', (t, k) => ({ pos: lerpV([10, 26, 36], [5, 21, 26], k), look: lerpV([20, 16, -150], [26, 20, -150], k), fov: 42, focus: 60, ap: 0.0008, night: true, roll: -0.03 }));
 // 6. aproxima da usina (3 km)
-shot(M.km, M.L4, 'room', 'room', (t, k) => { place(hero, 1.1, 0, -0.9, { back: true, turn: 0.15, look: [-0.3, -0.2], brow: 0.8, mouth: 'line' }, NIGHT);
+shot(M.km, M.L4, 'room', 'room', (t, k) => { place(hero, 1.65, 0, -0.75, { back: true, turn: 0.15, look: [-0.3, -0.2], brow: 0.8, mouth: 'line' }, NIGHT);
   return { pos: lerpV([2.1, 1.45, 2.4], [1.8, 1.5, 1.7], k), look: V(-5.6, 2.6, -21.7), fov: 40, focus: 20, ap: 0.004, ex: t - M.expl, roll: 0.02 }; });
 shot(M.L3, M.km, 'town', 'night', (t, k) => ({ pos: lerpV([4, 17, 14], [5, 16, 6], k).add(hand(t, 0.04)), look: V(30, 22, -149), fov: 30 - 10 * k, focus: 150, ap: 0.0005, night: true, roll: 0.025 }));
 // 7. escolha 1: banheiro (A) / ponte (B)
@@ -68,7 +68,7 @@ const camB1 = (t) => { [[-1.4, 0.1], [-2.3, -0.7], [1.5, -0.9], [0.9, 0.7], [-0.
   place(hero, 0.3, 0, 1.4, { back: true, turn: -0.4, look: [-0.9, -0.2], brow: 1, mouth: 'o', cape: 0.5 }, { key: [-1, 0], keyC: 'rgba(255,170,110,', rimC: 'rgba(255,150,90,', rim: 0.6, shade: 0.3 });
   return { set: 'bridge', light: 'dusk', pos: lerpV([1.6, 1.8, 6.8], [1.2, 1.8, 5.6], kk(t, D1.b, D1.rev)), look: V(-60, 30, -260), fov: 40, focus: 5.5, ap: 0.004, gk: 0.15, roll: 0.03 }; };
 const pick = (D, t, ok) => t < D.b ? 'A' : t < D.t ? 'B' : t < D.rev ? ((Math.floor((t - D.t) / 0.5) % 2) ? 'B' : 'A') : ok;
-const INS1 = [[13.88, D1.b, (t, k) => { const c = camA1(t); hero.P = { ...hero.P, mouth: 'o', look: [0.7, -0.4], sweat: 1, brow: 1 }; const h = headOf(hero); c.pos = lerpV([0.35, 2.0, -0.2], [0.2, 2.0, -0.45], k); c.look = h.clone().add(V(0, 0.32, 0)); c.fov = 38; c.ap = 0.01; c.roll = -0.04; return c; }],
+const INS1 = [[13.88, D1.b, (t, k) => { const c = camA1(t); hero.P = { ...hero.P, mouth: 'o', look: [0.7, -0.4], sweat: 1, brow: 1 }; const h = headOf(hero); c.pos = lerpV([0.35, 2.0, -0.2], [0.2, 2.0, -0.45], k); c.look = h.clone().add(V(0, 0.06, 0)); c.fov = 38; c.ap = 0.01; c.roll = -0.04; return c; }],
   [16.58, D1.t, (t, k) => { const FL = { key: [1, 0], keyC: 'rgba(255,160,90,', rimC: 'rgba(255,140,80,', rim: 0.5, shade: 0.28 };
     [[-1.4, 0.1], [-2.3, -0.7], [1.5, -0.9], [0.9, 0.7], [-0.4, -1.8]].forEach(([x, z], i) => place(crowd[i], x, 0, z, { turn: 0.2 - i * 0.1, look: [0.2, -0.4], mouth: i % 2 ? 'o' : 'smile', blink: 0 }, FL));
     place(hero, 0.3, 0, -0.6, { turn: 0.1, look: [0.1, -0.5], brow: 1, mouth: 'o', cape: 0.5 }, FL);
@@ -114,17 +114,23 @@ shot(M.leite, M.tir, 'kitchen', 'macro', (t, k) => ({ pos: lerpV([1.25, 1.18, 1.
 shot(M.tir, M.L12, 'xray', 'xray', (t, k) => { place(hero, 0, 0, 0, { turn: 0, brow: 0.6, mouth: 'line', blink: 0 }, { tint: 'rgba(70,150,255,.82)', rim: 0, shade: 0, keyC: 'rgba(120,200,255,', rimC: 'rgba(120,200,255,' }); xray.thy.position.set(0, 1.28, 0.05);
   return { pos: lerpV([0, 1.45, 2.4], [0, 1.35, 1.2], k), look: V(0, 1.3, 0), fov: 34, focus: V(0, 1.3, 0), ap: 0.006, roll: -0.02 }; });
 // 20. todos no ônibus, sobrevive
-shot(M.L12, M.L13, 'town', 'day', (t, k) => { const ts = t - M.L12;
-  crowd.slice(0, 7).forEach((p, i) => { const e = Math.min(1, Math.max(0, (ts - i * 0.3) / 1.4)); place(p, -1 + i * 0.8 + e * (3.6 - (-1 + i * 0.8)), 0, 3 + e * 7.6, { back: true, ...walkP(t * 1.7 + i) }, WARM); p.m.visible = e < 0.97; });
-  const eh = Math.min(1, Math.max(0, (ts - 1.8) / 1.4)); place(hero, 1.2 + eh * 2.2, 0, 4.6 + eh * 6.0, { back: eh < 0.95, ...walkP(t * 1.7), cape: 0.4 }, WARM);
-  return { pos: lerpV([-8, 2.4, -0.5], [-7, 2.2, 1.0], k), look: V(2.5, 1.5, 11), fov: 40, focus: 10, ap: 0.003, stop: true, stopX: t > M.sob ? 3 + (t - M.sob) ** 2 * 3 : 3, roll: 0.02 }; });
+shot(M.L12, M.L13, 'town', 'day', (t, k) => { const ts = t - M.L12, DX = 6.88, DZ = 10.95, BOARD = 2.3, GO = 2.6;
+  // fila até a porta dianteira do ônibus: anda até a frente da porta, sobe o degrau e entra; a porta fecha e o ônibus sai
+  const walkTo = (p, i, sx, sz, t0, dur, extra = {}) => { const e = (ts - t0) / dur; if (e >= 1) { p.m.visible = false; return; }
+    const a = Math.max(0, e), w = Math.min(1, a / 0.8), qx = DX + (i % 2 ? 0.15 : -0.15), qz = DZ - 0.55, ee = w < 1 ? w : 1;
+    let x = sx + (qx - sx) * ee, z = sz + (qz - sz) * ee, y = 0; if (a > 0.8) { const s2 = (a - 0.8) / 0.2; x = qx + (DX - qx) * s2; z = qz + (DZ + 0.2 - qz) * s2; y = 0.42 * Math.min(1, s2 * 1.6); }
+    const yaw = Math.atan2((a > 0.8 ? DX - qx : qx - sx) || 0.001, (a > 0.8 ? DZ + 0.2 - qz : qz - sz)); place(p, x, y, z, { yaw, ...(a > 0 && a < 1 ? walkP(t * 1.7 + i) : {}), ...extra }, WARM); };
+  [[0.5, 4.2], [1.8, 3.4], [3.0, 4.6], [4.2, 3.0], [1.0, 5.8]].forEach(([sx, sz], i) => walkTo(crowd[i], i, sx, sz, -0.6 + i * 0.32, 1.25));
+  walkTo(hero, 9, 2.6, 5.2, 0.95, 1.35, { cape: 0.4 });
+  const dk = 1 - Math.min(1, Math.max(0, (ts - BOARD) / 0.25)), sx = ts > GO ? 3 + (ts - GO) ** 2 * 3 : 3;
+  return { pos: lerpV([-0.5, 2.7, 0.8], [0.4, 2.4, 1.8], k), look: V(5.9, 1.3, 10.9), fov: 40, focus: 11, ap: 0.003, stop: true, stopX: sx, doorK: dk, roll: 0.02 }; });
 // 21. três dias viraram quarenta anos: a cidade envelhece
-shot(M.L13, M.vazia, 'town', 'gray', (t, k) => ({ pos: lerpV([10, 9, 26], [3, 6, 19], k), look: V(0, 4, -12), fov: 42, focus: 26, ap: 0.0008, gray: true, age: Math.min(1, (t - M.L13) / (M.vazia - M.L13 - 0.3)) }));
+shot(M.L13, M.vazia, 'town', 'gray', (t, k) => ({ pos: lerpV([7, 8, 21], [3, 6, 19], k), look: V(0, 4, -12), fov: 42, focus: 26, ap: 0.0008, gray: true, age: Math.min(1, (t - M.L13) / (M.vazia - M.L13 - 0.3)) }));
 // 22. Pripyat continua vazia: roda-gigante
 shot(M.vazia, M.L14, 'park', 'park', (t, k) => ({ pos: lerpV([-9, 2.2, 14], [-5, 4, 6], k), look: V(-1, 11, -26), fov: 40, focus: 30, ap: 0.001, roll: -0.03 }));
 // 23. votação em preto e branco (só a crista continua vermelha)
 shot(M.L14, M.END, 'park', 'park', (t, k) => { place(hero, 0.3, 0, -6, { turn: 0, look: [0.1, 0], brow: 0.8, mouth: 'line', blink: blinkAt(t, 70.5), cape: 0.6 }, { key: [1, 0], keyC: 'rgba(255,240,220,', rimC: 'rgba(230,240,255,', rim: 0.35, shade: 0.24 });
-  return { pos: lerpV([0.7, 1.5, -2.2], [0.55, 1.5, -3.3], k).add(hand(t, 0.006)), look: V(0.3, 2.35, -6), fov: 40, focus: 'hero', ap: 0.01 }; });
+  return { pos: lerpV([0.7, 1.25, -2.4], [0.55, 1.25, -3.4], k).add(hand(t, 0.006)), look: V(0.3, 2.05, -6), fov: 40, focus: 'hero', ap: 0.01 }; });
 
 /* ---------- render ---------- */
 const cutEdges = []; for (const s of S) if (s.a > 0) cutEdges.push(s.a);

@@ -108,7 +108,7 @@ export function blocky(O = {}, h = 1.75) {
   _bs = 1000 + Math.round(((O.skin && O.skin[1] || '#888').charCodeAt(3) + (O.top && O.top[1] || '#888').charCodeAt(4)) * 37) + (kid ? 7 : 0);
   const skin = (O.skin || ['#d8b48a', '#c49a6c', '#9c7650'])[1], top = hero ? '#a82428' : mute((O.top || ['', '#4e4e5e'])[1], 0.5), legsC = hero ? '#2a2430' : mute((O.legs || ['', '#363638'])[1], 0.2);
   const bootC = hero ? '#4a3020' : (O.boots || ['', '#1c1410'])[1], hairC = O.hair ? O.hair.c : '#2a1a10';
-  const M = { skin: mat(skinTex(skin), { roughness: 0.7, emissive: skin, emissiveIntensity: 0.1 }), hair: mat(hairTex(hairC)), legs: mat(T(cloth(legsC, { stitch: true })[0])), boot: mat(bootTex(bootC), { roughness: 0.55 }),
+  const M = { skin: mat(skinTex(skin), { roughness: 0.7, emissive: skin, emissiveIntensity: 0.05 }), hair: mat(hairTex(hairC)), legs: mat(T(cloth(legsC, { stitch: true })[0])), boot: mat(bootTex(bootC), { roughness: 0.55 }),
     top: mat(T(cloth(top, { stitch: true })[0])), gold: mat(goldTex(), { metalness: 0.75, roughness: 0.32, color: '#fff2d0' }), red: mat(T(cloth('#a82428', { folds: 7 })[0])),
     leather: mat(T(cloth('#5a3c24', { folds: 2, stitch: true })[0]), { roughness: 0.6 }), dark: mat(T(cloth('#2a2430', { stitch: true })[0])) };
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const s0 = h / 2.04; root.userData.s0 = s0;
@@ -186,7 +186,7 @@ export function blocky(O = {}, h = 1.75) {
     for (let i = 0; i < 4; i++) { const piv = new THREE.Group(); piv.position.set(0, i ? -sl : D.chestH - 0.02, i ? 0 : -0.17); par.add(piv);
       rb(piv, cw + i * 0.04, sl + 0.02, 0.035, cM, 0, -sl / 2, 0, 0.012); R.cape.push(piv); par = piv; }
     rb(chest, 0.66, 0.06, 0.08, M.gold, 0, D.chestH - 0.02, -0.12, 0.02); }
-  if (hero) { const fl = new THREE.PointLight('#ffd8b0', 5, 3.2, 2); fl.position.set(0.5, 1.75, 1.3); root.add(fl); R.fill = fl; } // luz de preenchimento no rosto do herói
+  if (hero) { const fl = new THREE.PointLight('#ffd8b0', 3.2, 3.2, 2); fl.position.set(0.5, 1.75, 1.3); root.add(fl); R.fill = fl; } // luz de preenchimento no rosto do herói
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   root.scale.setScalar(s0);
   Object.assign(R, { legs, arms, pelv, chest, neck, head, fx, ftex, fpl, hk, kid, hero, fem, M });

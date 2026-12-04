@@ -64,12 +64,19 @@ export function buildBedroom() {
 }
 
 /* ======================= CIDADE: praça, prefeitura, avenida ======================= */
-export function busMesh(g, color = '#e8b830') { const b = new THREE.Group(); g.add(b); const body = M({ color, roughness: 0.45, metalness: 0.1 }), white = M({ color: '#f2eee4', roughness: 0.5 }), dark = M({ color: '#1c242a', roughness: 0.15, metalness: 0.4, envMapIntensity: 1.4 }), tyre = M({ color: '#222', roughness: 0.8 });
+export function busMesh(g, color = '#e8b830', door0 = false) { const b = new THREE.Group(); g.add(b); const body = M({ color, roughness: 0.45, metalness: 0.1 }), white = M({ color: '#f2eee4', roughness: 0.5 }), dark = M({ color: '#1c242a', roughness: 0.15, metalness: 0.4, envMapIntensity: 1.4 }), tyre = M({ color: '#222', roughness: 0.8 });
   rbox(b, 9, 1.4, 2.5, body, 0, 1.05, 0, 0.18); rbox(b, 9, 1.2, 2.45, white, 0, 2.3, 0, 0.3); rbox(b, 8.2, 0.85, 2.52, dark, 0.2, 2.25, 0, 0.12); rbox(b, 0.1, 0.9, 2.1, dark, 4.5, 2.25, 0, 0.04);
   rbox(b, 9.05, 0.12, 2.55, M({ color: '#b8302a' }), 0, 1.62, 0, 0.04);
   const wheels = []; for (const wx of [-3, 3]) for (const wz of [-1.2, 1.2]) { const w = cyl(b, 0.5, 0.5, 0.3, tyre, wx, 0.5, wz, 20); w.rotation.x = Math.PI / 2; const hub = cyl(b, 0.25, 0.25, 0.32, M({ color: '#b8b8b0', metalness: 0.6, roughness: 0.3 }), wx, 0.5, wz, 12); hub.rotation.x = Math.PI / 2; wheels.push(w, hub); }
   for (const z of [-0.85, 0.85]) put(b, new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), M({ color: '#fff8e0', emissive: '#fff0c0', emissiveIntensity: 1.2 })), 4.5, 0.85, z);
-  b.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); return { g: b, wheels }; }
+  let door = null; if (door0) { // porta dianteira aberta do lado da calçada (-z): vão escuro, degraus, folhas dobradas
+    const dg = new THREE.Group(); dg.position.set(3.88, 0, -1.27); b.add(dg); const frame = M({ color: '#3a3a3a', roughness: 0.4, metalness: 0.5 });
+    rbox(dg, 1.15, 2.35, 0.08, M({ color: '#0e1216', roughness: 0.9 }), 0, 1.5, 0.02, 0.03);
+    rbox(dg, 1.1, 0.12, 0.45, M({ color: '#4a4a48', roughness: 0.8 }), 0, 0.42, 0.1, 0.02); rbox(dg, 1.1, 0.12, 0.3, M({ color: '#4a4a48', roughness: 0.8 }), 0, 0.72, 0.25, 0.02);
+    for (const sx of [-0.6, 0.6]) rbox(dg, 0.07, 2.4, 0.1, frame, sx, 1.5, -0.03, 0.02);
+    const leaves = [-1, 1].map(sd => { const l = new THREE.Group(); l.position.set(sd * 0.55, 0, -0.06); dg.add(l); rbox(l, 0.28, 2.2, 0.05, frame, -sd * 0.14, 1.5, 0, 0.02); rbox(l, 0.2, 1.1, 0.06, dark, -sd * 0.14, 1.95, 0, 0.02); return l; });
+    door = { set(k) { leaves.forEach((l, i) => { l.rotation.y = (i ? 1 : -1) * k * 1.4; }); } }; door.set(1); }
+  b.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); return { g: b, wheels, door }; }
 function policeCar(g) { const c = new THREE.Group(); g.add(c); const body = M({ color: '#e8eef2', roughness: 0.35, metalness: 0.2 });
   rbox(c, 4.3, 0.75, 1.8, body, 0, 0.62, 0, 0.18); rbox(c, 2.3, 0.65, 1.62, body, -0.3, 1.25, 0, 0.18); rbox(c, 2.1, 0.5, 1.66, M({ color: '#1c242a', roughness: 0.1, metalness: 0.4 }), -0.3, 1.27, 0, 0.12); rbox(c, 4.35, 0.18, 1.84, M({ color: '#2a5aa8' }), 0, 0.72, 0, 0.05);
   for (const wx of [-1.4, 1.4]) for (const wz of [-0.85, 0.85]) { const w = cyl(c, 0.34, 0.34, 0.24, M({ color: '#222' }), wx, 0.34, wz, 18); w.rotation.x = Math.PI / 2; }
@@ -146,7 +153,7 @@ export function buildTown() {
   const [wc, wx] = cv(256); wx.clearRect(0, 0, 256, 256); for (let i = 0; i < 70; i++) { const bx0 = 128 + (rnd() - 0.5) * 120, h = 90 + rnd() * 150, lean = (rnd() - 0.5) * 90; wx.strokeStyle = `hsl(${70 + rnd() * 30},${35 + rnd() * 20}%,${22 + rnd() * 25}%)`; wx.lineWidth = 3 + rnd() * 4; wx.beginPath(); wx.moveTo(bx0, 256); wx.quadraticCurveTo(bx0 + lean * 0.3, 256 - h * 0.6, bx0 + lean, 256 - h); wx.stroke(); }
   const tuftG = new THREE.PlaneGeometry(1.2, 1.2); tuftG.translate(0, 0.6, 0); const tg2 = tuftG.clone(); tg2.rotateY(Math.PI / 2); const tuft = new THREE.Mesh(tuftG); const weedM = new THREE.MeshStandardMaterial({ map: tex(wc), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }); const weeds = []; for (let i = 0; i < 160; i++) { const w = put(P, new THREE.Group(), (rnd() - 0.5) * 50, 0, -12 + rnd() * 34); w.add(new THREE.Mesh(tuftG, weedM), new THREE.Mesh(tg2, weedM)); w.rotation.y = rnd() * 3; if (false) w.add( (rnd() - 0.5) * 50, 0, -12 + rnd() * 34); w.scale.y = 0.5; w.userData.k = rnd(); w.visible = false; weeds.push(w); }
   // ônibus, viatura, ônibus parado
-  const buses = Array.from({ length: 6 }, (_, i) => busMesh(P, i % 2 ? '#e8b830' : '#d8a428')); const stopBus = busMesh(P, '#e8b830'); const police = policeCar(P);
+  const buses = Array.from({ length: 6 }, (_, i) => busMesh(P, i % 2 ? '#e8b830' : '#d8a428')); const stopBus = busMesh(P, '#e8b830', true); const police = policeCar(P);
   // sol, céu e luzes
   const sun = dirLight(P, '#ffd9a8', 3.2, [18, 16, 14], [0, 0, -6], 30); const hemi = new THREE.HemisphereLight('#bcd8ee', '#8a7458', 1.0); P.add(hemi);
   const moon = dirLight(P, '#8ab0e8', 0.6, [-10, 20, 20], [0, 0, -6], 30, 1024);
@@ -161,7 +168,7 @@ export function buildTown() {
       const age = o.age || 0; glassMats.forEach(m => { m.emissiveIntensity = night && m.userData.lit ? 1.4 : 0; m.color.set(age > 0.5 && !m.userData.lit ? '#0c0e10' : '#2c3a48'); });
       trees.forEach(tr => { tr.scale.setScalar(tr.userData.s0 * (1 + age * 0.9)); tr.rotation.z = Math.sin(t * 1.2 + tr.position.x) * 0.015; }); weeds.forEach(w => { w.visible = age > w.userData.k * 0.9; w.scale.setScalar(Math.min(1, (age - w.userData.k * 0.9) * 3) * 1.0); w.scale.y *= 0.5; });
       buses.forEach((b, i) => { b.g.visible = o.convoy != null; if (o.convoy == null) return; const x = -70 + i * 13 + o.convoy * 9; b.g.position.set(x, 0, 12.2); b.wheels.forEach(w => { w.rotation.y = -o.convoy * 9 / 0.5; }); });
-      stopBus.g.visible = !!o.stop; stopBus.g.position.set(o.stopX ?? 3, 0, 12.2);
+      stopBus.g.visible = !!o.stop; stopBus.g.position.set(o.stopX ?? 3, 0, 12.2); if (stopBus.door) stopBus.door.set(o.doorK ?? 1);
       police.g.visible = o.police != null; if (o.police != null) { police.g.position.set(-30 + o.police * 60, 0, 14.8); police.update(t); }
       for (const w of waves) { const a = ((t * 1.3 + w.k / 3) % 1); w.m.position.set(0, 0, 1.1 + a * 1.4); w.m.scale.setScalar(0.8 + a * 1.4); w.m.material.opacity = o.speaker ? 0.55 * (1 - a) : 0; }
       horns.forEach((h, i) => h.scale.setScalar(1 + (o.speaker ? 0.03 * Math.abs(Math.sin(t * 28 + i)) : 0)));

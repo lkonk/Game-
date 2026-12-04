@@ -121,8 +121,8 @@ export function cutout(O, h = 1.75, res = 2) { if (window.BLOCKY) { const R = bl
   const m = new THREE.Mesh(new THREE.PlaneGeometry(h * 256 / 400 * 1.12, h * 1.12 * ch / 400), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }));
   m.geometry.translate(0, ch === 400 ? h * 0.56 - 0.04 : h * 1.12 * ch / 400 * (0.5 - 8 / ch), 0); m.castShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.4 });
   scene.add(m); const p = { m, x, t, O, P: {}, res, key: [-1, 0.25], keyC: 'rgba(255,226,180,', rimC: 'rgba(150,200,255,', rim: 0.35, shade: 0.22, tint: null }; people.push(p); m.visible = false; return p; }
-const xrayM = new THREE.MeshBasicMaterial({ color: '#4a9cff', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
-function drawBlocky(p, t) { const P = p.P, R = p.R; p.m.rotation.y += (P.back ? Math.PI : 0) + (P.turn || 0) * 0.8 * (P.back ? -1 : 1); poseBlocky(R, P, t, p.O);
+const xrayM = new THREE.MeshBasicMaterial({ color: '#4a9cff', transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending });
+function drawBlocky(p, t) { const P = p.P, R = p.R; if (P.yaw != null) p.m.rotation.y = P.yaw; else p.m.rotation.y += (P.back ? Math.PI : 0) + (P.turn || 0) * 0.8 * (P.back ? -1 : 1); poseBlocky(R, P, t, p.O);
   const want = p.tint ? 'x' : 'n'; if (R.mode !== want) { R.root.traverse(o => { if (!o.isMesh) return; if (want === 'x') { o.userData.m0 = o.material; o.material = o === R.fpl ? o.material : xrayM; } else if (o.userData.m0) o.material = o.userData.m0; }); R.mode = want; } }
 export function drawPerson(p, t) { if (p.blk) return drawBlocky(p, t); const x = p.x, W = 256, H = x.canvas.height / p.res; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(p.res, 0, 0, p.res, 0, 0);
   (window.COMIC ? figureComic : figure)(x, 128, H - 8, 0.62, { ...p.P, noShadow: true }, t, p.O); x.globalCompositeOperation = 'source-atop';
