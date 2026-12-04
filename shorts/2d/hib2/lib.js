@@ -95,9 +95,22 @@ export function windowFrame(parent, w, h, x, y, z, { frame = '#efe6d4', glass = 
   return g; }
 // árvore arredondada (copa em esferas suaves)
 export function tree(parent, x, z, s = 1, leaf = '#6f9a4a') { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); parent.add(g);
+  if (window.COMIC) { cyl(g, 0.12, 0.22, 2.4, M({ map: barkTex(), roughness: 1 }), 0, 1.2, 0, 10); const lm = M({ color: leaf, map: leafTex(), bumpMap: leafTex(), bumpScale: 3, roughness: 0.95 });
+    const L = [[0, 3.1, 0, 1.15], [0.8, 2.75, 0.3, 0.85], [-0.75, 2.85, -0.2, 0.9], [0.2, 3.75, -0.3, 0.8], [-0.35, 2.55, 0.75, 0.75], [0.55, 3.4, 0.6, 0.7], [-0.6, 3.5, 0.3, 0.65], [0.1, 2.5, -0.8, 0.7], [1.1, 3.2, -0.4, 0.55], [-1.1, 3.0, 0.5, 0.55]];
+    L.forEach(([dx, dy, dz, r], i) => { const m = put(g, new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), lm), dx, dy, dz); m.rotation.set(i * 1.7 + x, i * 2.3 + z, 0); });
+    for (const [a, l] of [[0.7, 0.9], [-0.8, 0.8], [2.4, 0.7]]) { const br = cyl(g, 0.04, 0.08, l, M({ map: barkTex(), roughness: 1 }), Math.cos(a) * 0.25, 2.3, Math.sin(a) * 0.25, 6); br.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); }
+    return g; }
   cyl(g, 0.12, 0.2, 2.4, M({ color: '#6a4a32' }), 0, 1.2, 0, 10); const lm = M({ color: leaf, roughness: 0.9 });
   for (const [dx, dy, dz, r] of [[0, 3.1, 0, 1.25], [0.75, 2.7, 0.3, 0.9], [-0.7, 2.8, -0.2, 0.95], [0.2, 3.7, -0.3, 0.85], [-0.3, 2.6, 0.7, 0.8]]) put(g, new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), lm), dx, dy, dz);
   return g; }
+// folhagem em tufos com sombra e traço (HQ) e casca com riscos
+let _leaf = null, _bark = null;
+let _ls = 4242; const lr = () => (_ls = (_ls * 16807) % 2147483647) / 2147483647;
+function leafTex() { if (_leaf) return _leaf; const [c, x] = cv(512); x.fillStyle = '#c8d8a8'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 900; i++) { const px = lr() * 512, py = lr() * 512, r = 6 + lr() * 14, d = lr(); x.fillStyle = d < 0.35 ? 'rgba(40,60,20,.55)' : d < 0.7 ? 'rgba(120,150,70,.6)' : 'rgba(235,245,200,.55)'; x.beginPath(); x.ellipse(px, py, r, r * 0.6, lr() * 3, 0, 7); x.fill(); }
+  x.strokeStyle = 'rgba(20,30,10,.6)'; x.lineWidth = 2; for (let i = 0; i < 220; i++) { const px = lr() * 512, py = lr() * 512, r = 8 + lr() * 10; x.beginPath(); x.arc(px, py, r, 0.3, 2.4); x.stroke(); }
+  return (_leaf = tex(c, 2, 2)); }
+function barkTex() { if (_bark) return _bark; const [c, x] = cv(128, 256); x.fillStyle = '#5a4030'; x.fillRect(0, 0, 128, 256); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(${lr() < 0.5 ? '20,12,8' : '140,110,80'},.6)`; x.lineWidth = 1 + lr() * 3; const px = lr() * 128; x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + (lr() - 0.5) * 20, 80, px + (lr() - 0.5) * 20, 170, px, 256); x.stroke(); } return (_bark = tex(c, 1, 2)); }
 
 /* ---------- personagens 2D em cartaz (alta resolução, sombreamento suave, contorno de luz) ---------- */
 export const people = [];
@@ -143,4 +156,42 @@ export const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: 
       float v = smoothstep(1.0, 0.3, length((vUv - 0.5) * vec2(1.0, 1.2))); c *= mix(1.0 - vig, 1.0, v); c += (h(vUv * 700.0) - 0.5) * 0.012; c *= 1.0 - dip;
       gl_FragColor = vec4(c, 1.0); }` });
 composer.addPass(grade);
+/* ---------- traço HQ sobre o 3D (window.COMIC): contorno de nanquim por profundidade e normal, hachura nas sombras, papel ---------- */
+const nrmRT = new THREE.WebGLRenderTarget(Wd, Ht); nrmRT.depthTexture = new THREE.DepthTexture(Wd, Ht); nrmRT.depthTexture.type = THREE.UnsignedIntType;
+const NV = `varying vec3 vN; varying vec2 vUv; void main(){ vUv = uv; vec4 p = vec4(position, 1.0); vec3 n = normal;
+  #ifdef USE_INSTANCING
+  p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+  #endif
+  vN = normalize(normalMatrix * n); gl_Position = projectionMatrix * modelViewMatrix * p; }`;
+const nrmMat = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, useMap: { value: 0 } }, vertexShader: NV, side: THREE.DoubleSide,
+  fragmentShader: `uniform sampler2D map; uniform float useMap; varying vec3 vN; varying vec2 vUv; void main(){ if (useMap > 0.5 && texture2D(map, vUv).a < 0.4) discard; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; gl_FragColor = vec4(n * 0.5 + 0.5, 1.0); }` });
+const nrmCache = new Map();
+function renderNormals() { const hid = [], sw = [];
+  scene.traverse(o => { if (!o.visible) return; if (o.isPoints || o.isSprite || o.isLine) { o.visible = false; hid.push(o); return; } if (!o.isMesh) return;
+    const m = o.material; if (Array.isArray(m) || m.blending === THREE.AdditiveBlending || (m.transparent && !m.alphaTest) || m.depthWrite === false || m.userData.noInk) { o.visible = false; hid.push(o); return; }
+    let nm = nrmMat; if (m.map && m.alphaTest > 0) { nm = nrmCache.get(m); if (!nm) { nm = nrmMat.clone(); nm.uniforms.map.value = m.map; nm.uniforms.useMap.value = 1; nrmCache.set(m, nm); } }
+    sw.push([o, m]); o.material = nm; });
+  const bg = scene.background, fog = scene.fog, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); scene.background = null; scene.fog = null;
+  renderer.setRenderTarget(nrmRT); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
+  scene.background = bg; scene.fog = fog; for (const o of hid) o.visible = true; for (const [o, m] of sw) o.material = m; }
+export const ink = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tN: { value: nrmRT.texture }, tD: { value: nrmRT.depthTexture }, res: { value: new THREE.Vector2(Wd, Ht) }, near: { value: 0.05 }, far: { value: 600 },
+    fogN: { value: 1e4 }, fogF: { value: 2e4 }, amt: { value: 1 }, hatch: { value: 1 }, thick: { value: 1.1 } }, vertexShader: VS,
+  fragmentShader: `uniform sampler2D tDiffuse, tN, tD; uniform vec2 res; uniform float near, far, fogN, fogF, amt, hatch, thick; varying vec2 vUv;
+    float lin(float d){ float z = d * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
+    float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1,311.7))) * 43758.5), b = fract(sin(dot(i + vec2(1,0), vec2(127.1,311.7))) * 43758.5), c = fract(sin(dot(i + vec2(0,1), vec2(127.1,311.7))) * 43758.5), d = fract(sin(dot(i + vec2(1,1), vec2(127.1,311.7))) * 43758.5); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+    void main(){ vec4 col = texture2D(tDiffuse, vUv); vec4 N0 = texture2D(tN, vUv); float d0 = lin(texture2D(tD, vUv).r); vec3 n0 = N0.rgb * 2.0 - 1.0;
+      vec2 px = thick / res; float ed = 0.0, en = 0.0, ea = 0.0;
+      for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398; vec2 o = vec2(cos(a), sin(a)) * px; vec4 N = texture2D(tN, vUv + o); float d = lin(texture2D(tD, vUv + o).r);
+        ed = max(ed, (d - d0) / max(min(d, d0), 0.2)); en = max(en, 1.0 - dot(n0, N.rgb * 2.0 - 1.0)); ea = max(ea, abs(N.a - N0.a)); }
+      float edge = max(smoothstep(0.035, 0.09, ed), smoothstep(0.3, 0.7, en) * N0.a); edge = max(edge, ea * step(N0.a, 0.5) * 0.0 + ea * N0.a);
+      float fogK = smoothstep(fogN, fogF, d0); edge *= (1.0 - fogK * 0.9) * mix(1.0, 0.55, smoothstep(40.0, 260.0, d0));
+      float L = dot(col.rgb, vec3(0.299, 0.587, 0.114)); vec2 sp = gl_FragCoord.xy;
+      float h1 = 1.0 - smoothstep(0.35, 1.1, abs(mod(sp.x + sp.y, 5.0) - 2.5)), h2 = 1.0 - smoothstep(0.35, 1.1, abs(mod(sp.x - sp.y, 6.0) - 3.0));
+      float sh = (h1 * smoothstep(0.16, 0.035, L) * 0.45 + h2 * smoothstep(0.05, 0.008, L) * 0.4) * N0.a * (1.0 - fogK) * hatch;
+      float paper = 0.94 + 0.1 * n2(sp / 90.0) + 0.04 * n2(sp / 18.0);
+      vec3 c = col.rgb * (1.0 - sh) * mix(1.0, paper, N0.a * 0.9);
+      c = mix(c, vec3(0.014, 0.008, 0.006), clamp(edge, 0.0, 1.0) * 0.9 * amt);
+      gl_FragColor = vec4(c, col.a); }` });
+ink.uniforms.tN.value = nrmRT.texture; ink.uniforms.tD.value = nrmRT.depthTexture; window.INK = ink; window.COMPOSER = composer; if (window.COMIC) { composer.insertPass(ink, 1); const R0 = composer.render.bind(composer);
+  composer.render = (...a) => { ink.uniforms.near.value = camera.near; ink.uniforms.far.value = camera.far; const f = scene.fog; ink.uniforms.fogN.value = f ? f.near : 1e4; ink.uniforms.fogF.value = f ? f.far : 2e4; if (ink.enabled) renderNormals(); R0(...a); }; }
 export function project(v) { const p = v.clone().project(camera); return [(p.x + 1) / 2 * Wd, (1 - p.y) / 2 * Ht]; }

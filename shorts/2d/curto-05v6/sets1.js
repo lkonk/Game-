@@ -1,4 +1,5 @@
 // Curto 5 (híbrido v2): quarto à noite e cidade (praça, avenida, ônibus, viatura, alto-falante) de dia, de noite e envelhecida.
+import { panelBlock, nightFacades, reactor, lampPost, streetDecals, kiosk, fence, fogSheets, smoke } from '../hib2/ext.js';
 import { THREE, scene, V, cv, tex, rnd, brick, planks, plaster, fabric, stone, M, texMat, put, rbox, box, cyl, plane, curtain, windowFrame, tree, motes, glowTex } from '../hib2/lib.js';
 
 const dirLight = (g, c, i, pos, tgt, size, map = 2048) => { const l = new THREE.DirectionalLight(c, i); l.position.set(...pos); l.target.position.set(...tgt); l.castShadow = true; l.shadow.mapSize.set(map, map);
@@ -79,11 +80,19 @@ export function buildTown() {
   const P = new THREE.Group(); scene.add(P);
   plane(P, 160, 160, texMat(stone({ color: [36, 14, 70], n: 6 }), 40, 40, { roughness: 0.85, bumpScale: 2 }), 0, 0, 0, -Math.PI / 2);
   const BR = brick({ hue: 30, sat: 38, lit: 66, mortar: '#efe6d6' });
+  { const bc = BR.map.image, bx = bc.getContext('2d'); for (let i = 0; i < 26; i++) { const px = rnd() * bc.width, len = bc.height * (0.2 + rnd() * 0.7), g = bx.createLinearGradient(0, 0, 0, len); g.addColorStop(0, 'rgba(40,30,24,.28)'); g.addColorStop(1, 'rgba(40,30,24,0)'); bx.fillStyle = g; bx.fillRect(px, 0, 8 + rnd() * 30, len); }
+    for (let i = 0; i < 40; i++) { const px = rnd() * bc.width, py = rnd() * bc.height, r = 20 + rnd() * 70, g = bx.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(50,40,30,.16)'); g.addColorStop(1, 'rgba(50,40,30,0)'); bx.fillStyle = g; bx.fillRect(px - r, py - r, r * 2, r * 2); } BR.map.needsUpdate = true; }
   const F = new THREE.Group(); F.position.set(0, 0, -14); P.add(F); const fw = 20, fh = 10;
   box(F, fw, fh, 6, texMat(BR, fw / 2.4, fh / 2.4, { roughness: 0.9 }), 0, fh / 2, -3);
   rbox(F, fw + 0.4, 1.0, 6.3, M({ color: '#bdb3a2', roughness: 0.8 }), 0, 0.5, -3, 0.05);
   rbox(F, fw + 0.8, 0.5, 6.8, M({ color: '#e4dccb', roughness: 0.7 }), 0, fh + 0.25, -3, 0.08); rbox(F, fw + 0.4, 0.2, 6.4, M({ color: '#e4dccb' }), 0, fh * 0.52, -3, 0.05);
-  box(F, fw, 1.6, 5.6, M({ color: '#5a646c', roughness: 0.6 }), 0, fh + 1.3, -3.2);
+  { const [tc, tx] = cv(512); tx.fillStyle = '#4a5258'; tx.fillRect(0, 0, 512, 512); for (let r = 0; r < 16; r++) for (let k = 0; k < 17; k++) { tx.fillStyle = `hsl(205,8%,${26 + rnd() * 10}%)`; const X = k * 32 - (r % 2) * 16; tx.beginPath(); tx.moveTo(X + 1, r * 32); tx.lineTo(X + 31, r * 32); tx.lineTo(X + 31, r * 32 + 24); tx.quadraticCurveTo(X + 16, r * 32 + 34, X + 1, r * 32 + 24); tx.fill(); tx.strokeStyle = 'rgba(10,12,14,.7)'; tx.lineWidth = 2; tx.stroke(); }
+    const roofM = M({ map: tex(tc, 8, 1.2), roughness: 0.7 }); const rg = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 4.2, 2.6, 4, 1, false, Math.PI / 4), roofM); rg.scale.set(fw / 5.9, 1, 1.45); rg.position.set(0, fh + 1.5, -3.2); rg.castShadow = true; F.add(rg);
+    for (const xx of [-7, -2.6, 2.6, 7]) { const d = new THREE.Group(); d.position.set(xx, fh + 1.0, -0.4); F.add(d); rbox(d, 1.2, 1.1, 1.0, M({ color: '#e4dccb' }), 0, 0.5, 0, 0.04); plane(d, 0.6, 0.6, M({ color: '#1c2228', roughness: 0.2 }), 0, 0.5, 0.51); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.95, 0.7, 4, 1, false, Math.PI / 4), roofM); cap.position.y = 1.4; cap.scale.z = 0.8; d.add(cap); }
+    for (const xx of [-6.5, 7.5]) { rbox(F, 0.9, 2.6, 0.9, texMat(BR, 0.4, 1), xx, fh + 2.2, -4.2, 0.04); rbox(F, 1.1, 0.2, 1.1, M({ color: '#e4dccb' }), xx, fh + 3.55, -4.2, 0.03); }
+    const pil = M({ color: '#e8e0ce', roughness: 0.8 }); for (const xx of [-9.8, -6.6, -3.6, 3.6, 6.6, 9.8]) { rbox(F, 0.55, fh - 1.0, 0.3, pil, xx, fh / 2 + 0.5, 0.12, 0.05); rbox(F, 0.8, 0.3, 0.45, pil, xx, fh - 0.4, 0.15, 0.04); rbox(F, 0.8, 0.3, 0.45, pil, xx, 1.15, 0.15, 0.04); }
+    const den = new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 0.22, 0.25), pil, 70), m4 = new THREE.Matrix4(); for (let i = 0; i < 70; i++) { m4.makeTranslation(-fw / 2 + 0.15 + i * (fw - 0.3) / 69, fh - 0.12, 0.18); den.setMatrixAt(i, m4); } den.castShadow = true; F.add(den);
+    for (const yy of [3.2, 7.0]) for (const xx of [-8, -5.2, 5.2, 8]) { rbox(F, 1.8, 0.22, 0.32, pil, xx, yy + 1.15, 0.14, 0.04); const kst = rbox(F, 0.3, 0.42, 0.3, pil, xx, yy + 1.08, 0.2, 0.03); rbox(F, 1.7, 0.14, 0.4, pil, xx, yy - 1.05, 0.18, 0.03); } }
   box(F, 5, 14, 4, texMat(BR, 5 / 2.4, 14 / 2.4), 0, 7, -0.6); rbox(F, 5.6, 0.5, 4.6, M({ color: '#e4dccb' }), 0, 14.25, -0.6, 0.06);
   const spire = put(F, new THREE.Mesh(new THREE.ConeGeometry(3.2, 3.4, 4), M({ color: '#4a5560', roughness: 0.5 })), 0, 16.2, -0.6); spire.rotation.y = Math.PI / 4;
   const [kc, kx] = cv(512); kx.fillStyle = '#f2ead8'; kx.beginPath(); kx.arc(256, 256, 250, 0, 7); kx.fill(); kx.lineWidth = 18; kx.strokeStyle = '#3a3a3a'; kx.stroke(); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; kx.lineWidth = 10; kx.beginPath(); kx.moveTo(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200); kx.lineTo(256 + Math.cos(a) * 232, 256 + Math.sin(a) * 232); kx.stroke(); }
@@ -106,7 +115,14 @@ export function buildTown() {
   const apt = (x, z, ry, w, h, col) => { const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = ry; P.add(s); box(s, w, h, 9, texMat(plaster({ color: col }), w / 3, h / 3), 0, h / 2, -4.5); rbox(s, w + 0.4, 0.4, 9.4, M({ color: '#efe6d4' }), 0, h + 0.2, -4.5, 0.05);
     for (let yy = 2.4; yy < h - 1; yy += 2.9) for (let xx = -w / 2 + 1.6; xx < w / 2 - 1; xx += 2.4) { windowFrame(s, 1.1, 1.5, xx, yy, 0.02, { frame: '#f2ead8', cross: true }); winGlass(s, 1.1, 1.5, xx, yy, -0.02); if (yy > 4 && rnd() < 0.3) { rbox(s, 1.6, 0.1, 0.7, M({ color: '#d8d0c0' }), xx, yy - 0.85, 0.35, 0.03); for (let k = -3; k <= 3; k++) rbox(s, 0.04, 0.6, 0.04, M({ color: '#5a5a5a' }), xx + k * 0.25, yy - 0.5, 0.68, 0.01); } }
     return s; };
-  apt(-17, -6, Math.PI / 2.6, 14, 12, '#d9b878'); apt(18, -8, -Math.PI / 2.6, 14, 15, '#c8b8a0'); apt(-10, 30, Math.PI, 18, 15, '#d8c8a8'); apt(12, 30, Math.PI, 16, 12, '#c9a888'); apt(32, 26, Math.PI * 1.15, 14, 18, '#b8b0a0'); apt(-30, 24, Math.PI * 0.85, 14, 13, '#d0b890');
+  // prédios de painel soviéticos (fachada pintada, varandas, telhado) no lugar dos blocos lisos
+  panelBlock(P, { x: -19, z: -6, ry: Math.PI / 2.6, floors: 9, bays: 6, depth: 11, hue: 40, lit: 74 }); panelBlock(P, { x: 20, z: -8, ry: -Math.PI / 2.6, floors: 9, bays: 6, depth: 11, hue: 30, lit: 70 });
+  panelBlock(P, { x: -11, z: 31, ry: Math.PI, floors: 9, bays: 7, hue: 42, lit: 76 }); panelBlock(P, { x: 12, z: 31, ry: Math.PI, floors: 5, bays: 6, hue: 24, lit: 68 }); panelBlock(P, { x: 33, z: 27, ry: Math.PI * 1.15, floors: 9, bays: 6, hue: 36, lit: 72 }); panelBlock(P, { x: -32, z: 25, ry: Math.PI * 0.85, floors: 9, bays: 6, hue: 40, lit: 70 });
+  // cidade ao fundo (de noite as janelas acendem) e o letreiro no alto de um prédio
+  panelBlock(P, { x: -36, z: -40, ry: 0.25, floors: 16, bays: 10, hue: 38, lit: 74, sign: 'ХАЙ БУДЕ АТОМ РОБІТНИКОМ' }); panelBlock(P, { x: -24, z: -66, ry: 0.15, floors: 9, bays: 10, hue: 34, lit: 70 }); panelBlock(P, { x: 60, z: -46, ry: -0.35, floors: 16, bays: 9, hue: 42, lit: 76 });
+  panelBlock(P, { x: -14, z: -84, ry: 0.1, floors: 16, bays: 10, hue: 30, lit: 66 }); panelBlock(P, { x: 24, z: -104, ry: -0.1, floors: 5, bays: 10, hue: 40, lit: 72, roof: false }); panelBlock(P, { x: 64, z: -76, ry: -0.5, floors: 16, bays: 8, hue: 36, lit: 70 }); panelBlock(P, { x: -56, z: -96, ry: 0.4, floors: 9, bays: 14, hue: 38, lit: 68 });
+  // rua com detalhes: postes soviéticos, quiosque, cerca, rachaduras, poças e bueiros
+  const posts = [[-18, 9.5], [-2, 9.5], [14, 9.5], [30, 9.5]].map(([xx, zz]) => lampPost(P, xx, zz, -Math.PI / 2)); streetDecals(P, { area: [40, 26], center: [0, 0], n: 18 }); kiosk(P, -9, 6.5, 0.35); kiosk(P, 16, 5.5, -0.5, '#8a5a3a'); fence(P, -40, 18.4, -6, 18.4); fence(P, 6, 18.4, 40, 18.4);
   // avenida em frente à praça (ao longo de x, em z = 10..17)
   const [rc, rx] = cv(1024, 256); rx.fillStyle = '#4a4c4e'; rx.fillRect(0, 0, 1024, 256); for (let i = 0; i < 3000; i++) { rx.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},.05)`; rx.fillRect(rnd() * 1024, rnd() * 256, 2, 2); } rx.fillStyle = '#e8e4d8'; for (let i = 0; i < 1024; i += 128) rx.fillRect(i, 124, 64, 8);
   plane(P, 160, 7, M({ map: tex(rc, 16, 1), roughness: 0.75 }), 0, 0.02, 13.5, -Math.PI / 2);
@@ -127,20 +143,21 @@ export function buildTown() {
   for (let x = -40; x <= 40; x += 8) if (Math.abs(x) > 4) trees.push(tree(P, x + rnd(), 19.5, 0.9 + rnd() * 0.3));
   trees.forEach(t => { t.userData.s0 = t.scale.x; t.userData.leaf = t.children[1].material; });
   // mato que cresce com o tempo (envelhecimento)
-  const weedM = M({ color: '#6a8a4a', roughness: 1 }); const weeds = []; for (let i = 0; i < 160; i++) { const w = put(P, new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + rnd() * 0.5, 1), weedM), (rnd() - 0.5) * 50, 0, -12 + rnd() * 34); w.scale.y = 0.5; w.userData.k = rnd(); w.visible = false; weeds.push(w); }
+  const [wc, wx] = cv(256); wx.clearRect(0, 0, 256, 256); for (let i = 0; i < 70; i++) { const bx0 = 128 + (rnd() - 0.5) * 120, h = 90 + rnd() * 150, lean = (rnd() - 0.5) * 90; wx.strokeStyle = `hsl(${70 + rnd() * 30},${35 + rnd() * 20}%,${22 + rnd() * 25}%)`; wx.lineWidth = 3 + rnd() * 4; wx.beginPath(); wx.moveTo(bx0, 256); wx.quadraticCurveTo(bx0 + lean * 0.3, 256 - h * 0.6, bx0 + lean, 256 - h); wx.stroke(); }
+  const tuftG = new THREE.PlaneGeometry(1.2, 1.2); tuftG.translate(0, 0.6, 0); const tg2 = tuftG.clone(); tg2.rotateY(Math.PI / 2); const tuft = new THREE.Mesh(tuftG); const weedM = new THREE.MeshStandardMaterial({ map: tex(wc), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }); const weeds = []; for (let i = 0; i < 160; i++) { const w = put(P, new THREE.Group(), (rnd() - 0.5) * 50, 0, -12 + rnd() * 34); w.add(new THREE.Mesh(tuftG, weedM), new THREE.Mesh(tg2, weedM)); w.rotation.y = rnd() * 3; if (false) w.add( (rnd() - 0.5) * 50, 0, -12 + rnd() * 34); w.scale.y = 0.5; w.userData.k = rnd(); w.visible = false; weeds.push(w); }
   // ônibus, viatura, ônibus parado
   const buses = Array.from({ length: 6 }, (_, i) => busMesh(P, i % 2 ? '#e8b830' : '#d8a428')); const stopBus = busMesh(P, '#e8b830'); const police = policeCar(P);
   // sol, céu e luzes
   const sun = dirLight(P, '#ffd9a8', 3.2, [18, 16, 14], [0, 0, -6], 30); const hemi = new THREE.HemisphereLight('#bcd8ee', '#8a7458', 1.0); P.add(hemi);
   const moon = dirLight(P, '#8ab0e8', 0.6, [-10, 20, 20], [0, 0, -6], 30, 1024);
   // horizonte noturno com a usina (só à noite)
-  const hz = new THREE.Group(); P.add(hz); const hzP = plane(hz, 400, 120, new THREE.MeshBasicMaterial({ map: nightCity(4096, 1024), fog: false }), 0, 30, -150); hzP.material.map.wrapS = THREE.ClampToEdgeWrapping;
-  const rOn = plane(hz, 60, 120, new THREE.MeshBasicMaterial({ map: reactorCanvas(true), transparent: true, fog: false, depthWrite: false }), 30, 26, -149);
+  const hz = new THREE.Group(); P.add(hz); const hzP = plane(hz, 760, 228, new THREE.MeshBasicMaterial({ map: nightCity(4096, 1024), fog: false }), 0, 40, -280); hzP.material.map.wrapS = THREE.ClampToEdgeWrapping;
+  const R4 = reactor(hz, 30, -150, 0.5); hz.position.set(0, 0, 0);
   const dust = motes(P, 500, [-14, 0.3, -10, 28, 9, 26], '#fff0d0', 0.05, 0.6);
   return { g: P, buses, stopBus, police, horns, glassMats, F, hz,
     update(t, o = {}) {
       const night = !!o.night; sun.visible = !night && !o.gray; moon.visible = night; hz.visible = night; hemi.color.set(night ? '#3a5a8a' : o.gray ? '#b8c4c8' : '#bcd8ee'); hemi.groundColor.set(night ? '#1a1a22' : '#8a7458'); hemi.intensity = night ? 0.45 : o.gray ? 1.6 : 1.0;
-      lamps.forEach(m => { m.emissiveIntensity = night ? 3 : 0.2; }); lampLights.forEach(l => { l.intensity = night ? 18 : 0; });
+      lamps.forEach(m => { m.emissiveIntensity = night ? 3 : 0.2; }); posts.forEach(p => { p.bulb.emissiveIntensity = night ? 4 : 0; }); nightFacades(night && !o.age); if (night) R4.update(t); lampLights.forEach(l => { l.intensity = night ? 18 : 0; });
       const age = o.age || 0; glassMats.forEach(m => { m.emissiveIntensity = night && m.userData.lit ? 1.4 : 0; m.color.set(age > 0.5 && !m.userData.lit ? '#0c0e10' : '#2c3a48'); });
       trees.forEach(tr => { tr.scale.setScalar(tr.userData.s0 * (1 + age * 0.9)); tr.rotation.z = Math.sin(t * 1.2 + tr.position.x) * 0.015; }); weeds.forEach(w => { w.visible = age > w.userData.k * 0.9; w.scale.setScalar(Math.min(1, (age - w.userData.k * 0.9) * 3) * 1.0); w.scale.y *= 0.5; });
       buses.forEach((b, i) => { b.g.visible = o.convoy != null; if (o.convoy == null) return; const x = -70 + i * 13 + o.convoy * 9; b.g.position.set(x, 0, 12.2); b.wheels.forEach(w => { w.rotation.y = -o.convoy * 9 / 0.5; }); });

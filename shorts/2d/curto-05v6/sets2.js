@@ -1,4 +1,5 @@
 // Curto 5 (híbrido v2): ponte ao entardecer, banheiro, cozinha (rádio, geladeira, pasta, frasco), raio X, parque da roda-gigante.
+import { panelBlock, nightFacades, smoke, lampPost, fence, streetDecals } from '../hib2/ext.js';
 import { THREE, scene, V, cv, tex, rnd, brick, planks, tiles, plaster, fabric, stone, M, texMat, put, rbox, box, cyl, plane, curtain, windowFrame, tree, motes, shaft, glowTex } from '../hib2/lib.js';
 import { sprite } from './sets1.js';
 
@@ -28,8 +29,12 @@ export function buildBridge() {
   const sky = plane(B, 700, 175, new THREE.MeshBasicMaterial({ map: tex(c), fog: false }), -60, 50, -260); sky.material.map.wrapS = THREE.ClampToEdgeWrapping;
   const fireL = new THREE.PointLight('#ff8a40', 0, 400, 0.6); fireL.position.set(-60, 30, -200); B.add(fireL);
   const hemi = new THREE.HemisphereLight('#8a6a8a', '#2a1c18', 0.9); B.add(hemi); const key = dirLight(B, '#ffa070', 1.6, [-30, 14, -60], [0, 0, -10], 20);
+  // a cidade de onde o povo veio (atrás da câmera no contraplano) e a fumaça da usina subindo no horizonte
+  panelBlock(B, { x: -34, z: 62, ry: Math.PI, floors: 9, bays: 12, hue: 36, lit: 70, litK: 0.6 }); panelBlock(B, { x: 12, z: 74, ry: Math.PI * 1.04, floors: 16, bays: 10, hue: 40, lit: 72, litK: 0.6 }); panelBlock(B, { x: 50, z: 58, ry: Math.PI * 1.12, floors: 9, bays: 10, hue: 32, lit: 68, litK: 0.6 }); panelBlock(B, { x: -70, z: 80, ry: Math.PI * 0.92, floors: 16, bays: 9, hue: 38, lit: 70, litK: 0.6 });
+  for (const zz of [30, 22]) for (const sx of [-1, 1]) lampPost(B, sx * 5.2, zz, sx < 0 ? 0 : Math.PI).bulb.emissiveIntensity = 4;
+  const plume = smoke(B, V(-118, 4, -250), { n: 40, rise: 7, wind: [3.5, 0.5], size: [26, 90], life: 12, op: 0.85, spread: 20, color: '#4a3a44', lit: '#ff9a50', litK: 0.5 });
   const embers = motes(B, 500, [-30, -2, -90, 60, 24, 100], '#ffb070', 0.15, 0.9); const green = motes(B, 400, [-5, 0, -14, 10, 4, 20], '#9aff9a', 0.05, 0);
-  return { g: B, update(t, gk = 0) { fireL.intensity = 1.2 * (0.85 + 0.15 * Math.sin(t * 7)); embers.update(t * 2); green.update(t); green.pts.material.opacity = 0.9 * gk; } };
+  return { g: B, update(t, gk = 0) { nightFacades(true, 1.4); plume.update(t); fireL.intensity = 1.2 * (0.85 + 0.15 * Math.sin(t * 7)); embers.update(t * 2); green.update(t); green.pts.material.opacity = 0.9 * gk; } };
 }
 
 /* ======================= BANHEIRO ======================= */
@@ -144,7 +149,9 @@ export function buildWheel() {
   const [gc, gx] = cv(1024); gx.fillStyle = '#6a7a4a'; gx.fillRect(0, 0, 1024, 1024); for (let i = 0; i < 9000; i++) { gx.fillStyle = `hsla(${70 + rnd() * 30},${30 + rnd() * 20}%,${25 + rnd() * 25}%,.6)`; gx.fillRect(rnd() * 1024, rnd() * 1024, 2, 5); }
   plane(P, 300, 300, M({ map: tex(gc, 40, 40), roughness: 1 }), 0, 0, 0, -Math.PI / 2);
   plane(P, 4, 80, texMat(stone({ color: [40, 6, 58], n: 4 }), 1, 20, { roughness: 0.9 }), 0, 0.01, 0, -Math.PI / 2);
-  const wheel = new THREE.Group(); wheel.position.set(-1, 13, -26); P.add(wheel); const yel = M({ color: '#e0b030', roughness: 0.55, metalness: 0.35 }), rust = M({ color: '#8a5a3a', roughness: 0.8, metalness: 0.3 });
+  const wheel = new THREE.Group(); wheel.position.set(-1, 13, -26); P.add(wheel); const [yc, yx] = cv(512); yx.fillStyle = '#d8a82c'; yx.fillRect(0, 0, 512, 512); for (let i = 0; i < 160; i++) { const px = rnd() * 512, py = rnd() * 512, r = 4 + rnd() * 30, g = yx.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(${110 + rnd() * 40},${50 + rnd() * 20},20,.75)`); g.addColorStop(1, 'rgba(120,60,20,0)'); yx.fillStyle = g; yx.fillRect(px - r, py - r, r * 2, r * 2); }
+  for (let i = 0; i < 60; i++) { yx.fillStyle = 'rgba(110,50,20,.35)'; yx.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 3, 20 + rnd() * 60); }
+  const yel = M({ map: tex(yc, 24, 1), roughness: 0.7, metalness: 0.25 }), rust = M({ color: '#8a5a3a', roughness: 0.8, metalness: 0.3 });
   for (const zz of [-0.6, 0.6]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(11, 0.16, 10, 72), yel); rim.position.z = zz; rim.castShadow = true; wheel.add(rim); const r2 = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.08, 8, 64), yel); r2.position.z = zz; wheel.add(r2); }
   cyl(wheel, 0.6, 0.6, 1.6, rust, 0, 0, 0, 20).rotation.x = Math.PI / 2;
   const cabins = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; for (const zz of [-0.6, 0.6]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 11, 6), yel); sp.position.set(Math.cos(a) * 5.5, Math.sin(a) * 5.5, zz); sp.rotation.z = a + Math.PI / 2; wheel.add(sp); }
@@ -156,8 +163,8 @@ export function buildWheel() {
   const bush = M({ color: '#5a7a3a', roughness: 1 }); for (let i = 0; i < 70; i++) { const b = put(P, new THREE.Mesh(new THREE.IcosahedronGeometry(0.4 + rnd() * 0.7, 1), bush), (rnd() - 0.5) * 40, 0, -40 + rnd() * 46); b.scale.y = 0.6; if (Math.abs(b.position.x) < 2.5) b.position.x += 5 * Math.sign(b.position.x || 1); }
   for (let x = -14; x <= 14; x += 1.4) { const p = rbox(P, 0.1, 1.1, 0.1, rust, x, 0.55, -10, 0.02); p.rotation.z = (rnd() - 0.5) * 0.3; } rbox(P, 28, 0.08, 0.08, rust, 0, 0.9, -10, 0.02);
   const apt = (x, z, w, h) => { const s = new THREE.Group(); s.position.set(x, 0, z); P.add(s); box(s, w, h, 10, texMat(plaster({ color: '#a8aaa0' }), w / 3, h / 3), 0, h / 2, 0); for (let yy = 2.5; yy < h - 1; yy += 2.9) for (let xx = -w / 2 + 1.5; xx < w / 2 - 1; xx += 2.3) plane(s, 1.1, 1.5, M({ color: '#1c2024', roughness: 0.5 }), xx, yy, 5.01); };
-  apt(-30, -70, 18, 30); apt(-6, -80, 20, 34); apt(20, -72, 18, 28); apt(42, -60, 14, 24);
+  panelBlock(P, { x: -30, z: -66, ry: 0.15, floors: 9, bays: 7, hue: 40, lit: 70, litK: 0 }); panelBlock(P, { x: -4, z: -78, floors: 16, bays: 8, hue: 36, lit: 68, litK: 0 }); panelBlock(P, { x: 22, z: -70, ry: -0.12, floors: 9, bays: 7, hue: 34, lit: 72, litK: 0 }); panelBlock(P, { x: 46, z: -58, ry: -0.35, floors: 16, bays: 6, hue: 42, lit: 70, litK: 0 });
   const sun = dirLight(P, '#e8e4d8', 1.4, [20, 30, 20], [0, 0, -20], 40); const hemi = new THREE.HemisphereLight('#c8d0d0', '#5a6048', 1.4); P.add(hemi);
   const dust = motes(P, 400, [-15, 0.3, -30, 30, 14, 36], '#f0f4e8', 0.06, 0.6);
-  return { g: P, wheel, update(t) { wheel.rotation.z = t * 0.02; cabins.forEach((c, i) => { c.rotation.z = -wheel.rotation.z + Math.sin(t * 0.8 + i) * 0.04; }); trees.forEach(tr => { tr.rotation.z = Math.sin(t * 1.1 + tr.position.x) * 0.015; }); dust.update(t); } };
+  return { g: P, wheel, update(t) { nightFacades(false); wheel.rotation.z = t * 0.02; cabins.forEach((c, i) => { c.rotation.z = -wheel.rotation.z + Math.sin(t * 0.8 + i) * 0.04; }); trees.forEach(tr => { tr.rotation.z = Math.sin(t * 1.1 + tr.position.x) * 0.015; }); dust.update(t); } };
 }
