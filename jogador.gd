@@ -9,6 +9,7 @@
 extends CharacterBody3D
 
 const Rig = preload("res://rig_2_5d.gd")
+const PlayerStates = preload("res://entities/player/player_states.gd")
 
 signal golpe
 signal hit_window_opened
@@ -42,6 +43,8 @@ var dor = 0.0
 var vento = 0.3
 var rig: Node3D
 var estado_anim = {}
+var maquina
+var _vigor_emitido:float = 100.0
 var pes_alvo = Vector2.ZERO
 var lanterna:OmniLight3D
 var poeira = CPUParticles3D.new()
@@ -72,6 +75,7 @@ func _ready():
 	rig = Rig.criar_rig("Vigia",1.85,0)
 	add_child(rig)
 	estado_anim = Rig.novo_estado(1.85,0.0,7.5)
+	maquina = PlayerStates.criar_maquina(self)
 	lanterna = find_child("Lanterna",true,false) as OmniLight3D
 	if not lanterna:
 		lanterna = OmniLight3D.new()
@@ -126,6 +130,7 @@ func _ready():
 # Nível da armadura (nv.0 a nv.3): bónus de vida/vigor e brasa progressiva na armadura.
 func definir_nivel(n:int):
 	nivel = clampi(n,0,3)
+	EventBus.armor_level_changed.emit(nivel)
 	var tons = [Color(0.96,0.94,0.92),Color(0.98,0.93,0.9),Color(1.0,0.9,0.86),Color(1.0,0.84,0.8)]
 	var corpo:MeshInstance3D = rig.get_meta("corpo")
 	var mat = corpo.material_override as ShaderMaterial
@@ -143,6 +148,7 @@ func atacar():
 		golpe_t = ATAQUE_DURACAO
 		recarga = ATAQUE_RECARGA
 		Rig.iniciar_acao(estado_anim,"attack",ATAQUE_DURACAO)
+		maquina.transicionar(&"atacar")
 
 # Dano recebido: recuo para longe da origem, tremor e flash vermelho (estado HURT).
 func receber_golpe(origem:Vector3,forca:float):
@@ -154,6 +160,7 @@ func receber_golpe(origem:Vector3,forca:float):
 		impulso = fuga.normalized()*forca
 	if estado_anim.acao!="attack":
 		Rig.iniciar_acao(estado_anim,"hurt",DOR_DURACAO)
+		maquina.transicionar(&"ferido")
 
 # Derrota (estado DEAD): cai, dissolve e avisa o game_manager.
 func morrer():
@@ -163,6 +170,7 @@ func morrer():
 	ativo = false
 	velocity = Vector3.ZERO
 	Rig.iniciar_acao(estado_anim,"dead",1.6)
+	maquina.transicionar(&"morto")
 
 # O rig anuncia o que acontece na animação; o Vigia converte isso em simulação e sinais.
 func reagir_a_eventos():
@@ -205,15 +213,18 @@ func medir_pes():
 	estado_anim.pes_alvo = alturas
 
 func _physics_process(dt):
-	if not ativo:
+	if not ativo and not morto:
 		poeira.emitting = false
-		if morto:
-			velocity.x = 0
-			velocity.z = 0
-			velocity.y -= 22*dt
-			move_and_slide()
 		return
-	recarga = maxf(0,recarga-dt)
+	maquina.physics_update(dt)
+
+func _unhandled_input(evento:InputEvent):
+	if ativo and maquina != null:
+		maquina.handle_input(evento)
+
+# Movimento comum aos estados: entrada, corrida e vigor, colisão e escadas. Devolve true se andou.
+# fator = multiplicador de velocidade do estado (atacar e ferido abrandam o corpo).
+func aplicar_movimento(dt:float,fator:float) -> bool:
 	var teclado = Vector2(Input.get_axis("ui_left","ui_right"),Input.get_axis("ui_up","ui_down"))
 	teclado.x += int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A))
 	teclado.y += int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W))
@@ -230,10 +241,10 @@ func _physics_process(dt):
 		vigor = minf(100,vigor+(17+nivel*3)*dt)
 		if vigor>=25:
 			exausto = false
-	if golpe_t>0:
-		vel *= 0.45
-	if dor>0:
-		vel *= 0.35
+	if absf(vigor-_vigor_emitido) >= 1.0:
+		_vigor_emitido = vigor
+		EventBus.player_vigor_changed.emit(vigor)
+	vel *= fator
 	velocity.x = d.x*vel+impulso.x
 	velocity.z = d.z*vel+impulso.z
 	impulso = impulso.move_toward(Vector3.ZERO,26.0*dt)
@@ -248,8 +259,7 @@ func _physics_process(dt):
 	medir_pes()
 	if d.length_squared()>.01 and golpe_t<=0:
 		rumo = d.normalized()
-	if Input.is_physical_key_pressed(KEY_SPACE):
-		atacar()
+	return d.length_squared()>.01
 
 func _process(dt):
 	if not ativo and not morto:

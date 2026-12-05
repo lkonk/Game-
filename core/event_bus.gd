@@ -28,7 +28,7 @@ signal plague_changed(peste:float)
 signal armor_level_changed(nivel:int)
 
 # --- Combate e feedback ---
-signal enemy_damaged(id:int,posicao:Vector3,hp:int,hp_max:int,dano:int)
+signal enemy_damaged(alvo:Node3D,id:int,hp:int,hp_max:int,dano:int)
 signal enemy_died(id:int,posicao:Vector3)
 signal floating_text(posicao:Vector3,texto:String,cor:Color)
 signal boss_changed(visivel:bool,nome:String,hp:int,hp_max:int)

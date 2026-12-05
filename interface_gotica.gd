@@ -796,7 +796,7 @@ func mostrar_estado():
 			moradores += 1
 	var texto = "[color=#e2c27a]O Vigia[/color]\nVida: [b]%d / %d[/b]\nVigor: [b]%d[/b]\nPeste: [b]%d%%[/b]\nConsagração: [b]%d/3[/b]\n\n[color=#e2c27a]Oakhaven[/color]\n%s %d de 13\nDistrito: [b]%s[/b]\nMuralha: [b]%d / %d[/b]\nDefensores: [b]%d[/b]   Moradores: [b]%d[/b]" % [
 		ceili(jogo.vida),ceili(jogo.vida_maxima()),ceili(jogo.jogador.vigor),ceili(jogo.peste),jogo.jogador.nivel,
-		fase,jogo.dia,jogo.DISTRITOS[setor],jogo.terra.hp[setor],jogo.terra.max_hp[setor],defensores,moradores]
+		fase,jogo.dia,jogo.DISTRITOS[setor],jogo.hp_setor(setor).x,jogo.hp_setor(setor).y,defensores,moradores]
 	painel_detalhe("Estado",[["Atributos",texto]])
 
 func mostrar_mapa():
@@ -953,7 +953,7 @@ func atualizar():
 	rotulo_recursos.text = "Madeira %d   Pedra %d   Água %d" % [j.madeira,j.pedra,j.agua]
 	rotulo_cinzas.text = str(j.cinzas)
 	var setor = mini(2,j.terra.setor)
-	rotulo_muralha.text = "%s · Muralha %d/%d" % [j.DISTRITOS[setor],j.terra.hp[setor],j.terra.max_hp[setor]]
+	rotulo_muralha.text = "%s · Portão %d/%d" % [j.DISTRITOS[setor],j.hp_setor(setor).x,j.hp_setor(setor).y]
 	slots["espada"].text = "+%d" % j.jogador.espada
 	slots["armadura"].text = "+%d" % j.jogador.armadura
 	slots["lanterna"].text = "+%d" % j.jogador.runa
@@ -964,23 +964,23 @@ func atualizar():
 
 # Barra de chefe: o chefe vivo mais próximo a menos de 45 m (lobisomem às portas ou vampiro na arena).
 func atualizar_chefe():
-	var chefe = {}
+	var chefe = null
 	var melhor = 45.0*45.0
 	var candidatos = jogo.chefes.duplicate()
 	for e in jogo.inimigos:
-		if e.classe==3:
+		if e.arq.is_boss:
 			candidatos.append(e)
 	for e in candidatos:
 		var d = e.p.distance_squared_to(jogo.jogador.position)
 		if d<melhor and not e.morto:
 			melhor = d
 			chefe = e
-	if chefe.is_empty():
+	if chefe == null:
 		caixa_chefe.hide()
 		return
 	var nomes = {"Lobisomem":"Lobisomem Negro","Vampiro":"Vampiro Alado"}
 	nome_chefe.text = nomes.get(chefe.tipo,chefe.tipo)
-	barra_chefe.definir(float(chefe.pv)/maxf(float(chefe.get("pv_max",chefe.pv)),1.0))
+	barra_chefe.definir(float(chefe.pv)/maxf(float(chefe.pv_max),1.0))
 	caixa_chefe.show()
 
 func notificar(texto:String):

@@ -519,6 +519,24 @@ static func criar_rig(tipo:String,h:float,variante:=0)->Node3D:
 			definir_direcao(raiz,0)
 	return raiz
 
+# Repõe um rig reutilizado (vindo do ObjectPool) ao estado de repouso: sem queda, dano, chama nem capa.
+static func reiniciar_rig(rig:Node3D) -> void:
+	var corpo:MeshInstance3D = rig.get_meta("corpo")
+	for nome in ["pelve","passada","perfil","tronco","respirar","giro","rotacao","peso","golpe","queimar"]:
+		corpo.set_instance_shader_parameter(nome,0.0)
+	corpo.set_instance_shader_parameter("pes",Vector2.ZERO)
+	corpo.set_instance_shader_parameter("cabeca",Vector2.ZERO)
+	corpo.set_instance_shader_parameter("capa",Vector2.ZERO)
+	var lamina = espada_de(rig)
+	if lamina is MeshInstance3D:
+		lamina.set_instance_shader_parameter("rotacao",0.0)
+		lamina.set_instance_shader_parameter("golpe",0.0)
+		lamina.set_instance_shader_parameter("queimar",0.0)
+	var sombra:MeshInstance3D = rig.get_meta("sombra")
+	sombra.scale = rig.get_meta("sombra_escala",Vector3.ONE)
+	sombra.set_instance_shader_parameter("forca",0.55)
+	rig.position = Vector3.ZERO
+
 # Camada da espada do rig, ou null se o personagem não tem arma (evita erro de meta ausente).
 static func espada_de(rig:Node3D)->MeshInstance3D:
 	if rig.has_meta("espada"):
