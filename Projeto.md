@@ -15,10 +15,23 @@
 - **Setor 3 (Epicentro / Topo Elevado da Cidadela):** Platô elevado revestido com lajes góticas nobres, contendo exclusivamente o **Castelão da Cidadela** e a **Capela Gótica**.
 
 ## 3. Estrutura de Arquivos (`res://`)
-Modelos 3D exclusivos gerados no Hunyuan 3D (`hy3d.tencent.ai`, ~37k–50k triângulos, PBR embutido) a partir das artes conceituais. O pacote *Medieval Village* foi descartado.
-- `res://modelos/` -> catálogo esperado: `castelao.glb`, `capela.glb` (Setor 3); `forja.glb`, `posto_medico.glb`, `portao_fortaleza.glb`, `muralha.glb`, `torre_vigia.glb` (Setor 2); `casa_enxaimel.glb`, `poco_vila.glb` (Setor 1); `teleporte.glb`, `altar_cinzas.glb`, `pinheiro_morto.glb` (sistemas especiais / floresta).
-  - **Presentes no repositório:** `casa_enxaimel.glb`, `forja.glb`, `poco_vila.glb` (descompactados de `EXT_meshopt_compression` para importar no Godot sem extensão extra).
-  - Modelos ausentes são substituídos automaticamente por peças voxel procedurais em `terreno_voxel.gd`; basta soltar o `.glb` com o nome do catálogo em `res://modelos/`.
+Modelos 3D gerados do zero por código em Blender (`ferramentas/modelos/gerar.py`) com texturas PBR procedurais tileáveis (`ferramentas/modelos/texturas.py`: pedra, pedra escura, reboco, vigas, tábuas, ardósia, telha de madeira, ferro, casca). Uma malha por modelo, materiais `OK_*` (o `terreno_voxel.gd` preserva o PBR, o metal e a emissão destes), texturas 512 px em WebP. Para regenerar:
+`python3 ferramentas/modelos/texturas.py /tmp/tex && python3 ferramentas/modelos/gerar.py /tmp/tex modelos` (precisa do módulo `bpy`: `pip install bpy`).
+
+| Modelo | Descrição | Tamanho no jogo | Triângulos |
+|---|---|---|---|
+| `castelao.glb` | Castelo gótico: torre de menagem, agulha, alas, 4 torres cónicas, portaria | 24 m de largura | ~11,5k |
+| `capela.glb` | Capela com torre sineira, abside, contrafortes, rosácea | 12,8 m | ~4k |
+| `forja.glb` | Forja aberta: lareira com brasas, chaminé, bigorna, barris | 8 m | ~1,2k |
+| `posto_medico.glb` | Enfermaria em enxaimel com alpendre e tabuleta | 8 m | ~2,1k |
+| `portao_fortaleza.glb` | Portaria com duas torres, arco ogival, grade levadiça | 13 m | ~4,5k |
+| `muralha.glb` | Troço de muralha com ameias, contrafortes, seteiras | 14 m | ~1,8k |
+| `torre_vigia.glb` | Torre redonda com mata-cães e braseiro | 5,5 m | ~1,4k |
+| `casa_enxaimel.glb` | Casa em enxaimel com piso em balanço e chaminé | 7 m | ~2k |
+| `poco_vila.glb` | Poço de pedra com sarilho e telhadinho | 3,2 m | ~2,4k |
+| `teleporte.glb` | Portal rúnico com runas carmesim emissivas | 3,6 m | ~0,6k |
+| `altar_cinzas.glb` | Altar com braseiro de brasas, velas e cinzas | 2,6 m | ~0,6k |
+| `pinheiro_morto.glb` | Pinheiro morto (orla da floresta) | 5,5 m | ~1,3k |
 - `res://texturas/` -> `chao_grama_floresta.jpeg`, `chao_lama_pedra.jpeg`, `chao_cidadela_gotica.jpeg` (aceita também `.png`).
 - `res://sprites/` -> folhas PNG com transparência, grade 4 x 2 (`hframes = 4`, `vframes = 2`) com 8 direções reais: linha 0 = S, SO, O, NO; linha 1 = N, NE, L, SE. Mapeamento na secção 5.
 - `res://modelos/castelao.glb` -> castelo gótico (upload `20261202050327_eead7411-optimized.glb`, descompactado), no cume da Cidadela.
@@ -29,7 +42,7 @@ Modelos 3D exclusivos gerados no Hunyuan 3D (`hy3d.tencent.ai`, ~37k–50k triâ
 1. **Colisão 3D Leve:** Nunca usar `create_trimesh_collision()` nos `.glb` (~50k triângulos). Cada construção recebe `StaticBody3D` + `CollisionShape3D` com `BoxShape3D` calculado pela AABB do modelo instanciado. `pinheiro_morto.glb` não tem colisão. Todo `MeshInstance3D` de modelo usa `visibility_range_end = 95.0`. Entidades usam `CharacterBody3D`.
 2. **Sintaxe Segura:** Nunca usar operadores ternários em uma única linha (`a if cond else b`); usar sempre blocos `if / else` explícitos.
 3. **Sem Abreviações:** Sempre entregar scripts completos e funcionais, sem omitir trechos com `...`.
-4. **Materiais `.glb`:** Ao instanciar, forçar `roughness = 0.92`, `metallic_specular = 0.08` e `albedo_color = Color(0.55, 0.53, 0.56)` (o Hunyuan exporta `specularColorFactor = 2.0`).
+4. **Materiais `.glb`:** os materiais `OK_*` (gerados em `ferramentas/modelos/`) mantêm o PBR próprio; qualquer outro `.glb` recebe `roughness = 0.92`, `metallic_specular = 0.08` e `albedo_color = Color(0.55, 0.53, 0.56)`.
 5. **Iluminação e Pós-Processamento:** `WorldEnvironment` com Fog escuro (`#141619`), Glow/Bloom suave (`0.45`), Tonemap ACES e `GPUParticles3D` de cinzas negras constantes. No Dia 13, ativar iluminação vermelha da Lua de Sangue. Pós-processamento em `CanvasLayer` + `ColorRect` (`MOUSE_FILTER_IGNORE`): vinheta, dessaturação fria, grão de cinzas e `blood_moon_factor`.
 6. **Terreno:** Relevo voxel escalonado em `MultiMeshInstance3D` (1 draw call por bioma) com textura triplanar (`uv1_triplanar`); construções posicionadas na `y_superficie` do bloco.
 7. **Memória (mobile):** recursos partilhados em cache estática (materiais do terreno, shaders, malhas, sons, cenas `.glb`); 1 `ShaderMaterial` por folha de sprites com `instance uniform` por `Sprite3D`; texturas grandes não comprimidas são reduzidas ao carregar (terreno 1024 px, folhas 1200 px); folhas de chefes libertadas quando deixam de ser usadas; reinício limpo com `queue_free()` antes de `reload_current_scene()`.

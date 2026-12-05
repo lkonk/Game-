@@ -65,12 +65,7 @@ const CATALOGO = {
 }
 
 # Nomes originais dos uploads aceites como alternativa aos nomes do projeto.
-const ALIAS_MODELOS = {
-	"castelao": ["20261202050327_eead7411-optimized"],
-	"casa_enxaimel": ["20261202043947_980e725b-compressed"],
-	"forja": ["20261202070006_2e5bfb49-optimized"],
-	"poco_vila": ["20261202072350_91231aa7-compressed"],
-}
+const ALIAS_MODELOS = {}
 const ALIAS_TEXTURAS = {
 	"chao_grama_floresta": ["IMG_2474"],
 	"chao_cidadela_gotica": ["IMG_2475"],
@@ -625,7 +620,7 @@ func ocupado(x:float,z:float)->bool:
 	return false
 
 # ---------------------------------------------------------------------------
-# Modelos .glb exclusivos (Hunyuan 3D): carga, materiais, colisão por AABB
+# Modelos .glb exclusivos (gerados em ferramentas/modelos/): carga, materiais, colisão por AABB
 # ---------------------------------------------------------------------------
 
 func carregar_cena(nome:String)->PackedScene:
@@ -680,8 +675,11 @@ func aabb_combinado(modelo:Node3D)->AABB:
 	return total
 
 func ajustar_material(mat:Material)->Material:
-	# Os .glb do Hunyuan saem com specularColorFactor 2.0: força o acabamento úmido e sombrio.
+	# Os materiais "OK_*" vêm de ferramentas/modelos/gerar.py com PBR próprio (metal, emissão): ficam como estão.
+	# Qualquer outro .glb recebe o acabamento húmido e sombrio do projeto.
 	if not mat is BaseMaterial3D:
+		return mat
+	if mat.resource_name.begins_with("OK_"):
 		return mat
 	var id = mat.get_instance_id()
 	if materiais_ajustados.has(id):
