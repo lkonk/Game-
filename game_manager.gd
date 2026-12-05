@@ -731,7 +731,11 @@ func tratar():
 		notificar("Faltam materiais.")
 		return
 	madeira -= 2
-	vida = minf(vida_maxima(),vida+35)
+	var cura:int = 35
+	if ervas > 0:
+		ervas -= 1
+		cura += gate_cfg.erva_cura_extra
+	vida = minf(vida_maxima(),vida+cura)
 	notificar("Ferimentos cauterizados.")
 	atualizar_hud()
 
@@ -743,7 +747,12 @@ func destilar():
 	agua -= 1
 	madeira -= 1
 	antidotos += 1
-	notificar("Antídoto destilado.")
+	if ervas > 0:
+		ervas -= 1
+		antidotos += 1
+		notificar("Antídoto destilado com erva: dois frascos.")
+	else:
+		notificar("Antídoto destilado.")
 	atualizar_hud()
 
 func tomar_antidoto():
@@ -1351,13 +1360,42 @@ func golpear():
 	else:
 		match terra.colher(jogador.position+jogador.rumo*.7):
 			1:
-				var ganho_madeira:int = maxi(1,roundi(3.0*ciclo_dn.config.resource_yield_mult))
+				var ganho_madeira:int = maxi(1,roundi(3.0*ciclo_dn.config.resource_yield_mult*multiplicador_colheita()))
 				madeira += ganho_madeira
 				EventBus.floating_text.emit(jogador.position+Vector3.UP*2.2,"+%d" % ganho_madeira,Color("#c9a26a"))
+				procurar_erva()
 			2:
-				var ganho_pedra:int = maxi(1,roundi(2.0*ciclo_dn.config.resource_yield_mult))
+				var ganho_pedra:int = maxi(1,roundi(2.0*ciclo_dn.config.resource_yield_mult*multiplicador_colheita()))
 				pedra += ganho_pedra
 				EventBus.floating_text.emit(jogador.position+Vector3.UP*2.2,"+%d" % ganho_pedra,Color("#a8a39a"))
+
+# Distância do Vigia à muralha do anel ativo (negativa dentro das muralhas).
+func distancia_fora_das_muralhas() -> float:
+	if terra.setor > 2:
+		return -1.0
+	var jp:Vector3 = jogador.position
+	return maxf(absf(jp.x),absf(jp.z))-Mundo.R[terra.setor]
+
+# Risco-recompensa: 1x dentro, 2x fora das muralhas, 3x na floresta profunda.
+func multiplicador_colheita() -> float:
+	var d:float = distancia_fora_das_muralhas()
+	if d > gate_cfg.floresta_funda_distancia:
+		return gate_cfg.colheita_mult_funda
+	if d > 0.0:
+		return gate_cfg.colheita_mult_fora
+	return 1.0
+
+# Ervas raras só crescem fora das muralhas.
+func procurar_erva() -> void:
+	var d:float = distancia_fora_das_muralhas()
+	var chance:float = 0.0
+	if d > gate_cfg.floresta_funda_distancia:
+		chance = gate_cfg.erva_chance_funda
+	elif d > 0.0:
+		chance = gate_cfg.erva_chance_fora
+	if chance > 0.0 and randf() < chance:
+		ervas += 1
+		EventBus.floating_text.emit(jogador.position+Vector3.UP*2.8,"+1 erva",Color("#8fb36a"))
 
 # Recuo claro ao ser atingido: empurra, interrompe o ataque em preparo e atordoa brevemente.
 func empurrar(a,direcao:Vector3):
@@ -1639,6 +1677,21 @@ func _ao_comecar_noite(_dia_atual:int,lua_de_sangue:bool):
 		notificar("Lua de Sangue: o Lobisomem Negro uiva às portas e o Vampiro Alado voa à volta das defesas!")
 	tocar("trombeta")
 	spawner.iniciar_noite(ciclo_dn.config,inimigos.size())
+	if distancia_fora_das_muralhas() > 0.0:
+		emboscar_vigia()
+
+# O Vigia ficou fora das muralhas ao cair a noite: inimigos nascem em círculo à sua volta.
+func emboscar_vigia() -> void:
+	var arq:Resource = WaveSpawnerScript.arquetipo(StringName(gate_cfg.emboscada_arquetipo))
+	if arq == null:
+		return
+	notificar("Emboscada! Corra para as muralhas!")
+	for i in gate_cfg.emboscada_inimigos:
+		var angulo:float = TAU*float(i)/float(gate_cfg.emboscada_inimigos)+randf()*0.5
+		var q:Vector3 = jogador.position+Vector3(cos(angulo),0,sin(angulo))*gate_cfg.emboscada_distancia
+		var a = criar_inimigo(arq,randi()%4)
+		a.emboscada = true
+		mover(a,terra.pe(q),0.0)
 
 func _ao_fim_da_noite(_dia_atual:int):
 	if dia==13 or (dia==12 and randf()>=.4):

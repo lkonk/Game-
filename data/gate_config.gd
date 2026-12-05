@@ -40,3 +40,16 @@ extends Resource
 @export var slots_por_portao:int = 6
 @export var slot_espaco:float = 1.7
 @export var slot_distancia:float = 1.9
+
+## Colheita de risco: fora das muralhas o rendimento sobe; na floresta profunda sobe mais e há ervas raras.
+@export var colheita_mult_fora:float = 2.0
+@export var colheita_mult_funda:float = 3.0
+@export var floresta_funda_distancia:float = 30.0
+@export var erva_chance_fora:float = 0.15
+@export var erva_chance_funda:float = 0.5
+## Emboscada: se o Vigia estiver fora das muralhas quando a noite cai, nascem inimigos junto dele.
+@export var emboscada_inimigos:int = 3
+@export var emboscada_arquetipo:String = "rastejador"
+@export var emboscada_distancia:float = 12.0
+## Ervas no tratamento: a erva reforça a cura e rende um segundo antídoto.
+@export var erva_cura_extra:int = 25
