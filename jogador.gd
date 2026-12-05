@@ -1,6 +1,6 @@
 # jogador.gd
 # O Vigia de Oakhaven: simulação (movimento, vigor, golpe, dano) do protagonista. Toda a animação e
-# o desenho vêm do rig partilhado em rig_2_5d.gd; aqui só se dão ordens ao rig e se ouvem os seus
+# o desenho vêm do rig 3D partilhado em rig_3d.gd; aqui só se dão ordens ao rig e se ouvem os seus
 # eventos. Contratos de sinais:
 #   golpe, hit_window_opened : a lâmina entra na janela de dano (o game_manager aplica o golpe)
 #   animation_finished(nome) : terminou attack ou hurt
@@ -8,7 +8,7 @@
 #   passo(pedra)             : um pé assentou no chão
 extends CharacterBody3D
 
-const Rig = preload("res://rig_2_5d.gd")
+const Rig = preload("res://rig_3d.gd")
 const PlayerStates = preload("res://entities/player/player_states.gd")
 
 signal golpe
@@ -131,11 +131,7 @@ func _ready():
 func definir_nivel(n:int):
 	nivel = clampi(n,0,3)
 	EventBus.armor_level_changed.emit(nivel)
-	var tons = [Color(0.96,0.94,0.92),Color(0.98,0.93,0.9),Color(1.0,0.9,0.86),Color(1.0,0.84,0.8)]
-	var corpo:MeshInstance3D = rig.get_meta("corpo")
-	var mat = corpo.material_override as ShaderMaterial
-	if mat:
-		mat.set_shader_parameter("tinta",tons[nivel])
+	Rig.definir_brilho(rig,nivel)
 
 func apontar(q:Vector3):
 	var d = Vector3(q.x-position.x,0,q.z-position.z).normalized()

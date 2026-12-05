@@ -6,7 +6,7 @@ extends Node3D
 
 const Mundo = preload("res://terreno_voxel.gd")
 const Heroi = preload("res://jogador.gd")
-const Rig = preload("res://rig_2_5d.gd")
+const Rig = preload("res://rig_3d.gd")
 const Interface = preload("res://ui/interface_gotica.gd")
 const AtorScript = preload("res://entities/ator.gd")
 const EnemyStates = preload("res://entities/enemies/enemy_states.gd")
@@ -23,7 +23,7 @@ const CUSTO_NIVEL = [8,16,28]
 const MAX_AGUA = 5
 const VENTO_HZ = 22050.0
 
-# Moradores da Vila Baixa: uma folha por morador (variante = índice em VISUAIS["Aldeão"]).
+# Moradores da Vila Baixa: um modelo por morador (variante = índice em VISUAIS["Aldeão"]).
 const NUMERO_MORADORES = 8
 const ALTURA_MORADORES = [1.74,1.2,1.68,1.78,1.76,1.72,1.66,1.3]
 const RECUO_GOLPE = 1.6
@@ -275,7 +275,7 @@ func _ready():
 # ---------------------------------------------------------------------------
 
 # Cria um personagem com o rig 2.5D partilhado (sombra + corpo deformável + espada opcional)
-# e estado de animação próprio. A variante escolhe a folha (e a espada, nos defensores).
+# e estado de animação próprio. A variante escolhe o modelo (e a espada, nos defensores).
 # "s" é a raiz do rig, assente nos pés.
 func ator(tipo:String,p:Vector3,h:float,pv:int,variante:=-1,vel_ref:=2.6) -> AtorScript:
 	var v:int = variante
@@ -298,7 +298,7 @@ func ator(tipo:String,p:Vector3,h:float,pv:int,variante:=-1,vel_ref:=2.6) -> Ato
 	a.ctx = self
 	return a
 
-# Devolve o rig ao pool (ou liberta-o, no caso dos chefes, para largar a folha de sprites).
+# Devolve o rig ao pool (ou liberta-o, no caso dos chefes, para largar o modelo em cache).
 func liberar_ator(a) -> void:
 	if a.s == null:
 		return
@@ -664,9 +664,9 @@ func sair_arena():
 		liberar_ator(a)
 	chefes.clear()
 	if havia_chefe:
-		Rig.liberar_folha("IMG_2529")
+		Rig.liberar_folha(Rig.nome_folha("Vampiro",0))
 
-# Liberta a folha de um chefe quando nenhum ator vivo a usa (poupa ~5 MB por folha).
+# Liberta o modelo de um chefe quando nenhum ator vivo o usa.
 func interagir_altar_cinzas():
 	tela("altar","Altar de Cinzas","Cinzas: %d   ·   Consagração %d/3" % [cinzas,jogador.nivel])
 	opcao("Descansar",descansar,"Restaura vida e vigor, alivia a peste e guarda o progresso. De dia gasta algum tempo.")
@@ -1763,7 +1763,7 @@ func limpar_estado():
 	pool.esvaziar()
 	for g in portoes_estado:
 		g.limpar_slots()
-	for nome in ["IMG_2529","IMG_2530"]:
+	for nome in Rig.MODELOS.get("Vampiro",[]):
 		Rig.liberar_folha(nome)
 	parar_audio()
 
