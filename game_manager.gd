@@ -7,7 +7,7 @@ extends Node3D
 const Mundo = preload("res://terreno_voxel.gd")
 const Heroi = preload("res://jogador.gd")
 const Rig = preload("res://rig_2_5d.gd")
-const Interface = preload("res://interface_gotica.gd")
+const Interface = preload("res://ui/interface_gotica.gd")
 const AtorScript = preload("res://entities/ator.gd")
 const EnemyStates = preload("res://entities/enemies/enemy_states.gd")
 const EnemyAIDirectorScript = preload("res://ai/enemy_ai_director.gd")
@@ -187,45 +187,6 @@ var fator_sangue = 0.0
 var mistura_noite = 0.0
 var paleta_clara = {}
 var paleta_escura = {}
-var mapa: Control
-
-class Mapa extends Control:
-	var jogo
-	var tamanho = 110.0
-
-	func _draw():
-		draw_rect(Rect2(0,0,tamanho,tamanho),Color(0.03,0.028,0.024,0.86))
-		draw_rect(Rect2(1,1,tamanho-2,tamanho-2),Color(0.55,0.45,0.28,0.9),false,1.5)
-		draw_rect(Rect2(4,4,tamanho-8,tamanho-8),Color(0.55,0.45,0.28,0.35),false,1.0)
-		var p:Vector3 = jogo.jogador.position
-		var centro = Vector2(tamanho*0.5,tamanho*0.5)
-		var s = (tamanho*0.445)/(Mundo.R[0]+maxf(absf(p.x),absf(p.z))+3)
-		var origem = centro-Vector2(p.x,p.z)*s
-		for i in 3:
-			var r:float = Mundo.R[i]*s
-			var cor = Color(0.8,0.68,0.45,0.85)
-			if i<jogo.terra.setor:
-				cor = Color(0.6,0.16,0.12,0.9)
-			draw_rect(Rect2(origem-Vector2.ONE*r,Vector2.ONE*r*2),cor,false)
-		for tipo in ["teleporte","altar_cinzas"]:
-			for item in jogo.terra.interativos.get(tipo,[]):
-				var q:Vector3 = item.p
-				var cor_ponto = Color("#d2141e")
-				if tipo=="altar_cinzas":
-					cor_ponto = Color("#ff9a3a")
-				draw_circle(origem+Vector2(q.x,q.z)*s,1.8,cor_ponto)
-		for a in jogo.moradores:
-			if a.pv>0:
-				draw_circle(origem+Vector2(a.p.x,a.p.z)*s,1.5,Color.AQUAMARINE)
-		for e in jogo.inimigos:
-			draw_circle(origem+Vector2(e.p.x,e.p.z)*s,2,Color.TOMATO)
-		for e in jogo.chefes:
-			draw_circle(origem+Vector2(e.p.x,e.p.z)*s,3,Color.MEDIUM_PURPLE)
-		for e in jogo.guardas:
-			if not e.morto:
-				draw_circle(origem+Vector2(e.p.x,e.p.z)*s,1.8,Color.CORNFLOWER_BLUE)
-		draw_line(centro,centro+Vector2(-sin(jogo.jogador.orbita),-cos(jogo.jogador.orbita))*9,Color.GOLD,2)
-		draw_circle(centro,2,Color.WHITE)
 
 func achar(nome:String,tipo:String,script:Script=null)->Node:
 	var n = find_child(nome,true,false)
@@ -450,6 +411,7 @@ func brasas_tick(dt:float):
 		b.n.position = b.p+Vector3.UP*flutua
 		if distancia<0.8:
 			cinzas += b.valor
+			EventBus.floating_text.emit(jogador.position+Vector3.UP*2.2,"+%d" % b.valor,Color("#ff9a3a"))
 			pool.devolver(&"brasa",b.n)
 			brasas.erase(b)
 			tocar("pedra")
@@ -539,18 +501,9 @@ func interface_jogo():
 	acoes = ui.acoes
 	contexto = ui.contexto
 	pular = ui.pular
-	mapa = ui.mapa
 	contexto.pressed.connect(interagir)
 	pular.pressed.connect(anoitecer)
 	joystick(Vector2.ZERO)
-
-func criar_mapa(tamanho:float)->Control:
-	var m = Mapa.new()
-	m.jogo = self
-	m.tamanho = tamanho
-	m.clip_contents = true
-	m.custom_minimum_size = Vector2(tamanho,tamanho)
-	return m
 
 # Menu principal (depois do ecrã-título).
 func menu_principal():
@@ -588,6 +541,7 @@ func iniciar():
 	recrutar(2,1)
 	fechar()
 	clima()
+	emitir_estado_ui()
 	salvar()
 
 func joystick(v:Vector2):
@@ -648,7 +602,7 @@ func orbitar_menu():
 	cam.look_at(Vector3(0,9,0))
 
 func notificar(t:String):
-	ui.notificar(t)
+	EventBus.notification.emit(t)
 
 # ---------------------------------------------------------------------------
 # Zonas de interação (teleporte, altar de cinzas, forja, botica, poço)
@@ -700,7 +654,7 @@ func viajar_arena():
 		a.estado_base = &"arena"
 		a.maquina = EnemyStates.criar_maquina(a)
 		chefes.append(a)
-		ui.anunciar("VAMPIRO ALADO",Color("#c0302a"),3.0)
+		EventBus.announcement.emit("VAMPIRO ALADO",Color("#c0302a"),3.0)
 	fechar()
 	terra.atualizar(jogador.position,cam)
 
@@ -736,7 +690,7 @@ func descansar():
 		ciclo_dn.consumir(25.0)
 	tocar("sino")
 	fechar()
-	ui.anunciar("CHAMA RESTAURADA")
+	EventBus.announcement.emit("CHAMA RESTAURADA",Color("#e2c27a"),3.0)
 	if salvar():
 		notificar("Progresso guardado.")
 
@@ -843,29 +797,113 @@ func perto_portao()->int:
 			return i
 	return -1
 
+# Emite as mudanças para o HUD (que só reage a EventBus). Chamado a ~4 Hz e em eventos pontuais.
 func atualizar_hud():
-	var fase = "Dia"
-	if noite:
-		fase = "Noite"
-	if dia==13:
-		fase = "Lua de Sangue"
-	var setor = mini(2,terra.setor)
-	ui.atualizar()
+	var anterior:int = gate
 	gate = perto_portao()
-	contexto.hide()
+	if gate != anterior:
+		EventBus.gate_focus_changed.emit(gate,gate >= 0)
+	var texto:String = ""
+	var acao:StringName = &""
 	acao_contexto = ""
 	if gate>=0:
-		contexto.text = "◆  Defesas do portão"
+		texto = "◆  Defesas do portão"
 		acao_contexto = "portao"
-		contexto.show()
+		acao = &"portao"
 	var tipo:String = zona_atual.get("tipo","")
 	var textos = {"teleporte":"Usar teleporte","altar_cinzas":"Descansar no altar",
 		"forja":"Usar forja","posto_medico":"Entrar na enfermaria","poco":"Usar o poço"}
 	if textos.has(tipo):
-		contexto.text = "◆  "+textos[tipo]
+		texto = "◆  "+textos[tipo]
 		acao_contexto = tipo
-		contexto.show()
-	mapa.queue_redraw()
+		acao = StringName(tipo)
+	if texto != prompt_emitido:
+		prompt_emitido = texto
+		EventBus.interaction_prompt.emit(texto,acao)
+	emitir_chefe()
+	EventBus.minimap_updated.emit(instantaneo_mapa())
+
+var prompt_emitido:String = "?"
+var chefe_emitido:String = "?"
+
+# Barra de chefe: o chefe vivo mais próximo (a menos de 45 m) ou nenhum.
+func emitir_chefe() -> void:
+	var chefe = null
+	var melhor:float = 45.0*45.0
+	var candidatos:Array = chefes.duplicate()
+	for e in inimigos:
+		if e.arq.is_boss:
+			candidatos.append(e)
+	for e in candidatos:
+		var d:float = e.p.distance_squared_to(jogador.position)
+		if d<melhor and not e.morto:
+			melhor = d
+			chefe = e
+	if chefe == null:
+		if chefe_emitido != "":
+			chefe_emitido = ""
+			EventBus.boss_changed.emit(false,"",0,1)
+		return
+	var nomes = {"Lobisomem":"Lobisomem Negro","Vampiro":"Vampiro Alado"}
+	var nome:String = nomes.get(chefe.tipo,chefe.tipo)
+	chefe_emitido = nome
+	EventBus.boss_changed.emit(true,nome,chefe.pv,chefe.pv_max)
+
+func pontos_de(lista:Array) -> PackedVector2Array:
+	var r:PackedVector2Array = PackedVector2Array()
+	for a in lista:
+		r.append(Vector2(a.p.x,a.p.z))
+	return r
+
+# Instantâneo para o Minimapa (posições em 2D, já recolhidas).
+func instantaneo_mapa() -> Dictionary:
+	var vivos:Array = moradores.filter(func(a): return a.pv>0)
+	var defensores:Array = guardas.filter(func(a): return not a.morto)
+	var tele:PackedVector2Array = PackedVector2Array()
+	for item in terra.interativos.get("teleporte",[]):
+		tele.append(Vector2(item.p.x,item.p.z))
+	var altares:PackedVector2Array = PackedVector2Array()
+	for item in terra.interativos.get("altar_cinzas",[]):
+		altares.append(Vector2(item.p.x,item.p.z))
+	var raios:Array = []
+	for i in 3:
+		raios.append(Mundo.R[i])
+	return {"jogador":jogador.position,"orbita":jogador.orbita,"setor":terra.setor,"raios":raios,
+		"moradores":pontos_de(vivos),"inimigos":pontos_de(inimigos),"chefes":pontos_de(chefes),
+		"defensores":pontos_de(defensores),"teleportes":tele,"altares":altares}
+
+# Estado dos portões para a faixa do HUD: [hp, hp_max, corrupção 0..1, barricada, bits de melhorias].
+func estados_portoes_ui() -> Array:
+	var r:Array = []
+	for g in portoes_estado:
+		var bits:int = 0
+		if g.espinhos:
+			bits |= 2
+		if g.trave:
+			bits |= 4
+		if g.braseiro:
+			bits |= 8
+		r.append([g.hp,g.hp_max,g.cinza/maxf(gate_cfg.corrupcao_max,0.001),g.barricada,bits])
+	return r
+
+# Reenvia todo o estado ao HUD (início de jogo, carregamento, reinício de anel).
+func emitir_estado_ui() -> void:
+	vida = vida
+	EventBus.player_vigor_changed.emit(jogador.vigor)
+	EventBus.plague_changed.emit(peste)
+	EventBus.equipment_changed.emit(&"espada",jogador.espada)
+	EventBus.equipment_changed.emit(&"armadura",jogador.armadura)
+	EventBus.equipment_changed.emit(&"runa",jogador.runa)
+	for par in [[&"madeira",madeira],[&"pedra",pedra],[&"ervas",ervas],[&"cinzas",cinzas],
+			[&"antidotos",antidotos],[&"agua",agua]]:
+		EventBus.resource_changed.emit(par[0],par[1],0)
+	EventBus.gates_reset.emit(estados_portoes_ui())
+	EventBus.ring_changed.emit(mini(2,terra.setor))
+	EventBus.phase_changed.emit(estado_jogo.phase,dia)
+	prompt_emitido = "?"
+	chefe_emitido = "?"
+	gate = -2
+	atualizar_hud()
 
 func interagir():
 	match acao_contexto:
@@ -893,6 +931,7 @@ func comprar(item:String,m:int,p:int):
 		notificar("Melhoria máxima.")
 		return
 	jogador.set(chave,jogador.get(chave)+1)
+	EventBus.equipment_changed.emit(StringName(chave),jogador.get(chave))
 	if item=="Armadura":
 		vida += 25
 	jogador.lanterna.omni_range = 4.5+jogador.runa*1.5
@@ -1224,6 +1263,7 @@ func dano_portao(a) -> void:
 
 func romper_anel() -> void:
 	terra.romper()
+	EventBus.ring_changed.emit(mini(2,terra.setor))
 	for e in inimigos:
 		e.rota = PackedVector2Array()
 		e.passo = 0
@@ -1273,14 +1313,14 @@ func ferir(a,dano:int):
 			teresa_derrotada = true
 			vida = vida_maxima()
 			tocar("sino")
-			ui.anunciar("INIMIGO ABATIDO")
+			EventBus.announcement.emit("INIMIGO ABATIDO",Color("#e2c27a"),3.0)
 			notificar("O Vampiro Alado desfaz-se em cinzas. +%d cinzas." % recompensa(a))
 		else:
 			inimigos.erase(a)
 			diretor.remover(a)
 			spawner.inimigo_morreu(a.id)
 			if a.arq.is_boss:
-				ui.anunciar("INIMIGO ABATIDO")
+				EventBus.announcement.emit("INIMIGO ABATIDO",Color("#e2c27a"),3.0)
 				notificar("%s tombou! +%d cinzas." % [a.tipo,recompensa(a)])
 				if a.arq.is_flanker:
 					teresa_derrotada = true
@@ -1310,8 +1350,14 @@ func golpear():
 		tocar("impacto")
 	else:
 		match terra.colher(jogador.position+jogador.rumo*.7):
-			1: madeira += maxi(1,roundi(3.0*ciclo_dn.config.resource_yield_mult))
-			2: pedra += maxi(1,roundi(2.0*ciclo_dn.config.resource_yield_mult))
+			1:
+				var ganho_madeira:int = maxi(1,roundi(3.0*ciclo_dn.config.resource_yield_mult))
+				madeira += ganho_madeira
+				EventBus.floating_text.emit(jogador.position+Vector3.UP*2.2,"+%d" % ganho_madeira,Color("#c9a26a"))
+			2:
+				var ganho_pedra:int = maxi(1,roundi(2.0*ciclo_dn.config.resource_yield_mult))
+				pedra += ganho_pedra
+				EventBus.floating_text.emit(jogador.position+Vector3.UP*2.2,"+%d" % ganho_pedra,Color("#a8a39a"))
 
 # Recuo claro ao ser atingido: empurra, interrompe o ataque em preparo e atordoa brevemente.
 func empurrar(a,direcao:Vector3):
@@ -1582,14 +1628,14 @@ func _ao_mudar_fase(_fase:int,_dia:int):
 		clima()
 
 func _ao_comecar_crepusculo(_dia_atual:int):
-	ui.anunciar("O CREPÚSCULO CHEGA",Color("#c9b98f"),2.5)
+	EventBus.announcement.emit("O CREPÚSCULO CHEGA",Color("#c9b98f"),2.5)
 	notificar("Volte para as muralhas antes que anoiteça.")
 
 func _ao_comecar_noite(_dia_atual:int,lua_de_sangue:bool):
 	tocar("sino")
-	ui.anunciar("A NOITE CAI",Color("#c9b98f"))
+	EventBus.announcement.emit("A NOITE CAI",Color("#c9b98f"),3.0)
 	if lua_de_sangue:
-		ui.anunciar("LUA DE SANGUE",Color("#c0302a"),3.5)
+		EventBus.announcement.emit("LUA DE SANGUE",Color("#c0302a"),3.5)
 		notificar("Lua de Sangue: o Lobisomem Negro uiva às portas e o Vampiro Alado voa à volta das defesas!")
 	tocar("trombeta")
 	spawner.iniciar_noite(ciclo_dn.config,inimigos.size())
@@ -1604,7 +1650,7 @@ func _ao_fim_da_noite(_dia_atual:int):
 			pedra += 1
 	vida = minf(vida_maxima(),vida+10)
 	ciclo_dn.iniciar_dia(dia+1)
-	ui.anunciar("AMANHECER  ·  DIA %d" % dia)
+	EventBus.announcement.emit("AMANHECER  ·  DIA %d" % dia,Color("#e2c27a"),3.0)
 	if salvar():
 		notificar("Progresso guardado.")
 
@@ -1626,7 +1672,7 @@ func finalizar(t:String):
 		cor = Color("#e2c27a")
 	elif t.begins_with("A Cidadela caiu"):
 		titulo = "A CIDADELA CAIU"
-	ui.anunciar(titulo,cor,3.2)
+	EventBus.announcement.emit(titulo,cor,3.2)
 	get_tree().create_timer(2.6).timeout.connect(opcoes_fim.bind(t))
 
 func opcoes_fim(t:String):
@@ -2138,3 +2184,4 @@ func continuar():
 	clima()
 	aplicar_iluminacao(0.0)
 	fechar()
+	emitir_estado_ui()

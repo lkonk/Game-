@@ -47,6 +47,7 @@ func iniciar_dia(dia:int) -> void:
 	if estado.phase != GameStateScript.Phase.DAY:
 		if not estado.try_set_phase(GameStateScript.Phase.DAY):
 			estado.reset(dia,GameStateScript.Phase.DAY)
+	_emitir_layout()
 	_emitir_progresso()
 
 ## Restaura o ciclo a partir de um save (dia e segundos restantes, de dia).
@@ -57,6 +58,7 @@ func restaurar(dia:int,segundos:float) -> void:
 	if restante <= config.dusk_duration:
 		fase = GameStateScript.Phase.DUSK
 	estado.reset(dia,fase)
+	_emitir_layout()
 	_emitir_progresso()
 
 func is_night() -> bool:
@@ -115,6 +117,14 @@ func _iniciar_noite() -> void:
 		alvo = GameStateScript.Phase.BLOOD_MOON_13
 	if estado.try_set_phase(alvo):
 		night_started.emit(estado.day,config.is_blood_moon)
+
+func _emitir_layout() -> void:
+	var total:float = config.day_duration+config.night_duration
+	if total <= 0.0:
+		return
+	var crepusculo:float = (config.day_duration-config.dusk_duration)/total
+	var noite:float = config.day_duration/total
+	EventBus.day_layout.emit(crepusculo,noite,config.is_blood_moon)
 
 func _emitir_progresso() -> void:
 	EventBus.time_progress.emit(progresso(),int(estado.phase),estado.day,restante)
