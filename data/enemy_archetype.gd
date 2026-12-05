@@ -5,7 +5,7 @@ extends Resource
 enum Prioridade { PORTAO, DEFENSOR, JOGADOR }
 
 @export var archetype_id:StringName = &"rastejador"
-## Nome da folha de sprites em jogador.gd/rig_2_5d.gd (VISUAIS) e altura em metros.
+## Tipo de personagem em rig_3d.gd (MODELOS) e altura em metros.
 @export var visual:String = "Rastejador"
 @export var height:float = 1.75
 @export var max_hp:int = 2

@@ -1,7 +1,7 @@
 # A Cinza de Oakhaven — Especificação Técnica (Godot 4 / Xogot)
 
 ## 1. Visão Geral & Direção de Arte
-- **Gênero:** Sobrevivência, Defesa de Base e Action RPG Isométrico 2.5D (HD-2D).
+- **Gênero:** Sobrevivência, Defesa de Base e Action RPG Isométrico 3D (low-poly estilizado).
 - **Ambientação:** Ano 1349, Peste Negra, Dark Fantasy e Horror Gótico extremo.
 - **Plataforma Alvo:** Mobile (iOS / Xogot e Android) a 60 FPS estáveis.
 - **Estilo Gráfico Híbrido (HD-2D):**
@@ -33,9 +33,9 @@ Modelos 3D gerados do zero por código em Blender (`ferramentas/modelos/gerar.py
 | `altar_cinzas.glb` | Altar com braseiro de brasas, velas e cinzas | 2,6 m | ~0,6k |
 | `pinheiro_morto.glb` | Pinheiro morto (orla da floresta) | 5,5 m | ~1,3k |
 - `res://texturas/` -> `chao_grama_floresta.jpeg`, `chao_lama_pedra.jpeg`, `chao_cidadela_gotica.jpeg` (aceita também `.png`).
-- `res://sprites/` -> folhas PNG com transparência, grade 4 x 2 (`hframes = 4`, `vframes = 2`) com 8 direções reais: linha 0 = S, SO, O, NO; linha 1 = N, NE, L, SE. Mapeamento na secção 5.
+- `res://personagens/` -> 17 personagens `.glb` rigados e animados (gerados em `ferramentas/modelos/personagens.py`). Tabela na secção 5.
 - `res://modelos/castelao.glb` -> castelo gótico (upload `20261202050327_eead7411-optimized.glb`, descompactado), no cume da Cidadela.
-- Scripts na raiz: `terreno_voxel.gd`, `jogador.gd`, `game_manager.gd`, `rig_2_5d.gd`.
+- Scripts na raiz: `terreno_voxel.gd`, `jogador.gd`, `game_manager.gd`, `rig_3d.gd`.
 - Arquitetura modular: `core/` (`event_bus.gd` autoload, `game_state.gd`, `day_night_cycle.gd`), `data/` (Resources: `DayConfig`, `EnemyArchetype`, `GateConfig` + `.tres` em `data/dias`, `data/inimigos`), `systems/` (`object_pool.gd`, `wave_spawner.gd`, `state_machine/`), `ai/enemy_ai_director.gd`, `base/portao_estado.gd` (HP, cinza, melhorias e pontos de cerco por portão), `entities/` (estados do jogador e dos inimigos) e `ui/` (componentes reativos). Referências a scripts por `preload`.
 
 ## 4. Regras Obrigatórias de Código (GDScript)
@@ -45,61 +45,44 @@ Modelos 3D gerados do zero por código em Blender (`ferramentas/modelos/gerar.py
 4. **Materiais `.glb`:** os materiais `OK_*` (gerados em `ferramentas/modelos/`) mantêm o PBR próprio; qualquer outro `.glb` recebe `roughness = 0.92`, `metallic_specular = 0.08` e `albedo_color = Color(0.55, 0.53, 0.56)`.
 5. **Iluminação e Pós-Processamento:** `WorldEnvironment` com Fog escuro (`#141619`), Glow/Bloom suave (`0.45`), Tonemap ACES e `GPUParticles3D` de cinzas negras constantes. No Dia 13, ativar iluminação vermelha da Lua de Sangue. Pós-processamento em `CanvasLayer` + `ColorRect` (`MOUSE_FILTER_IGNORE`): vinheta, dessaturação fria, grão de cinzas e `blood_moon_factor`.
 6. **Terreno:** Relevo voxel escalonado em `MultiMeshInstance3D` (1 draw call por bioma) com textura triplanar (`uv1_triplanar`); construções posicionadas na `y_superficie` do bloco.
-7. **Memória (mobile):** recursos partilhados em cache estática (materiais do terreno, shaders, malhas, sons, cenas `.glb`); 1 `ShaderMaterial` por folha de sprites com `instance uniform` por `Sprite3D`; texturas grandes não comprimidas são reduzidas ao carregar (terreno 1024 px, folhas 1200 px); folhas de chefes libertadas quando deixam de ser usadas; reinício limpo com `queue_free()` antes de `reload_current_scene()`.
+7. **Memória (mobile):** recursos partilhados em cache estática (materiais do terreno, shaders, malhas, sons, cenas `.glb`); personagens `.glb` em cache com `AnimationPlayer` em modo manual e efeitos por `instance uniform`; texturas grandes não comprimidas são reduzidas ao carregar (terreno 1024 px); modelos de chefes libertados quando deixam de ser usados; reinício limpo com `queue_free()` antes de `reload_current_scene()`.
 8. **Nomes de ficheiros:** os scripts aceitam os nomes do projeto e também os uploads originais (`IMG_2474–2476.jpeg`, `IMG_2484–2489.jpeg`, `2026120204…-compressed.glb`).
-9. **Iluminação:** dia nublado legível (sol ~0.85, ambiente ~0.45, névoa aberta) com transição progressiva para a noite; lanterna quente do Vigia e tochas, forja e teleportes guiam o jogador à noite. Sprites têm luz mínima própria (nunca silhueta). Muralhas, pilares e degraus usam pedra gótica `#3a383c` (roughness 0.92). Cores das peças em sRGB (`vertex_color_is_srgb`).
+9. **Iluminação:** dia nublado legível (sol ~0.85, ambiente ~0.45, névoa aberta) com transição progressiva para a noite; lanterna quente do Vigia e tochas, forja e teleportes guiam o jogador à noite. Personagens têm sombra de contacto própria (nunca flutuam). Muralhas, pilares e degraus usam pedra gótica `#3a383c` (roughness 0.92). Cores das peças em sRGB (`vertex_color_is_srgb`).
 10. **Balanceamento:** valores base suaves nas Noites 1–4 (vida, dano, velocidade e nº de inimigos reduzidos) e curva de ~11%/dia depois; ataques inimigos telegrafados (0,45 s) com recarga; golpe do Vigia com flash vermelho, recuo e atordoamento curto.
-11. **Animação do Vigia:** folha `personagens_dark_fantasy.jpeg` (upload `IMG_2485.jpeg`), linha = nível da armadura; idle com respiração/guarda, passada com cadência pela velocidade, golpe em 3 fases (preparo, estocada com impulso, recuperação) e `flip_h` pelo movimento no ecrã.
+11. **Animação do Vigia:** modelo `personagens/vigia.glb`; o nível da armadura acende brasa nos materiais de metal (`Rig.definir_brilho`); passada com cadência pela velocidade, golpe com investida e capa com física secundária.
 12. **Sem aspeto voxel:** terreno contínuo (malha suave por blocos, colisão `HeightMapShape3D` suave) com mistura de relva queimada, lama, lajes góticas e rocha cinzenta nas encostas num único `ShaderMaterial`; rochas orgânicas em vez de cubos.
-13. **Animação:** todos os personagens usam o mesmo pipeline (`idle`, `move`, `run`, `attack`, `hurt`, `dead`) com direção de 8 vias com histerese e deformação no shader (respiração, passada, estocada, recuo, queda e dissolução). As espadas são `Sprite3D` filhos que seguem a mão, a direção e o arco do golpe.
+13. **Animação:** todos os personagens usam o mesmo pipeline (`idle`, `move`, `run`, `attack`, `hurt`, `dead`) em esqueletos 3D, com viragem suave, mistura entre clipes, clarão de dano e morte a arder. As armas fazem parte da malha e seguem o osso da mão.
 
-## 5. Mapeamento das folhas de `res://sprites/`
-| Ficheiro | Personagem | Uso no jogo |
+## 5. Personagens 3D (`res://personagens/`)
+| Modelo | Personagem | Uso no jogo |
 |---|---|---|
-| `IMG_2535.png` | Cavaleiro de armadura escura com espinhos e manto de pele | Vigia (protagonista) |
-| `IMG_2562.png` | Espada escura com veios vermelhos e gema no pomo | Espada do Vigia |
-| `IMG_2552.png` | Soldado com cota de malha cinzenta e ombreira | Defensor aliado (variante 0) |
-| `IMG_2550.png` | Capitão loiro com sobreveste vermelha e emblema dourado | Defensor aliado (variante 1) |
-| `IMG_2566.png` | Espada de aço envelhecido com entalhes | Espada do soldado |
-| `IMG_2565.png` | Espada com guarda curva e punho azul entrançado | Espada do capitão |
-| `IMG_2541.png` | Jovem de colete escuro, camisa castanha e medalhão | Morador 0 |
-| `IMG_2540.png` | Criança com lenço, vestido escuro e avental claro | Morador 1 |
-| `IMG_2544.png` | Mulher de touca clara, vestido castanho e avental bege | Morador 2 |
-| `IMG_2545.png` | Homem de manto castanho comprido | Morador 3 |
-| `IMG_2548.png` | Homem barbudo de gorro claro e túnica com bolsa | Morador 4 |
-| `IMG_2551.png` | Jovem de colete acolchoado e túnica castanha | Morador 5 |
-| `IMG_2555.png` | Mulher de trança escura e avental listado | Morador 6 |
-| `IMG_2556.png` | Menina de vestido castanho simples | Morador 7 |
-| `IMG_2549.png` | Mulher de touca e avental (variante) | Reserva de morador |
-| `IMG_2536.png` | Criatura encapuzada escura com garras | Rastejador (variante 0) |
-| `IMG_2537.png` | Criatura cadavérica cinzenta com fumo na cabeça | Rastejador (variante 1) |
-| `IMG_2534.png` | Figura feminina pálida de trapos com fumo | Xamã (variante 0) |
-| `IMG_2538.png` | Encapuzado de máscara de corvo e manto vermelho | Xamã (variante 1) |
-| `IMG_2539.png` | Humanoide ressequido com marcas rúnicas e cinto de caveiras | Bruto |
-| `IMG_2533.png` | Figura de casaco longo, máscara e garras flutuantes | Elite (Bruto a partir do Dia 9) |
-| `IMG_2530.png` | Lobisomem negro | Chefe do Dia 13 nas muralhas |
-| `IMG_2529.png` | Humanoide alado acinzentado com garras | Chefe do Dia 13 na Arena Secreta |
+| `vigia.glb` | Cavaleiro de armadura escura com espinhos, capa e espada | Vigia (protagonista) |
+| `guarda.glb` / `capitao.glb` | Soldado de cota de malha / capitão de sobreveste vermelha | Defensores (variantes 0 e 1) |
+| `aldeao_*.glb` | Homens, mulheres, jovem e menina da vila | Moradores (variantes 0–7) |
+| `espectro.glb` / `carnical.glb` | Encapuzado de garras / criatura cadavérica | Rastejador |
+| `bruxa.glb` / `medico_peste.glb` | Figura pálida de trapos / máscara de corvo e manto vermelho | Xamã |
+| `bruto.glb` | Humanoide ressequido de grande porte | Bruto |
+| `elite.glb` | Figura de casaco longo e máscara | Elite |
+| `lobisomem.glb` | Lobisomem negro com cauda | Chefe do Dia 13 nas muralhas |
+| `vampiro.glb` | Humanoide alado acinzentado | Chefe do Dia 13 na Arena Secreta |
 
-## 6. Rig 2.5D partilhado (`rig_2_5d.gd`)
-Especificação completa e adaptação ao 3D em `docs/PERSONAGENS_2_5D.md`. Desde esta versão o rig vive em `rig_2_5d.gd` e `jogador.gd` só tem a simulação do Vigia; acrescentam-se física secundária da capa (mola), troca de peso no idle, sombra de contacto reativa, eventos do rig e morte com assentamento.
-Todas as classes (Vigia, defensores, moradores, inimigos e chefes) usam o mesmo modelo de rig, criado por `criar_rig()` e animado por `animar()`:
+Regenerar: `python3 ferramentas/modelos/texturas.py <tex>` seguido de `python3 ferramentas/modelos/personagens.py <tex> personagens [nomes] [--previa dir]` (Blender via `pip install bpy`).
+
+## 6. Rig 3D partilhado (`rig_3d.gd`)
+Especificação completa em `docs/PERSONAGENS_3D.md`. `rig_3d.gd` só trata da apresentação; `jogador.gd` e `game_manager.gd` só têm a simulação e falam com o rig pela mesma API de sempre (`criar_rig`, `novo_estado`, `iniciar_acao`, `animar`, `coletar_eventos`, `em_acao`, `pes_no_terreno`, `reiniciar_rig`).
 
 ```
-Rig (Node3D nos pés, assente no chão)
- ├─ Sombra : sombra de contacto (camada de chão, partilhada)
- ├─ Corpo  : quad subdividido 3 x 11 vértices (malha partilhada) deformado por "ossos" com pesos de altura
- │           pés · joelhos · pelve · peito · coluna/ombros · cabeça · bainha da roupa
- └─ Espada : camada de equipamento com folha própria de 8 direções, presa à mão por IK de 2 ossos
+Rig (Node3D nos pés, assente no chão, roda para o rumo)
+ ├─ Modelo : instância do .glb (Skeleton3D + malha + AnimationPlayer em modo manual), escalado à altura pedida
+ └─ Sombra : sombra de contacto (quad com gradiente, partilhado)
 ```
 
-- **Deformação com pesos:** a pelve sobe e desce dobrando as pernas (os pés ficam fixos), a coluna curva-se até aos ombros, o peito respira, a cabeça acena e a bainha ondula; nada roda como um retângulo rígido.
-- **Falsa paralaxe de viragem:** um ângulo contínuo persegue o rumo (12 rad/s); a folha muda pelo ângulo do controlador com histerese, a cabeça antecipa a volta, o tronco segue a meio e há escorço horizontal durante a viragem.
-- **Ordem de desenho dinâmica:** a espada desloca-se em Z local para a frente ou para trás do torso conforme o lado da mão e a fase do golpe.
-- **IK:** pés pela altura real do chão em cada lado (raycast no Vigia, relevo nos NPC), com a pelve a descer para o pé mais baixo; braço da espada com IK analítico de 2 ossos (ombro, cotovelo, mão).
-- **Sem deslizar:** a fase da passada avança pela distância percorrida (um passo a cada 0,55 h a andar, 0,8 h a correr).
-- **Espadas presas à mão:** cada folha armada (`IMG_2535`, `IMG_2552`, `IMG_2550`) tem âncoras da mão direita medidas por direção (`ANCORAS_MAO`, técnica dos `*_anchors.json` do pacote SovDigital); a âncora passa pela mesma deformação do corpo (`ponto_deformado`), por isso a espada segue a pelve, a coluna, a viragem e a queda. Nas vistas O, NO e N a mão fica atrás do corpo.
-- **Efeitos portados do Free Godot Sprite Shaders (SovDigital, MIT-0):** rampa de dano branco-quente → laranja → brasa (`damage_flash_ramp`) e morte a arder em cinzas dos pés para cima com frente incandescente (`burn_away`), adaptados de `canvas_item` para `spatial`.
-- **Camadas por arte separada:** as folhas atuais são renders de corpo inteiro; pescoço, ombreiras e capa não vêm em camadas próprias, por isso são articulados por pesos dentro do Corpo. Folhas por partes podem ser acrescentadas como novas camadas filhas do Rig.
+- **Sem deslizar:** a velocidade de `move`/`run` segue a velocidade real pela passada (1,55 / 3,7 m/s a 1,8 m de altura); golpes, dano e morte esticam para a duração pedida pelo jogo.
+- **Eventos:** `hit_window_opened` (35 % do golpe), `animation_finished:<estado>` e `died`.
+- **IK pelo terreno:** altura do chão sob cada pé (relevo); a pelve desce para o pé mais baixo.
+- **Física secundária da capa:** mola amortecida nos ossos `capa1..3` (velocidade, aceleração, vento, impulso no dano).
+- **Efeitos:** clarão de dano e morte a arder com afundamento por `material_overlay` aditivo que só existe enquanto ativo.
+- **Desempenho (Mobile):** o `AnimationPlayer` só avança quando o jogo anima o ator; só o Vigia projeta sombras reais; rigs comuns voltam ao `ObjectPool`.
 
 ## 7. Mundo
 - Escadarias de pedra transitáveis nas muralhas dos anéis 2 e 3 (x = 10), com patamar e colisão em rampa de ~32°; `floor_max_angle` do Vigia a 50°.

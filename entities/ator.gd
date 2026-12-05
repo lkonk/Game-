@@ -1,5 +1,5 @@
 ## Ator: dados de simulação de qualquer personagem móvel (inimigo, defensor, morador, chefe).
-## Um RefCounted simples (sem nó por ator); o desenho é o rig 2.5D "s" (rig_2_5d.gd), obtido do
+## Um RefCounted simples (sem nó por ator); o desenho é o rig 3D "s" (rig_3d.gd), obtido do
 ## ObjectPool e devolvido ao morrer. Os campos antes viviam em dicionários do game_manager.
 class_name Ator
 extends RefCounted

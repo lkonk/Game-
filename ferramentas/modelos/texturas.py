@@ -186,6 +186,55 @@ def casca(n=512, semente=51):
     return alb, rug, np.zeros((n, n)), normal_de(altura, 7.0)
 
 
+# --- Texturas neutras (cinzentas) para personagens: o gerador multiplica-as pela cor de cada peça ---
+
+def tecido_n(n=256, semente=61):
+    x = np.arange(n)
+    trama = (np.sin(x * np.pi / 2.0)[None, :] * 0.5 + 0.5) * 0.5 + (np.sin(x * np.pi / 2.0)[:, None] * 0.5 + 0.5) * 0.5
+    a = ruido(n, 1.3, semente)
+    b = ruido(n, 0.7, semente + 1)
+    tom = 0.72 + 0.12 * trama + 0.2 * (a - 0.5) + 0.08 * (b - 0.5)
+    sujo = np.clip((ruido(n, 1.5, semente + 2) - 0.55) * 2.0, 0, 1)
+    tom *= 1 - 0.3 * sujo
+    alb = np.repeat(tom[..., None], 3, -1)
+    return alb, np.clip(0.9 + 0.08 * b, 0, 1), np.zeros((n, n)), normal_de(0.3 * trama + 0.4 * a, 2.0)
+
+
+def couro_n(n=256, semente=71):
+    a = ruido(n, 1.1, semente)
+    poro = ruido(n, 0.4, semente + 1)
+    vinco = np.clip(1 - np.abs(ruido(n, 1.2, semente + 2) - 0.5) * 25, 0, 1)
+    tom = 0.7 + 0.25 * (a - 0.5) + 0.06 * (poro - 0.5) - 0.25 * vinco
+    alb = np.repeat(tom[..., None], 3, -1)
+    return alb, np.clip(0.6 + 0.25 * a, 0, 1), np.zeros((n, n)), normal_de(0.4 * a + 0.2 * poro - 0.3 * vinco, 2.5)
+
+
+def pele_n(n=256, semente=81):
+    a = ruido(n, 1.4, semente)
+    b = ruido(n, 0.6, semente + 1)
+    tom = 0.78 + 0.16 * (a - 0.5) + 0.06 * (b - 0.5)
+    alb = np.repeat(tom[..., None], 3, -1)
+    alb[..., 0] *= 1.0 + 0.06 * (a - 0.5)
+    return alb, np.clip(0.62 + 0.15 * b, 0, 1), np.zeros((n, n)), normal_de(0.2 * a + 0.2 * b, 1.5)
+
+
+def pelo_n(n=256, semente=91):
+    fio = ruido(n, 1.0, semente, aniso=(1.0, 16.0))
+    tufo = ruido(n, 1.4, semente + 1)
+    tom = 0.45 + 0.5 * fio * (0.7 + 0.3 * tufo)
+    alb = np.repeat(tom[..., None], 3, -1)
+    return alb, np.clip(0.85 + 0.1 * fio, 0, 1), np.zeros((n, n)), normal_de(fio * 1.2 + 0.3 * tufo, 6.0)
+
+
+def metal_n(n=256, semente=101):
+    a = ruido(n, 1.2, semente)
+    b = ruido(n, 0.6, semente + 1)
+    risco = np.clip(1 - np.abs(ruido(n, 1.0, semente + 2, aniso=(12.0, 1.0)) - 0.5) * 30, 0, 1)
+    tom = 0.8 + 0.18 * (a - 0.5) + 0.1 * risco
+    alb = np.repeat(tom[..., None], 3, -1)
+    return alb, np.clip(0.38 + 0.25 * b + 0.15 * a, 0, 1), np.full((n, n), 0.9), normal_de(0.3 * a + 0.2 * b + 0.2 * risco, 1.5)
+
+
 def guardar(pasta, nome, dados):
     alb, rug, met, nor = dados
     Image.fromarray((np.clip(alb, 0, 1) ** (1 / 1.0) * 255).astype(np.uint8)).save(os.path.join(pasta, f"{nome}_albedo.png"))
@@ -205,6 +254,11 @@ TEXTURAS = {
     "telha_madeira": lambda: telhas(512, 33, base=(0.30, 0.22, 0.15), linhas=10, colunas=12),
     "ferro": lambda: ferro(),
     "casca": lambda: casca(),
+    "tecido_n": lambda: tecido_n(),
+    "couro_n": lambda: couro_n(),
+    "pele_n": lambda: pele_n(),
+    "pelo_n": lambda: pelo_n(),
+    "metal_n": lambda: metal_n(),
 }
 
 if __name__ == "__main__":
