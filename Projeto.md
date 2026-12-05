@@ -22,7 +22,8 @@ Modelos 3D exclusivos gerados no Hunyuan 3D (`hy3d.tencent.ai`, ~37k–50k triâ
 - `res://texturas/` -> `chao_grama_floresta.jpeg`, `chao_lama_pedra.jpeg`, `chao_cidadela_gotica.jpeg` (aceita também `.png`).
 - `res://sprites/` -> folhas PNG com transparência, grade 4 x 2 (`hframes = 4`, `vframes = 2`) com 8 direções reais: linha 0 = S, SO, O, NO; linha 1 = N, NE, L, SE. Mapeamento na secção 5.
 - `res://modelos/castelao.glb` -> castelo gótico (upload `20261202050327_eead7411-optimized.glb`, descompactado), no cume da Cidadela.
-- Scripts na raiz: `terreno_voxel.gd`, `jogador.gd`, `game_manager.gd`.
+- Scripts na raiz: `terreno_voxel.gd`, `jogador.gd`, `game_manager.gd`, `rig_2_5d.gd`.
+- Arquitetura modular: `core/` (`event_bus.gd` autoload, `game_state.gd`, `day_night_cycle.gd`), `data/` (Resources: `DayConfig`, `EnemyArchetype`, `GateConfig` + `.tres` em `data/dias`, `data/inimigos`), `systems/` (`object_pool.gd`, `wave_spawner.gd`, `state_machine/`), `ai/enemy_ai_director.gd`, `base/portao_estado.gd` (HP, cinza, melhorias e pontos de cerco por portão), `entities/` (estados do jogador e dos inimigos) e `ui/` (componentes reativos). Referências a scripts por `preload`.
 
 ## 4. Regras Obrigatórias de Código (GDScript)
 1. **Colisão 3D Leve:** Nunca usar `create_trimesh_collision()` nos `.glb` (~50k triângulos). Cada construção recebe `StaticBody3D` + `CollisionShape3D` com `BoxShape3D` calculado pela AABB do modelo instanciado. `pinheiro_morto.glb` não tem colisão. Todo `MeshInstance3D` de modelo usa `visibility_range_end = 95.0`. Entidades usam `CharacterBody3D`.
@@ -66,7 +67,8 @@ Modelos 3D exclusivos gerados no Hunyuan 3D (`hy3d.tencent.ai`, ~37k–50k triâ
 | `IMG_2530.png` | Lobisomem negro | Chefe do Dia 13 nas muralhas |
 | `IMG_2529.png` | Humanoide alado acinzentado com garras | Chefe do Dia 13 na Arena Secreta |
 
-## 6. Rig 2.5D partilhado (`jogador.gd`)
+## 6. Rig 2.5D partilhado (`rig_2_5d.gd`)
+Especificação completa e adaptação ao 3D em `docs/PERSONAGENS_2_5D.md`. Desde esta versão o rig vive em `rig_2_5d.gd` e `jogador.gd` só tem a simulação do Vigia; acrescentam-se física secundária da capa (mola), troca de peso no idle, sombra de contacto reativa, eventos do rig e morte com assentamento.
 Todas as classes (Vigia, defensores, moradores, inimigos e chefes) usam o mesmo modelo de rig, criado por `criar_rig()` e animado por `animar()`:
 
 ```
@@ -92,7 +94,8 @@ Rig (Node3D nos pés, assente no chão)
 - Altares, teleportes e lampião fora das estradas; edifícios `.glb` assentes pela altura mínima da pegada.
 - Brasas de cinza recolhíveis caem dos inimigos e são atraídas pelo Vigia.
 
-## 8. Interface (`interface_gotica.gd`)
+## 8. Interface (`ui/interface_gotica.gd`)
+O HUD é reativo: nunca consulta o jogo em `_process`, só reage a sinais do `EventBus`. Componentes em `ui/`: `TimeDial` (relógio radial DIA/CREPÚSCULO/NOITE, carmesim na Lua de Sangue), `GateStatusStrip` (4 portões do anel: >60% íntegro, 25–60% danificado, <25% crítico a pulsar, cinza e melhorias), `ResourceDock` (madeira, pedra, ervas, cinzas, água com +/- flutuantes), `WorldFeedbackPool` (números de dano/colheita e barras de vida dos inimigos em Label3D/quad, em pool) e `Minimapa` (instantâneos de `minimap_updated`).
 Interface sóbria inspirada em Elden Ring, desenhada só com Controls e `_draw` (sem texturas), letras serifadas do sistema cor de osso e ouro velho:
 - **Ecrã-título** ("A CINZA DE OAKHAVEN", "Toque para começar") e **menu principal** (Continuar, Novo jogo, Sistema) com descrição de cada opção.
 - **HUD:** barras de vida, vigor e peste com atraso dourado ao perder valor; fase do dia e relógio; recursos; minimapa com moldura; muralha do distrito; contador de cinzas; cruz de equipamento (lanterna, armadura, espada, antídotos — tocar usa um antídoto); botões redondos de golpe e corrida; pedido de interação "◆" ao centro; barra de chefe (Lobisomem Negro, Vampiro Alado).
@@ -100,3 +103,10 @@ Interface sóbria inspirada em Elden Ring, desenhada só com Controls e `_draw` 
 - **Menu de pausa** (botão ☰ ou Esc/Tab): Equipamento, Inventário (usar antídoto), Estado, Mapa grande, Sistema (volume, sensibilidade, brilho, regressar ao título; guardado em `user://opcoes.cfg`).
 - O Altar de Cinzas funciona como um "local de graça": Descansar, Consagrar armadura, Passar o tempo.
 
+
+
+## 9. Mecânicas de risco-recompensa
+- **Colheita:** dentro das muralhas 1x; fora 2x; na floresta profunda (`floresta_funda_distancia`) 3x e ervas raras (`GateConfig`). Se o Vigia estiver fora ao cair a noite, nasce uma emboscada junto dele (`emboscada_*`).
+- **Ervas:** reforçam o tratamento (+cura) e rendem um segundo antídoto ao destilar.
+- **Portões:** reparar, reforçar, barricada, espinhos, braseiro, trave reforçada, purificar cinza (de dia) e defensores; a cinza corrompida reduz a eficácia da reparação seguinte.
+- **13ª noite (Lua de Sangue):** atmosfera carmesim, Lobisomem Negro (quebra-portões) e Vampiro Alado (flanqueador).

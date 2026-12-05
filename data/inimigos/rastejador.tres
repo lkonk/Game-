@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyArchetype" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/enemy_archetype.gd" id="1_arq"]
+
+[resource]
+script = ExtResource("1_arq")
+archetype_id = &"rastejador"
+visual = "Rastejador"
+height = 1.75
+max_hp = 2
+speed = 3.6
+damage = 3.0
+attack_interval = 2.2
+attack_range = 1.45
+windup = 0.45
+infection = 1.0
+gate_damage = 2
+target_priority = 2
+ash_corruption_power = 1.0
+reward = 1
+is_boss = false
+is_flanker = false
+rosnar = &"fera0"

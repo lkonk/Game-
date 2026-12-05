@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyArchetype" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/enemy_archetype.gd" id="1_arq"]
+
+[resource]
+script = ExtResource("1_arq")
+archetype_id = &"lobisomem"
+visual = "Lobisomem"
+height = 3.0
+max_hp = 34
+speed = 2.8
+damage = 12.0
+attack_interval = 2.4
+attack_range = 2.8
+windup = 0.45
+infection = 3.0
+gate_damage = 12
+target_priority = 0
+ash_corruption_power = 6.0
+reward = 10
+is_boss = true
+is_flanker = false
+rosnar = &"fera3"

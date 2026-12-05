@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyArchetype" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/enemy_archetype.gd" id="1_arq"]
+
+[resource]
+script = ExtResource("1_arq")
+archetype_id = &"vampiro"
+visual = "Vampiro"
+height = 2.9
+max_hp = 24
+speed = 3.4
+damage = 8.0
+attack_interval = 2.0
+attack_range = 2.4
+windup = 0.45
+infection = 6.0
+gate_damage = 0
+target_priority = 1
+ash_corruption_power = 0.0
+reward = 20
+is_boss = true
+is_flanker = true
+rosnar = &"fera2"

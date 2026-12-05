@@ -16,6 +16,12 @@ const COR_VIDA = Color("#9e1f1a")
 const COR_VIGOR = Color("#4f7a3a")
 const COR_PESTE = Color("#8a8f2a")
 const COR_FUNDO = Color(0.02,0.018,0.015,0.92)
+const IconeScript = preload("res://ui/icone_gotico.gd")
+const TimeDialScript = preload("res://ui/time_dial.gd")
+const GateStripScript = preload("res://ui/gate_status_strip.gd")
+const ResourceDockScript = preload("res://ui/resource_dock.gd")
+const MinimapaScript = preload("res://ui/minimapa.gd")
+const WorldFeedbackScript = preload("res://ui/world_feedback_pool.gd")
 const OPCOES = "user://opcoes.cfg"
 const FONTES_SERIFADAS = ["Cinzel","Trajan Pro","Cormorant Garamond","EB Garamond","Georgia","Times New Roman","Noto Serif","Liberation Serif","serif"]
 
@@ -34,10 +40,10 @@ var mapa: Control
 var barra_vida: BarraGotica
 var barra_vigor: BarraGotica
 var barra_peste: BarraGotica
-var rotulo_fase = Label.new()
-var rotulo_recursos = Label.new()
-var rotulo_cinzas = Label.new()
-var rotulo_muralha = Label.new()
+var mostrador_tempo: Control
+var faixa_portoes: Control
+var doca_recursos: Control
+var feedback_mundo: Node3D
 var slots = {}
 var caixa_chefe = VBoxContainer.new()
 var nome_chefe = Label.new()
@@ -110,70 +116,6 @@ class Ornamento extends Control:
 		var d = 5.0
 		draw_colored_polygon(PackedVector2Array([meio+Vector2(0,-d),meio+Vector2(d,0),meio+Vector2(0,d),meio+Vector2(-d,0)]),cor)
 
-# Ícones vetoriais simples a ouro velho (sem fontes de símbolos, que falham no mobile).
-class Icone extends Control:
-	var nome = ""
-	var cor = Color(0.89,0.76,0.48)
-
-	func _draw():
-		var c = size*0.5
-		var s = minf(size.x,size.y)*0.42
-		match nome:
-			"espada":
-				draw_line(c+Vector2(-s*0.8,s*0.8),c+Vector2(s*0.8,-s*0.8),cor,2.5)
-				draw_line(c+Vector2(-s*0.75,s*0.15),c+Vector2(-s*0.15,s*0.75),cor,2.5)
-				draw_circle(c+Vector2(-s*0.85,s*0.85),2.5,cor)
-			"armadura":
-				var pts = PackedVector2Array([c+Vector2(-s*0.7,-s*0.8),c+Vector2(s*0.7,-s*0.8),c+Vector2(s*0.6,s*0.2),c+Vector2(0,s*0.9),c+Vector2(-s*0.6,s*0.2),c+Vector2(-s*0.7,-s*0.8)])
-				draw_polyline(pts,cor,2.0)
-				draw_line(c+Vector2(0,-s*0.8),c+Vector2(0,s*0.8),cor,1.5)
-			"lanterna":
-				draw_rect(Rect2(c+Vector2(-s*0.4,-s*0.45),Vector2(s*0.8,s*1.1)),cor,false,2.0)
-				draw_line(c+Vector2(-s*0.25,-s*0.65),c+Vector2(s*0.25,-s*0.65),cor,2.0)
-				draw_circle(c+Vector2(0,s*0.1),s*0.22,Color(1.0,0.62,0.25))
-			"frasco":
-				draw_arc(c+Vector2(0,s*0.25),s*0.55,0,TAU,20,cor,2.0)
-				draw_rect(Rect2(c+Vector2(-s*0.18,-s*0.85),Vector2(s*0.36,s*0.6)),cor,false,2.0)
-				draw_circle(c+Vector2(0,s*0.3),s*0.35,Color(0.5,0.75,0.35,0.8))
-			"brasa":
-				draw_circle(c,s*0.95,Color(1.0,0.35,0.08,0.18))
-				draw_circle(c,s*0.6,Color(1.0,0.45,0.1,0.45))
-				draw_circle(c,s*0.32,Color(1.0,0.82,0.45))
-			"caveira":
-				draw_arc(c+Vector2(0,-s*0.1),s*0.6,0,TAU,20,cor,2.0)
-				draw_circle(c+Vector2(-s*0.22,-s*0.12),s*0.13,cor)
-				draw_circle(c+Vector2(s*0.22,-s*0.12),s*0.13,cor)
-				draw_line(c+Vector2(-s*0.3,s*0.55),c+Vector2(s*0.3,s*0.55),cor,2.0)
-			"pergaminho":
-				draw_rect(Rect2(c+Vector2(-s*0.55,-s*0.7),Vector2(s*1.1,s*1.4)),cor,false,2.0)
-				for k in 3:
-					var y = -s*0.35+k*s*0.35
-					draw_line(c+Vector2(-s*0.35,y),c+Vector2(s*0.35,y),cor,1.2)
-			"olho":
-				draw_arc(c,s*0.8,PI*1.15,PI*1.85,16,cor,2.0)
-				draw_arc(c,s*0.8,PI*0.15,PI*0.85,16,cor,2.0)
-				draw_circle(c,s*0.28,cor)
-			"mapa":
-				var pts = PackedVector2Array([c+Vector2(-s*0.8,-s*0.6),c+Vector2(-s*0.25,-s*0.8),c+Vector2(s*0.25,-s*0.6),c+Vector2(s*0.8,-s*0.8),c+Vector2(s*0.8,s*0.6),c+Vector2(s*0.25,s*0.8),c+Vector2(-s*0.25,s*0.6),c+Vector2(-s*0.8,s*0.8),c+Vector2(-s*0.8,-s*0.6)])
-				draw_polyline(pts,cor,2.0)
-				draw_line(c+Vector2(-s*0.25,-s*0.8),c+Vector2(-s*0.25,s*0.6),cor,1.2)
-				draw_line(c+Vector2(s*0.25,-s*0.6),c+Vector2(s*0.25,s*0.8),cor,1.2)
-			"engrenagem":
-				draw_arc(c,s*0.5,0,TAU,20,cor,2.0)
-				for k in 8:
-					var a = TAU*k/8
-					draw_line(c+Vector2(cos(a),sin(a))*s*0.55,c+Vector2(cos(a),sin(a))*s*0.85,cor,2.5)
-			"voltar":
-				draw_arc(c,s*0.6,PI*0.9,PI*2.3,20,cor,2.0)
-				draw_line(c+Vector2(-s*0.75,-s*0.05),c+Vector2(-s*0.6,s*0.3),cor,2.0)
-				draw_line(c+Vector2(-s*0.6,-s*0.1),c+Vector2(-s*0.25,s*0.05),cor,2.0)
-			"menu":
-				for k in 3:
-					var y = -s*0.5+k*s*0.5
-					draw_line(c+Vector2(-s*0.7,y),c+Vector2(s*0.7,y),cor,2.0)
-			_:
-				draw_circle(c,s*0.3,cor)
-
 # Faixa de anúncio ao centro: banda negra que esvanece nas pontas e texto serifado grande.
 class Faixa extends Control:
 	var texto = ""
@@ -222,7 +164,7 @@ func construir(j):
 	aviso.add_theme_constant_override("outline_size",6)
 	aviso.add_theme_color_override("font_outline_color",Color(0,0,0,0.85))
 	aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	posicionar(aviso,Vector2(0.5,0),Vector2(-230,58),Vector2(460,48))
+	posicionar(aviso,Vector2(0.5,0),Vector2(-230,168),Vector2(460,48))
 	aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud.add_child(aviso)
 	anuncio = Faixa.new()
@@ -232,6 +174,9 @@ func construir(j):
 	add_child(anuncio)
 	criar_camada_menu()
 	criar_ecra_titulo()
+	feedback_mundo = WorldFeedbackScript.new()
+	jogo.add_child(feedback_mundo)
+	ligar_eventos()
 
 func criar_tema():
 	fonte = SystemFont.new()
@@ -314,44 +259,49 @@ func criar_barras():
 		posicionar(barra,Vector2.ZERO,Vector2(40,y),Vector2(200,9))
 		hud.add_child(barra)
 		y += 17.0
-	var caveira = Icone.new()
+	var caveira = IconeScript.new()
 	caveira.nome = "caveira"
 	caveira.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	posicionar(caveira,Vector2.ZERO,Vector2(14,47),Vector2(20,20))
 	hud.add_child(caveira)
-	var coracao = Icone.new()
+	var coracao = IconeScript.new()
 	coracao.nome = "brasa"
 	coracao.cor = COR_VIDA
 	coracao.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	posicionar(coracao,Vector2.ZERO,Vector2(14,12),Vector2(20,20))
 	hud.add_child(coracao)
-	rotulo_pequeno(rotulo_fase,15,COR_OURO)
-	posicionar(rotulo_fase,Vector2.ZERO,Vector2(16,72),Vector2(360,22))
-	hud.add_child(rotulo_fase)
-	rotulo_pequeno(rotulo_recursos,13,COR_OSSO)
-	posicionar(rotulo_recursos,Vector2.ZERO,Vector2(16,92),Vector2(360,20))
-	hud.add_child(rotulo_recursos)
+	doca_recursos = ResourceDockScript.new()
+	posicionar(doca_recursos,Vector2.ZERO,Vector2(14,78),Vector2(110,128))
+	hud.add_child(doca_recursos)
+	mostrador_tempo = TimeDialScript.new()
+	posicionar(mostrador_tempo,Vector2(0.5,0),Vector2(-48,6),Vector2(96,96))
+	hud.add_child(mostrador_tempo)
+	faixa_portoes = GateStripScript.new()
+	posicionar(faixa_portoes,Vector2(0.5,0),Vector2(-117,104),Vector2(234,58))
+	hud.add_child(faixa_portoes)
 
 # Canto superior direito: minimapa com moldura, botão do menu, muralha e "Pular p/ Noite".
+func criar_minimapa(tamanho:float)->Control:
+	var m = MinimapaScript.new()
+	m.tamanho = tamanho
+	m.clip_contents = true
+	m.custom_minimum_size = Vector2(tamanho,tamanho)
+	return m
+
 func criar_canto_superior_direito():
-	mapa = jogo.criar_mapa(110.0)
-	mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mapa = criar_minimapa(110.0)
 	posicionar(mapa,Vector2(1,0),Vector2(-122,12),Vector2(110,110))
 	hud.add_child(mapa)
 	botao_menu.flat = true
 	botao_menu.focus_mode = Control.FOCUS_NONE
 	posicionar(botao_menu,Vector2(1,0),Vector2(-170,12),Vector2(40,40))
-	var icone = Icone.new()
+	var icone = IconeScript.new()
 	icone.nome = "menu"
 	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icone.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	botao_menu.add_child(icone)
 	botao_menu.pressed.connect(abrir_pausa)
 	hud.add_child(botao_menu)
-	rotulo_pequeno(rotulo_muralha,13,COR_OSSO)
-	rotulo_muralha.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	posicionar(rotulo_muralha,Vector2(1,0),Vector2(-232,124),Vector2(220,20))
-	hud.add_child(rotulo_muralha)
 	pular.text = "Pular para a noite"
 	pular.add_theme_font_size_override("font_size",14)
 	pular.focus_mode = Control.FOCUS_NONE
@@ -403,14 +353,6 @@ func criar_controlos():
 	corrida.position = Vector2(8,80)
 	corrida.pressed.connect(jogo.alternar_corrida)
 	acoes.add_child(corrida)
-	var brasa = Icone.new()
-	brasa.nome = "brasa"
-	brasa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	posicionar(brasa,Vector2.ONE,Vector2(-150,-182),Vector2(26,26))
-	hud.add_child(brasa)
-	rotulo_pequeno(rotulo_cinzas,20,COR_OSSO)
-	posicionar(rotulo_cinzas,Vector2.ONE,Vector2(-122,-184),Vector2(110,28))
-	hud.add_child(rotulo_cinzas)
 	posicionar(contexto,Vector2(0.5,1),Vector2(-130,-60),Vector2(260,42))
 	contexto.focus_mode = Control.FOCUS_NONE
 	var prompt = StyleBoxFlat.new()
@@ -440,7 +382,7 @@ func criar_cruz():
 		caixa.set_border_width_all(1)
 		for estado_botao in ["normal","hover","pressed","focus"]:
 			b.add_theme_stylebox_override(estado_botao,caixa)
-		var icone = Icone.new()
+		var icone = IconeScript.new()
 		icone.nome = nome
 		icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icone.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -682,7 +624,7 @@ func abrir_pausa():
 		b.add_theme_stylebox_override("hover",realce)
 		b.add_theme_stylebox_override("focus",realce)
 		b.add_theme_stylebox_override("pressed",realce)
-		var icone = Icone.new()
+		var icone = IconeScript.new()
 		icone.nome = entrada[1]
 		icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icone.position = Vector2(42,10)
@@ -796,7 +738,7 @@ func mostrar_estado():
 			moradores += 1
 	var texto = "[color=#e2c27a]O Vigia[/color]\nVida: [b]%d / %d[/b]\nVigor: [b]%d[/b]\nPeste: [b]%d%%[/b]\nConsagração: [b]%d/3[/b]\n\n[color=#e2c27a]Oakhaven[/color]\n%s %d de 13\nDistrito: [b]%s[/b]\nMuralha: [b]%d / %d[/b]\nDefensores: [b]%d[/b]   Moradores: [b]%d[/b]" % [
 		ceili(jogo.vida),ceili(jogo.vida_maxima()),ceili(jogo.jogador.vigor),ceili(jogo.peste),jogo.jogador.nivel,
-		fase,jogo.dia,jogo.DISTRITOS[setor],jogo.terra.hp[setor],jogo.terra.max_hp[setor],defensores,moradores]
+		fase,jogo.dia,jogo.DISTRITOS[setor],jogo.hp_setor(setor).x,jogo.hp_setor(setor).y,defensores,moradores]
 	painel_detalhe("Estado",[["Atributos",texto]])
 
 func mostrar_mapa():
@@ -807,7 +749,7 @@ func mostrar_mapa():
 	linha.add_child(ornamento(360))
 	conteudo_menu.add_child(linha)
 	var centro = CenterContainer.new()
-	var grande = jogo.criar_mapa(300.0)
+	var grande = criar_minimapa(300.0)
 	grande.custom_minimum_size = Vector2(300,300)
 	centro.add_child(grande)
 	conteudo_menu.add_child(centro)
@@ -934,54 +876,57 @@ func aplicar_opcoes():
 # HUD em jogo
 # ---------------------------------------------------------------------------
 
-func atualizar():
-	var j = jogo
-	barra_vida.custom_minimum_size = Vector2.ZERO
-	var largura = 160.0+j.vida_maxima()*0.6
-	barra_vida.offset_right = barra_vida.offset_left+largura
-	barra_vida.definir(j.vida/maxf(j.vida_maxima(),1.0))
-	barra_vigor.offset_right = barra_vigor.offset_left+150.0+j.jogador.nivel*15.0
-	barra_vigor.definir(j.jogador.vigor/100.0)
-	barra_peste.definir(j.peste/100.0)
-	var fase = "Dia"
-	if j.noite:
-		fase = "Noite"
-	if j.dia==13:
-		fase = "Lua de Sangue"
-	var segundos = ceili(j.tempo)
-	rotulo_fase.text = "%s %d  ·  %d:%02d" % [fase,j.dia,int(segundos/60),segundos%60]
-	rotulo_recursos.text = "Madeira %d   Pedra %d   Água %d" % [j.madeira,j.pedra,j.agua]
-	rotulo_cinzas.text = str(j.cinzas)
-	var setor = mini(2,j.terra.setor)
-	rotulo_muralha.text = "%s · Muralha %d/%d" % [j.DISTRITOS[setor],j.terra.hp[setor],j.terra.max_hp[setor]]
-	slots["espada"].text = "+%d" % j.jogador.espada
-	slots["armadura"].text = "+%d" % j.jogador.armadura
-	slots["lanterna"].text = "+%d" % j.jogador.runa
-	slots["frasco"].text = str(j.antidotos)
-	pular.visible = not j.noite
-	mapa.queue_redraw()
-	atualizar_chefe()
+# Ligações ao EventBus: o HUD nunca consulta o jogo em _process; cada valor chega por sinal.
+func ligar_eventos():
+	EventBus.player_hp_changed.connect(_ao_vida)
+	EventBus.player_vigor_changed.connect(_ao_vigor)
+	EventBus.plague_changed.connect(_ao_peste)
+	EventBus.equipment_changed.connect(_ao_equipamento)
+	EventBus.resource_changed.connect(_ao_recurso)
+	EventBus.phase_changed.connect(_ao_fase)
+	EventBus.boss_changed.connect(_ao_chefe)
+	EventBus.interaction_prompt.connect(_ao_prompt)
+	EventBus.announcement.connect(anunciar)
+	EventBus.notification.connect(notificar)
 
-# Barra de chefe: o chefe vivo mais próximo a menos de 45 m (lobisomem às portas ou vampiro na arena).
-func atualizar_chefe():
-	var chefe = {}
-	var melhor = 45.0*45.0
-	var candidatos = jogo.chefes.duplicate()
-	for e in jogo.inimigos:
-		if e.classe==3:
-			candidatos.append(e)
-	for e in candidatos:
-		var d = e.p.distance_squared_to(jogo.jogador.position)
-		if d<melhor and not e.morto:
-			melhor = d
-			chefe = e
-	if chefe.is_empty():
+func _ao_vida(hp:float,hp_max:float):
+	barra_vida.offset_right = barra_vida.offset_left+160.0+hp_max*0.6
+	barra_vida.definir(hp/maxf(hp_max,1.0))
+
+func _ao_vigor(vigor:float):
+	barra_vigor.definir(vigor/100.0)
+
+func _ao_peste(peste:float):
+	barra_peste.definir(peste/100.0)
+
+func _ao_equipamento(slot:StringName,nivel:int):
+	var chave = {&"espada":"espada",&"armadura":"armadura",&"runa":"lanterna"}
+	if chave.has(slot):
+		slots[chave[slot]].text = "+%d" % nivel
+	if slot==&"espada":
+		barra_vigor.offset_right = barra_vigor.offset_left+150.0+jogo.jogador.nivel*15.0
+
+func _ao_recurso(tipo:StringName,valor:int,_delta:int):
+	if tipo==&"antidotos":
+		slots["frasco"].text = str(valor)
+
+# O botão "Pular para a noite" só existe de dia.
+func _ao_fase(fase:int,_dia:int):
+	pular.visible = fase==1
+
+# Barra de chefe: nome e vida chegam por EventBus.boss_changed.
+func _ao_chefe(visivel:bool,nome:String,hp:int,hp_max:int):
+	if not visivel:
 		caixa_chefe.hide()
 		return
-	var nomes = {"Lobisomem":"Lobisomem Negro","Vampiro":"Vampiro Alado"}
-	nome_chefe.text = nomes.get(chefe.tipo,chefe.tipo)
-	barra_chefe.definir(float(chefe.pv)/maxf(float(chefe.get("pv_max",chefe.pv)),1.0))
+	nome_chefe.text = nome
+	barra_chefe.definir(float(hp)/maxf(float(hp_max),1.0))
 	caixa_chefe.show()
+
+# Botão contextual (portão, altar, forja...): texto vazio esconde-o.
+func _ao_prompt(texto:String,_acao:StringName):
+	contexto.text = texto
+	contexto.visible = texto!=""
 
 func notificar(texto:String):
 	aviso.text = texto

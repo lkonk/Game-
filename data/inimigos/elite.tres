@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyArchetype" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/enemy_archetype.gd" id="1_arq"]
+
+[resource]
+script = ExtResource("1_arq")
+archetype_id = &"elite"
+visual = "Elite"
+height = 2.1
+max_hp = 6
+speed = 2.6
+damage = 6.0
+attack_interval = 2.6
+attack_range = 1.7
+windup = 0.45
+infection = 0.0
+gate_damage = 6
+target_priority = 0
+ash_corruption_power = 2.5
+reward = 3
+is_boss = false
+is_flanker = false
+rosnar = &"fera1"
