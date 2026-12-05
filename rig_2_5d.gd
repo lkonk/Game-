@@ -519,6 +519,12 @@ static func criar_rig(tipo:String,h:float,variante:=0)->Node3D:
 			definir_direcao(raiz,0)
 	return raiz
 
+# Camada da espada do rig, ou null se o personagem não tem arma (evita erro de meta ausente).
+static func espada_de(rig:Node3D)->MeshInstance3D:
+	if rig.has_meta("espada"):
+		return rig.get_meta("espada")
+	return null
+
 static func definir_direcao(rig:Node3D,indice:int):
 	if int(rig.get_meta("direcao",-1))==indice:
 		return
@@ -531,7 +537,7 @@ static func definir_direcao(rig:Node3D,indice:int):
 		quadro = Vector4(u0,v0,u0+1.0/GRADE.x,v0+1.0/GRADE.y)
 	var corpo:MeshInstance3D = rig.get_meta("corpo")
 	corpo.set_instance_shader_parameter("quadro_uv",quadro)
-	var lamina = rig.get_meta("espada",null)
+	var lamina = espada_de(rig)
 	if lamina is MeshInstance3D:
 		lamina.set_instance_shader_parameter("quadro_uv",quadro)
 
@@ -793,7 +799,7 @@ static func animar(rig:Node3D,est:Dictionary,base:Vector3,dt:float,base_camera:B
 	var base_sombra:Vector3 = rig.get_meta("sombra_escala",Vector3.ONE)
 	sombra.scale = Vector3(base_sombra.x*escala_sombra,1.0,base_sombra.z*escala_sombra)
 	sombra.set_instance_shader_parameter("forca",forca_sombra*(1.0-elevacao*1.2))
-	var lamina = rig.get_meta("espada",null)
+	var lamina = espada_de(rig)
 	if lamina is MeshInstance3D:
 		# A espada fica presa à mão desenhada na folha: a âncora (pixel da mão nesta direção) passa
 		# pela mesma deformação do shader do corpo, por isso acompanha pelve, coluna, viragem e queda.

@@ -5,6 +5,10 @@ config/name="A Cinza de Oakhaven"
 run/main_scene="res://principal.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 
+[autoload]
+
+EventBus="*res://core/event_bus.gd"
+
 [display]
 window/size/viewport_width=800
 window/size/viewport_height=480

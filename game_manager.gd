@@ -8,6 +8,8 @@ const Mundo = preload("res://terreno_voxel.gd")
 const Heroi = preload("res://jogador.gd")
 const Rig = preload("res://rig_2_5d.gd")
 const Interface = preload("res://interface_gotica.gd")
+const GameStateScript = preload("res://core/game_state.gd")
+const DayNightCycleScript = preload("res://core/day_night_cycle.gd")
 const SAVE = "user://savegame.cfg"
 const TIPOS = ["Rastejador","Bruto","Xamã","Colosso"]
 const DISTRITOS = ["Vila Baixa","Praça Central","Cidadela"]
@@ -77,17 +79,69 @@ var jogador:Heroi
 var cam:Camera3D
 var sol:DirectionalLight3D
 var ambiente:Environment
-var dia = 1
-var noite = false
-var tempo = 75.0
+# Núcleo (core/): fases e dia vivem em GameState, o tempo em DayNightCycle; tudo o que muda
+# avisa a interface por EventBus (a interface não sonda o jogo).
+var estado_jogo:GameStateScript = GameStateScript.new()
+var ciclo_dn:DayNightCycleScript
+var dia:int:
+	get:
+		return estado_jogo.day
+	set(valor):
+		estado_jogo.set_day(valor)
+var noite:bool:
+	get:
+		return estado_jogo.is_night()
+var tempo:float:
+	get:
+		return ciclo_dn.restante
 var estado = "menu"
-var madeira = 10
-var pedra = 6
-var vida = 100.0
-var peste = 0.0
-var cinzas = 0
-var antidotos = 0
-var agua = 0
+var madeira:int = 10:
+	set(valor):
+		var antes:int = madeira
+		madeira = valor
+		if antes != valor:
+			EventBus.resource_changed.emit(&"madeira",valor,valor-antes)
+var pedra:int = 6:
+	set(valor):
+		var antes:int = pedra
+		pedra = valor
+		if antes != valor:
+			EventBus.resource_changed.emit(&"pedra",valor,valor-antes)
+var ervas:int = 0:
+	set(valor):
+		var antes:int = ervas
+		ervas = valor
+		if antes != valor:
+			EventBus.resource_changed.emit(&"ervas",valor,valor-antes)
+var cinzas:int = 0:
+	set(valor):
+		var antes:int = cinzas
+		cinzas = valor
+		if antes != valor:
+			EventBus.resource_changed.emit(&"cinzas",valor,valor-antes)
+var antidotos:int = 0:
+	set(valor):
+		var antes:int = antidotos
+		antidotos = valor
+		if antes != valor:
+			EventBus.resource_changed.emit(&"antidotos",valor,valor-antes)
+var agua:int = 0:
+	set(valor):
+		var antes:int = agua
+		agua = valor
+		if antes != valor:
+			EventBus.resource_changed.emit(&"agua",valor,valor-antes)
+var vida:float = 100.0:
+	set(valor):
+		vida = valor
+		if is_instance_valid(jogador):
+			EventBus.player_hp_changed.emit(vida,vida_maxima())
+var peste:float = 0.0:
+	set(valor):
+		var antes:float = peste
+		peste = valor
+		if absf(antes-valor) >= 0.5 or valor <= 0.0 and antes > 0.0:
+			EventBus.plague_changed.emit(peste)
 var teresa_derrotada = false
 var carcereiro_dia = -1
 var ciclo = 0.0
@@ -225,6 +279,11 @@ func _ready():
 	terra.som.connect(tocar)
 	terra.zona.connect(mudar_zona)
 	jogador.died.connect(func(): finalizar("O Vigia tombou. Oakhaven foi consumida pela peste."))
+	ciclo_dn = DayNightCycleScript.new(estado_jogo)
+	ciclo_dn.dusk_started.connect(_ao_comecar_crepusculo)
+	ciclo_dn.night_started.connect(_ao_comecar_noite)
+	ciclo_dn.night_ended.connect(_ao_fim_da_noite)
+	EventBus.phase_changed.connect(_ao_mudar_fase)
 	preparar_audio()
 	preparar_pos_processo()
 	interface_jogo()
@@ -406,7 +465,7 @@ func vida_maxima()->float:
 
 func atualizar_pos_processo(dt:float):
 	var alvo = 0.0
-	if dia==13:
+	if ciclo_dn.config.is_blood_moon:
 		alvo = 0.55
 		if noite:
 			alvo = 1.0
@@ -420,7 +479,7 @@ func atualizar_vento_global():
 	var alvo = 0.3
 	if noite:
 		alvo = 0.55
-	if dia==13:
+	if ciclo_dn.config.is_blood_moon:
 		alvo = 0.9
 	var altitude = clampf(jogador.position.y/13.0,0.0,1.0)
 	forca_vento = alvo+altitude*0.25
@@ -501,6 +560,7 @@ func fechar():
 
 func iniciar():
 	estado = "jogo"
+	ciclo_dn.iniciar_dia(1)
 	# Dois defensores do reino começam no portão sul da Vila Baixa (soldado e capitão).
 	recrutar(2,0)
 	recrutar(2,1)
@@ -658,7 +718,7 @@ func descansar():
 	jogador.exausto = false
 	peste = maxf(0,peste-10)
 	if not noite:
-		tempo = maxf(1.0,tempo-25.0)
+		ciclo_dn.consumir(25.0)
 	tocar("sino")
 	fechar()
 	ui.anunciar("CHAMA RESTAURADA")
@@ -1020,8 +1080,8 @@ func golpear():
 		tocar("impacto")
 	else:
 		match terra.colher(jogador.position+jogador.rumo*.7):
-			1: madeira += 3
-			2: pedra += 2
+			1: madeira += maxi(1,roundi(3.0*ciclo_dn.config.resource_yield_mult))
+			2: pedra += maxi(1,roundi(2.0*ciclo_dn.config.resource_yield_mult))
 
 # Recuo claro ao ser atingido: empurra, interrompe o ataque em preparo e atordoa brevemente.
 func empurrar(a:Dictionary,direcao:Vector3):
@@ -1271,9 +1331,9 @@ func moradores_tick(dt:float):
 				a.s.hide()
 			else:
 				if i%2==0:
-					madeira += 1
+					madeira += maxi(1,roundi(ciclo_dn.config.resource_yield_mult))
 				else:
-					pedra += 1
+					pedra += maxi(1,roundi(ciclo_dn.config.resource_yield_mult))
 				a.alvo = ""
 		elif a.alvo=="trabalho":
 			a.espera += dt
@@ -1381,35 +1441,41 @@ func proximo(p:Vector3,dist:float)->Dictionary:
 # Ciclo de dia e noite
 # ---------------------------------------------------------------------------
 
+# Pedido manual de noite (botão "Pular para a noite" e Altar de Cinzas).
 func anoitecer():
 	if noite or estado!="jogo":
 		return
-	noite = true
-	tempo = 45
+	ciclo_dn.forcar_noite()
+
+func _ao_mudar_fase(_fase:int,_dia:int):
+	if is_instance_valid(terra) and is_instance_valid(sol):
+		clima()
+
+func _ao_comecar_crepusculo(_dia_atual:int):
+	ui.anunciar("O CREPÚSCULO CHEGA",Color("#c9b98f"),2.5)
+	notificar("Volte para as muralhas antes que anoiteça.")
+
+func _ao_comecar_noite(_dia_atual:int,lua_de_sangue:bool):
 	onda = 0
 	proxima = intervalo_ondas()
-	clima()
 	tocar("sino")
 	ui.anunciar("A NOITE CAI",Color("#c9b98f"))
-	if dia==13:
+	if lua_de_sangue:
 		ui.anunciar("LUA DE SANGUE",Color("#c0302a"),3.5)
 		invocar(3,0)
 		notificar("Lua de Sangue: o Lobisomem Negro uiva às portas! O Vampiro Alado aguarda na Arena Secreta.")
 	onda_nova()
 
-func amanhecer():
+func _ao_fim_da_noite(_dia_atual:int):
 	if dia==13 or (dia==12 and randf()>=.4):
 		finalizar("Oakhaven resistiu.")
 		return
-	dia += 1
-	noite = false
-	tempo = 75
 	for a in moradores:
 		if a.pv>0 and not a.s.visible:
 			madeira += 2
 			pedra += 1
 	vida = minf(vida_maxima(),vida+10)
-	clima()
+	ciclo_dn.iniciar_dia(dia+1)
 	ui.anunciar("AMANHECER  ·  DIA %d" % dia)
 	if salvar():
 		notificar("Progresso guardado.")
@@ -1421,6 +1487,10 @@ func finalizar(t:String):
 	jogador.ativo = false
 	hud.hide()
 	var vitoria = t.begins_with("Oakhaven resistiu")
+	if vitoria:
+		estado_jogo.try_set_phase(GameStateScript.Phase.VICTORY)
+	else:
+		estado_jogo.try_set_phase(GameStateScript.Phase.GAME_OVER)
 	var titulo = "VOCÊ MORREU"
 	var cor = Color("#a31c18")
 	if vitoria:
@@ -1513,8 +1583,8 @@ func aplicar_iluminacao(dt:float):
 	var alvo = 0.0
 	if noite:
 		alvo = 1.0
-	elif estado=="jogo":
-		alvo = clampf((20.0-tempo)/20.0,0.0,1.0)*0.55
+	elif estado=="jogo" and ciclo_dn.config.dusk_duration>0.0:
+		alvo = clampf((ciclo_dn.config.dusk_duration-tempo)/ciclo_dn.config.dusk_duration,0.0,1.0)*0.55
 	if dt<=0.0:
 		mistura_noite = alvo
 	else:
@@ -1548,6 +1618,7 @@ func clima():
 	terra.clima.set_shader_parameter("cinza_sangue_fator",float(est==3))
 	terra.definir_clima_terreno(float(est==2),float(est==3))
 	paleta_clara = paleta(est,false)
+	paleta_clara.ceu = ciclo_dn.config.ambient_color
 	paleta_escura = paleta(est,true)
 	sol.shadow_opacity = 0.7
 	ambiente.background_mode = Environment.BG_COLOR
@@ -1637,17 +1708,12 @@ func _physics_process(dt):
 	if moradores.all(func(a): return a.pv<=0):
 		finalizar("Oakhaven foi consumida pela peste.")
 		return
-	tempo = maxf(0,tempo-dt)
-	if noite and tempo>0:
+	ciclo_dn.tick(dt,inimigos.size())
+	if noite and ciclo_dn.restante>0.0:
 		proxima -= dt
 		if proxima<=0:
 			proxima = intervalo_ondas()
 			onda_nova()
-	elif tempo<=0:
-		if not noite:
-			anoitecer()
-		elif inimigos.is_empty():
-			amanhecer()
 	particulas.position = jogador.position+Vector3.UP*3
 	if tick<=0:
 		tick = .25
@@ -1866,7 +1932,7 @@ func continuar():
 		tela("inicial","Save incompatível")
 		opcao("Jogar",iniciar)
 		return
-	dia = d.dia
+	ciclo_dn.iniciar_dia(d.dia)
 	madeira = d.madeira
 	pedra = d.pedra
 	vida = d.vida
