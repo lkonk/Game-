@@ -6,6 +6,7 @@ extends Node3D
 
 const Mundo = preload("res://terreno_voxel.gd")
 const Heroi = preload("res://jogador.gd")
+const Rig = preload("res://rig_2_5d.gd")
 const Interface = preload("res://interface_gotica.gd")
 const SAVE = "user://savegame.cfg"
 const TIPOS = ["Rastejador","Bruto","Xamã","Colosso"]
@@ -223,7 +224,7 @@ func _ready():
 	terra.trava.connect(notificar.bind("Portão trancado: inimigos próximos!"))
 	terra.som.connect(tocar)
 	terra.zona.connect(mudar_zona)
-	jogador.caiu.connect(func(): finalizar("O Vigia tombou. Oakhaven foi consumida pela peste."))
+	jogador.died.connect(func(): finalizar("O Vigia tombou. Oakhaven foi consumida pela peste."))
 	preparar_audio()
 	preparar_pos_processo()
 	interface_jogo()
@@ -253,7 +254,7 @@ func ator(tipo:String,p:Vector3,h:float,pv:int,variante:=-1)->Dictionary:
 	var v = variante
 	if v<0:
 		v = randi()%8
-	var s = Heroi.criar_rig(tipo,h,v)
+	var s = Rig.criar_rig(tipo,h,v)
 	add_child(s)
 	s.position = p
 	var vel_ref = 2.6
@@ -271,7 +272,7 @@ func ator(tipo:String,p:Vector3,h:float,pv:int,variante:=-1)->Dictionary:
 		"Lobisomem","Vampiro":
 			vel_ref = 3.0
 	return {"tipo":tipo,"s":s,"p":p,"h":h,"pv":pv,"pv_max":pv,"variante":v,"cd":0.0,"flash":0.0,
-		"rumo":Vector3.BACK,"est":Heroi.novo_estado(h,randf()*TAU,vel_ref),"morto":false}
+		"rumo":Vector3.BACK,"est":Rig.novo_estado(h,randf()*TAU,vel_ref),"morto":false}
 
 func frente_camera()->Vector3:
 	return -cam.global_basis.z
@@ -298,14 +299,15 @@ func mover(a:Dictionary,p:Vector3,dt:float):
 		if a.has("chefe"):
 			est.pes_alvo = Vector2.ZERO
 		else:
-			Heroi.pes_no_terreno(est,p,cam.global_basis,terra)
-		Heroi.animar(a.s,est,p,dt,cam.global_basis,forca_vento)
+			Rig.pes_no_terreno(est,p,cam.global_basis,terra)
+		Rig.animar(a.s,est,p,dt,cam.global_basis,forca_vento)
+		Rig.coletar_eventos(est)
 
 func atacar_ator(a:Dictionary,duracao:float,alvo:Vector3):
 	var olhar = Vector3(alvo.x-a.p.x,0,alvo.z-a.p.z)
 	if olhar.length_squared()>0.0001:
 		a.rumo = olhar.normalized()
-	Heroi.iniciar_acao(a.est,"attack",duracao)
+	Rig.iniciar_acao(a.est,"attack",duracao)
 
 # Derrota com animação (queda e dissolução); os moradores ficam ocultos em vez de libertados.
 func matar_ator(a:Dictionary,manter:bool):
@@ -313,7 +315,7 @@ func matar_ator(a:Dictionary,manter:bool):
 		return
 	a.morto = true
 	a.pv = mini(a.pv,0)
-	Heroi.iniciar_acao(a.est,"dead",1.6)
+	Rig.iniciar_acao(a.est,"dead",1.6)
 	a["morte_t"] = 1.6
 	a["manter"] = manter
 	cadaveres.append(a)
@@ -621,7 +623,7 @@ func sair_arena():
 	var havia_chefe = not chefes.is_empty()
 	chefes.clear()
 	if havia_chefe:
-		Heroi.liberar_folha("IMG_2529")
+		Rig.liberar_folha("IMG_2529")
 
 # Liberta a folha de um chefe quando nenhum ator vivo a usa (poupa ~5 MB por folha).
 func liberar_folha_se_sem_uso(tipo:String):
@@ -634,7 +636,7 @@ func liberar_folha_se_sem_uso(tipo:String):
 	for e in chefes:
 		if e.tipo==tipo:
 			return
-	Heroi.liberar_folha(folhas_chefes[tipo])
+	Rig.liberar_folha(folhas_chefes[tipo])
 
 func interagir_altar_cinzas():
 	tela("altar","Altar de Cinzas","Cinzas: %d   ·   Consagração %d/3" % [cinzas,jogador.nivel])
@@ -997,7 +999,7 @@ func ferir(a:Dictionary,dano:int):
 				notificar("%s tombou! +10 cinzas." % a.tipo)
 		matar_ator(a,false)
 	else:
-		Heroi.iniciar_acao(a.est,"hurt",0.3)
+		Rig.iniciar_acao(a.est,"hurt",0.3)
 
 func golpear():
 	tocar("corte")
@@ -1070,7 +1072,7 @@ func dano_guarda(g:Dictionary,dano:float,origem:Vector3):
 		matar_ator(g,false)
 		notificar("Um defensor tombou no portão!")
 	else:
-		Heroi.iniciar_acao(g.est,"hurt",0.3)
+		Rig.iniciar_acao(g.est,"hurt",0.3)
 
 func guarda_proximo(p:Vector3,raio:float)->Dictionary:
 	var melhor = {}
@@ -1176,7 +1178,7 @@ func chefe_tick(a:Dictionary,dt:float):
 	if jogador.position.distance_to(Mundo.ARENA)>30 or jogador.morto:
 		mover(a,nova,dt)
 		return
-	if Heroi.em_acao(a.est):
+	if Rig.em_acao(a.est):
 		mover(a,nova,dt)
 		return
 	if distancia>2.2:
@@ -1291,7 +1293,7 @@ func moradores_tick(dt:float):
 					if a.pv<=0:
 						matar_ator(a,true)
 					else:
-						Heroi.iniciar_acao(a.est,"hurt",0.3)
+						Rig.iniciar_acao(a.est,"hurt",0.3)
 					break
 
 # Vida no local de trabalho: pequenas voltas com pausas, respiração e olhar para o Vigia por perto.
@@ -1333,7 +1335,7 @@ func defesa_tick(dt:float):
 					ferir(alvo_golpe,2+floori(dia/5.0))
 					if not alvo_golpe.morto:
 						empurrar(alvo_golpe,Vector3(alvo_golpe.p.x-a.p.x,0,alvo_golpe.p.z-a.p.z).normalized())
-		if Heroi.em_acao(a.est):
+		if Rig.em_acao(a.est):
 			mover(a,a.p,dt)
 			continue
 		var alvo = {}
@@ -1456,7 +1458,7 @@ func limpar_estado():
 			b.n.queue_free()
 	brasas.clear()
 	for nome in ["IMG_2529","IMG_2530"]:
-		Heroi.liberar_folha(nome)
+		Rig.liberar_folha(nome)
 	parar_audio()
 
 # Paletas Dark Fantasy (1349): dia nublado/crepuscular legível, noite escura guiada por luzes quentes.
@@ -1627,7 +1629,7 @@ func _physics_process(dt):
 	if jogador.position.y<-30:
 		vida = 0
 	if vida<=0 or peste>=100:
-		# Estado DEAD do Vigia: cai e dissolve; o fim de jogo chega pelo sinal caiu.
+		# Estado DEAD do Vigia: cai e dissolve; o fim de jogo chega pelo sinal died.
 		estado = "morrendo"
 		hud.hide()
 		jogador.morrer()
