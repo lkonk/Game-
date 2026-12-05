@@ -66,7 +66,8 @@ Modelos 3D exclusivos gerados no Hunyuan 3D (`hy3d.tencent.ai`, ~37k–50k triâ
 | `IMG_2530.png` | Lobisomem negro | Chefe do Dia 13 nas muralhas |
 | `IMG_2529.png` | Humanoide alado acinzentado com garras | Chefe do Dia 13 na Arena Secreta |
 
-## 6. Rig 2.5D partilhado (`jogador.gd`)
+## 6. Rig 2.5D partilhado (`rig_2_5d.gd`)
+Especificação completa e adaptação ao 3D em `docs/PERSONAGENS_2_5D.md`. Desde esta versão o rig vive em `rig_2_5d.gd` e `jogador.gd` só tem a simulação do Vigia; acrescentam-se física secundária da capa (mola), troca de peso no idle, sombra de contacto reativa, eventos do rig e morte com assentamento.
 Todas as classes (Vigia, defensores, moradores, inimigos e chefes) usam o mesmo modelo de rig, criado por `criar_rig()` e animado por `animar()`:
 
 ```

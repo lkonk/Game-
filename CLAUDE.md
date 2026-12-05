@@ -29,3 +29,7 @@ Keep code separated by domain and responsibility—do NOT scatter logic or hardc
 - **No Invented Paths or Phantom Nodes:** Only reference nodes, signals, files, or properties that exist in the provided snippet/tree or explicitly define them in the same response.
 - **Scoped, Complete Code:** When asked to implement or refactor a file, provide complete, clean, well-typed GDScript (`class_name`, explicit types where helpful, clear doc comments) for that specific file and note any required signals/connections.
 - **Incremental & Testable Slices:** Build one module or vertical slice at a time with clear acceptance criteria so every piece can be verified before moving to the next.
+
+## 4. Personagens 2.5D
+Todos os personagens seguem `docs/PERSONAGENS_2_5D.md`: rig partilhado em `rig_2_5d.gd`, simulação em `jogador.gd` e `game_manager.gd`. Estados `idle`, `move`/`run`, `attack`, `hurt`, `dead`; pés presos ao chão por IK; física secundária da capa; sem plataformas nem pedestais; sinais `hit_window_opened`, `animation_finished` e `died`.
+
