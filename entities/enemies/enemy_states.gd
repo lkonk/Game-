@@ -1,7 +1,7 @@
 ## Estados dos inimigos (StateMachine + State). Cada estado só executa o que o Diretor de IA decidiu:
 ## o diretor escolhe alvo e ponto de cerco em lote; aqui há movimento local, golpes e reações.
 ## Contrato com quem simula (Ator.ctx, o game_manager): terra, jogador, mover(), atacar_ator(),
-## golpe_inimigo(), dano_vigia(), dano_guarda(), dano_portao(), dano_inimigo(), infeccao_inimigo(),
+## golpe_inimigo(), golpe_em_alcance(), dano_guarda(), dano_portao(), dano_inimigo(), infeccao_inimigo(),
 ## velocidade_inimigo(), vigia_exposto(), livre_para_inimigo(), arena_centro().
 extends RefCounted
 
@@ -13,6 +13,9 @@ const ALCANCE_PERSEGUICAO:float = 8.0
 const ATRASO_GOLPE_PORTAO:float = 0.32
 const DURACAO_ATAQUE_PORTAO:float = 0.9
 const RAIO_ARENA:float = 15.0
+## Ataques do Vampiro na arena, medidos de centro a centro.
+const ALCANCE_GARRAS:float = 2.8
+const ALCANCE_GUINCHO:float = 7.0
 
 ## Cria a máquina de um inimigo. O estado inicial depende do arquétipo.
 static func criar_maquina(ator:Object) -> StateMachineScript:
@@ -117,13 +120,8 @@ class Preparar extends StateScript:
 			if defensor.vivo() and a.distancia_plana(defensor.p) < alcance+0.8:
 				ctx.dano_guarda(defensor,ctx.dano_inimigo(a),a.p)
 				return
-		if a.alvo_tipo == AtorScript.Alvo.JOGADOR and a.combate != null:
-			if ctx.vigia_exposto(a) or a.arq.is_flanker:
-				ctx.golpe_inimigo(a)
-			return
-		if a.alvo_tipo == AtorScript.Alvo.JOGADOR:
-			if not ctx.jogador.morto and a.distancia_plana(ctx.jogador.position) < alcance+0.5 and (ctx.vigia_exposto(a) or a.arq.is_flanker):
-				ctx.dano_vigia(ctx.dano_inimigo(a),ctx.infeccao_inimigo(a),a.p)
+		if a.alvo_tipo == AtorScript.Alvo.JOGADOR and (ctx.vigia_exposto(a) or a.arq.is_flanker):
+			ctx.golpe_inimigo(a)
 
 	func exit(_proximo:StringName) -> void:
 		dono.preparo = 0.0
@@ -191,17 +189,16 @@ class Arena extends StateScript:
 			nova.x = clampf(nova.x,centro.x-RAIO_ARENA,centro.x+RAIO_ARENA)
 			nova.z = clampf(nova.z,centro.z-RAIO_ARENA,centro.z+RAIO_ARENA)
 			nova.y = centro.y
-		if distancia < 2.8 and a.cd <= 0.0:
+		if distancia < ALCANCE_GARRAS and a.cd <= 0.0:
 			ctx.atacar_ator(a,0.8,alvo)
-			ctx.dano_vigia(ctx.dano_inimigo(a),ctx.infeccao_inimigo(a),a.p)
+			ctx.golpe_em_alcance(a,ALCANCE_GARRAS+0.2,ctx.dano_inimigo(a),ctx.infeccao_inimigo(a))
 			a.cd = a.arq.attack_interval
 			ctx.tocar("fera2")
 		elif a.especial <= 0.0:
 			a.especial = 7.0
 			ctx.atacar_ator(a,1.0,alvo)
 			ctx.tocar("portal")
-			if distancia < 7.0:
-				ctx.dano_vigia(6.0,8.0,a.p)
+			if ctx.golpe_em_alcance(a,ALCANCE_GUINCHO,6.0,8.0) > 0:
 				ctx.notificar("O guincho do Vampiro Alado rasga a noite!")
 		ctx.mover(a,nova,dt)
 

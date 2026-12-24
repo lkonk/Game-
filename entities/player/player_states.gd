@@ -20,17 +20,17 @@ static func criar_maquina(vigia:Object) -> StateMachineScript:
 	m.iniciar(&"parado")
 	return m
 
-# --- Entrada comum: ataque pela tecla Espaço (o botão da interface chama atacar() direto) ---
+# --- Entrada comum: ação "atacar" do InputMap (o botão da interface chama atacar() direto) ---
 class EstadoMovel extends StateScript:
 	func handle_input(evento:InputEvent) -> void:
-		if evento is InputEventKey and evento.pressed and not evento.echo and evento.physical_keycode == KEY_SPACE:
+		if evento.is_action_pressed(&"atacar"):
 			dono.atacar()
 
 	func _tratar_entrada(dt:float,fator:float) -> bool:
 		var vigia = dono
 		vigia.recarga = maxf(0.0,vigia.recarga-dt)
 		var movendo:bool = vigia.aplicar_movimento(dt,fator)
-		if Input.is_physical_key_pressed(KEY_SPACE):
+		if Input.is_action_pressed(&"atacar"):
 			vigia.atacar()
 		return movendo
 

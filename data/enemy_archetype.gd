@@ -14,8 +14,10 @@ enum Prioridade { PORTAO, DEFENSOR, JOGADOR }
 @export var attack_interval:float = 2.2
 @export var attack_range:float = 1.45
 @export var windup:float = 0.45
-## Cena de combate por componentes (CombateAtor). Vazia = dano por distância no game_manager.
+## Cena de combate por componentes (CombateAtor). Obrigatória: sem ela o inimigo não luta.
 @export var combat_scene:PackedScene
+## Raio da hurtbox em metros (os chefes são mais largos).
+@export var body_radius:float = 0.4
 @export var infection:float = 1.0
 @export var gate_damage:int = 2
 ## Quem prefere atacar quando há mais de um alvo ao alcance.

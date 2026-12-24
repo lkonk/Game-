@@ -116,5 +116,19 @@ Combate (Node3D, combate_ator.gd)
  └─ HitboxComponent (ShapeCast3D)  : consultado só no instante do impacto
 ```
 - `vigia_combate.tscn` (camada 3) e `inimigo_combate.tscn` (camada 4, reutilizada pelo `ObjectPool`).
-- Já migrados: Vigia e Rastejador. Para migrar outro inimigo, preencher `combat_scene` no `.tres` do arquétipo; sem ela continua o dano por distância. Defensores e portões ainda não usam componentes.
+- O Vigia e todos os inimigos usam componentes. Cada arquétipo define `combat_scene` e `body_radius` no `.tres`. Defensores, moradores e portões ainda não.
 - Teste: `godot --headless --path . -s testes/teste_combate.gd`.
+
+## 11. Comandos (InputMap em `project.godot`)
+| Ação | Teclado | Gamepad |
+|---|---|---|
+| `mover_*` | WASD / setas | Analógico esquerdo |
+| `camera_*` | Rato (botão direito) | Analógico direito |
+| `atacar` | Espaço | X / RB |
+| `correr` (segurar) | Shift | B / LB |
+| `interagir` | E | A |
+| `antidoto` | F | Direcional para baixo |
+| `pausa` | Esc / Tab | Start |
+| Menus (`ui_*`) | Setas, Enter, Esc | Direcional, A escolhe, B recua |
+
+O toque continua igual; os comandos táteis escondem-se enquanto se usa um gamepad. Teste: `godot --headless --path . -s testes/teste_gamepad.gd`.

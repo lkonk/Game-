@@ -20,6 +20,18 @@ func _ready() -> void:
 	_camada = collision_layer
 	monitoring = false
 
+## Ajusta a cápsula ao corpo, com a base nos pés (a forma tem de ser local à cena).
+func definir_corpo(raio:float,altura:float) -> void:
+	var forma:CollisionShape3D = get_node_or_null("Forma") as CollisionShape3D
+	if forma == null:
+		return
+	var capsula:CapsuleShape3D = forma.shape as CapsuleShape3D
+	if capsula == null:
+		return
+	capsula.radius = raio
+	capsula.height = maxf(altura,raio*2.0)
+	forma.position.y = capsula.height*0.5
+
 ## Desligada sai das consultas de física (morte ou nó parado no ObjectPool).
 func definir_ativo(valor:bool) -> void:
 	ativo = valor

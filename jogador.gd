@@ -256,12 +256,11 @@ func _unhandled_input(evento:InputEvent):
 # Movimento comum aos estados: entrada, corrida e vigor, colisão e escadas. Devolve true se andou.
 # fator = multiplicador de velocidade do estado (atacar e ferido abrandam o corpo).
 func aplicar_movimento(dt:float,fator:float) -> bool:
-	var teclado = Vector2(Input.get_axis("ui_left","ui_right"),Input.get_axis("ui_up","ui_down"))
-	teclado.x += int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A))
-	teclado.y += int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W))
-	var entrada = (eixo+teclado).limit_length()
+	# Teclado e analógico esquerdo do gamepad (InputMap), somados ao analógico tátil.
+	var comando:Vector2 = Input.get_vector(&"mover_esquerda",&"mover_direita",&"mover_frente",&"mover_tras")
+	var entrada = (eixo+comando).limit_length()
 	var d = Vector3(entrada.x,0,entrada.y).rotated(Vector3.UP,orbita)
-	rapido = (correr or Input.is_physical_key_pressed(KEY_SHIFT)) and not exausto and d.length_squared()>.01
+	rapido = (correr or Input.is_action_pressed(&"correr")) and not exausto and d.length_squared()>.01
 	var vel = 7.5
 	if rapido:
 		vel = 12

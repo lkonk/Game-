@@ -36,6 +36,10 @@ var contexto = Button.new()
 var pular = Button.new()
 var botao_menu = Button.new()
 var cruz = Control.new()
+var usando_gamepad:bool = false
+var texto_prompt:String = ""
+## O que o botão de recuar (B / Esc) faz no menu aberto; inválido = nada.
+var acao_voltar:Callable = Callable()
 var mapa: Control
 var barra_vida: BarraGotica
 var barra_vigor: BarraGotica
@@ -450,9 +454,12 @@ func ornamento(largura:float)->Ornamento:
 	return o
 
 func limpar(no:Node):
+	# Estes nós são reutilizados por todos os menus: só se desligam, nunca se libertam.
+	var fixos:Array = [titulo_menu,subtitulo_menu,descricao_menu,lista_menu]
 	for filho in no.get_children():
 		no.remove_child(filho)
-		filho.queue_free()
+		if not fixos.has(filho):
+			filho.queue_free()
 
 # Ecrã-título: o mundo continua a orbitar atrás, título serifado, ornamento e "Toque para começar".
 func criar_ecra_titulo():
@@ -508,7 +515,39 @@ func mostrar_titulo():
 	camada_menu.hide()
 	ecra_titulo.show()
 
+# Mostra os comandos táteis só quando se joga por toque; um gamepad esconde-os.
+func definir_gamepad(valor:bool) -> void:
+	if usando_gamepad == valor:
+		return
+	usando_gamepad = valor
+	analogico.visible = not valor
+	acoes.visible = not valor
+	mostrar_prompt()
+	if valor:
+		convite.text = "Prima um botão para começar"
+	else:
+		convite.text = "Toque para começar"
+
+func detetar_dispositivo(e:InputEvent) -> void:
+	if e is InputEventJoypadButton:
+		definir_gamepad(true)
+	elif e is InputEventJoypadMotion:
+		# Ignora a deriva dos analógicos.
+		if absf(e.axis_value) > 0.5:
+			definir_gamepad(true)
+	elif e is InputEventScreenTouch or e is InputEventKey or e is InputEventMouseButton:
+		definir_gamepad(false)
+
+# Gamepad desligado a meio do jogo: pausa e devolve os comandos táteis.
+func _ao_mudar_gamepad(_dispositivo:int,ligado:bool) -> void:
+	if ligado or not usando_gamepad:
+		return
+	definir_gamepad(false)
+	if jogo.estado=="jogo" and jogo.menu=="":
+		abrir_pausa()
+
 func _input(e):
+	detetar_dispositivo(e)
 	if ecra_titulo.visible:
 		var tocou = false
 		if e is InputEventScreenTouch and e.pressed:
@@ -517,22 +556,32 @@ func _input(e):
 			tocou = true
 		if e is InputEventKey and e.pressed and not e.echo:
 			tocou = true
+		if e is InputEventJoypadButton and e.pressed:
+			tocou = true
 		if tocou:
 			ecra_titulo.hide()
 			get_viewport().set_input_as_handled()
 			jogo.menu_principal()
 		return
-	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode==KEY_ESCAPE or e.keycode==KEY_TAB:
-			if jogo.estado=="jogo" and jogo.menu=="":
-				abrir_pausa()
-				get_viewport().set_input_as_handled()
-			elif jogo.menu=="pausa":
-				jogo.fechar()
-				get_viewport().set_input_as_handled()
+	if e.is_action_pressed(&"pausa"):
+		if jogo.estado=="jogo" and jogo.menu=="":
+			abrir_pausa()
+			get_viewport().set_input_as_handled()
+			return
+		if jogo.menu=="pausa":
+			get_viewport().set_input_as_handled()
+			guardar_opcoes()
+			jogo.fechar()
+			return
+	if e.is_action_pressed(&"ui_cancel") and camada_menu.visible and acao_voltar.is_valid():
+		get_viewport().set_input_as_handled()
+		acao_voltar.call()
 
 # Abre um menu com título (e subtítulo opcional); as opções entram com opcao().
 func abrir_menu(titulo:String,subtitulo:=""):
+	acao_voltar = Callable()
+	if jogo.estado=="jogo":
+		acao_voltar = jogo.fechar
 	limpar(conteudo_menu)
 	limpar(lista_menu)
 	conteudo_menu.add_child(titulo_menu)
@@ -581,6 +630,7 @@ func abrir_pausa():
 	if jogo.estado!="jogo":
 		return
 	jogo.menu = "pausa"
+	acao_voltar = jogo.fechar
 	jogo.jogador.ativo = false
 	jogo.jogador.eixo = Vector2.ZERO
 	limpar(conteudo_menu)
@@ -648,6 +698,7 @@ func abrir_pausa():
 
 # Painel de detalhe: lista de entradas à esquerda e descrição à direita (como os menus de itens).
 func painel_detalhe(titulo:String,entradas:Array):
+	acao_voltar = abrir_pausa
 	limpar(conteudo_menu)
 	conteudo_menu.add_child(titulo_menu)
 	titulo_menu.text = titulo.to_upper()
@@ -742,6 +793,7 @@ func mostrar_estado():
 	painel_detalhe("Estado",[["Atributos",texto]])
 
 func mostrar_mapa():
+	acao_voltar = abrir_pausa
 	limpar(conteudo_menu)
 	conteudo_menu.add_child(titulo_menu)
 	titulo_menu.text = "MAPA"
@@ -769,6 +821,9 @@ func mostrar_mapa():
 
 # Sistema: volume, sensibilidade da câmara e brilho (guardados em user://opcoes.cfg).
 func mostrar_sistema(no_titulo:=false):
+	acao_voltar = sair_sistema_pausa
+	if no_titulo:
+		acao_voltar = sair_sistema_titulo
 	limpar(conteudo_menu)
 	conteudo_menu.add_child(titulo_menu)
 	titulo_menu.text = "SISTEMA"
@@ -878,6 +933,7 @@ func aplicar_opcoes():
 
 # Ligações ao EventBus: o HUD nunca consulta o jogo em _process; cada valor chega por sinal.
 func ligar_eventos():
+	Input.joy_connection_changed.connect(_ao_mudar_gamepad)
 	EventBus.player_hp_changed.connect(_ao_vida)
 	EventBus.player_vigor_changed.connect(_ao_vigor)
 	EventBus.plague_changed.connect(_ao_peste)
@@ -925,8 +981,14 @@ func _ao_chefe(visivel:bool,nome:String,hp:int,hp_max:int):
 
 # Botão contextual (portão, altar, forja...): texto vazio esconde-o.
 func _ao_prompt(texto:String,_acao:StringName):
-	contexto.text = texto
-	contexto.visible = texto!=""
+	texto_prompt = texto
+	mostrar_prompt()
+
+func mostrar_prompt() -> void:
+	contexto.text = texto_prompt
+	if usando_gamepad:
+		contexto.text = texto_prompt.replace("◆","(A)")
+	contexto.visible = texto_prompt!=""
 
 func notificar(texto:String):
 	aviso.text = texto

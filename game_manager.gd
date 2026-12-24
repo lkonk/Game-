@@ -28,6 +28,10 @@ const VENTO_HZ = 22050.0
 const NUMERO_MORADORES = 8
 const ALTURA_MORADORES = [1.74,1.2,1.68,1.78,1.76,1.72,1.66,1.3]
 const RECUO_GOLPE = 1.6
+## Raio da hurtbox do Vigia (vigia_combate.tscn).
+const RAIO_VIGIA:float = 0.35
+## Rotação da câmara pelo analógico direito: equivale a arrastar o dedo a esta velocidade (px/s).
+const CAMARA_ANALOGICO:float = 320.0
 
 const SHADER_POS = """shader_type canvas_item;
 uniform sampler2D tela : hint_screen_texture, filter_linear;
@@ -319,11 +323,12 @@ func liberar_ator(a) -> void:
 func ligar_combate(a) -> void:
 	var cena:PackedScene = a.arq.combat_scene
 	if cena == null:
+		push_error("Arquétipo sem combat_scene: %s" % a.arq.archetype_id)
 		return
 	var combate:CombateAtorScript = pool.obter(StringName(cena.resource_path),_criar_combate.bind(cena))
 	combate.position = a.p
 	combate.ativar(a,float(a.pv_max))
-	combate.hitbox.definir_alcance(a.arq.attack_range+0.15)
+	combate.hurtbox.definir_corpo(a.arq.body_radius,a.arq.height)
 	a.combate = combate
 
 func _criar_combate(cena:PackedScene) -> CombateAtorScript:
@@ -597,6 +602,14 @@ func _notification(what):
 func _input(e):
 	if estado!="jogo" or menu!="":
 		return
+	if e.is_action_pressed(&"interagir") and acao_contexto!="":
+		get_viewport().set_input_as_handled()
+		interagir()
+		return
+	if e.is_action_pressed(&"antidoto"):
+		get_viewport().set_input_as_handled()
+		tomar_antidoto()
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed and not e.canceled:
 			if analogico.get_global_rect().has_point(e.position):
@@ -688,6 +701,7 @@ func viajar_arena():
 		a.recompensa = 30
 		a.especial = 5.0
 		a.estado_base = &"arena"
+		ligar_combate(a)
 		a.maquina = EnemyStates.criar_maquina(a)
 		chefes.append(a)
 		EventBus.announcement.emit("VAMPIRO ALADO",Color("#c0302a"),3.0)
@@ -1389,21 +1403,6 @@ func reagir_a_dano(a,dano:int) -> void:
 func golpear():
 	tocar("corte")
 	var atingiu:bool = jogador.golpear_alvos()>0
-	# Inimigos ainda sem componentes: dano por distância e ângulo.
-	var alvos = inimigos.duplicate()
-	alvos.append_array(chefes)
-	for a in alvos:
-		if a.morto or a.combate != null:
-			continue
-		var d:Vector3 = a.p-jogador.position
-		var alcance = 2.5+.55*jogador.espada
-		if a.arq.is_boss:
-			alcance += 0.8
-		if d.length()<alcance and jogador.rumo.dot(d.normalized())>-.2:
-			ferir(a,jogador.dano_golpe())
-			if not a.morto:
-				empurrar(a,Vector3(d.x,0,d.z).normalized())
-			atingiu = true
 	if atingiu:
 		tocar("impacto")
 	else:
@@ -1474,15 +1473,16 @@ func empurrar(a,direcao:Vector3):
 			return
 		distancia *= 0.5
 
-func dano_vigia(d:float,infeccao:float,origem:=Vector3.INF):
-	var fonte:Vector3 = origem
-	if is_inf(fonte.x):
-		fonte = jogador.position-jogador.rumo
-	jogador.combate.hurtbox.receber(Golpe.new(d,fonte,Vector3.ZERO,infeccao))
-
 # Golpe de um inimigo com componentes: o HitboxComponent decide se o Vigia está ao alcance.
-func golpe_inimigo(a) -> void:
-	a.combate.hitbox.golpear(Golpe.new(dano_inimigo(a),a.p,a.rumo,infeccao_inimigo(a)))
+func golpe_inimigo(a) -> int:
+	return golpe_em_alcance(a,a.arq.attack_range+0.5,dano_inimigo(a),infeccao_inimigo(a))
+
+# O alcance é de centro a centro; o cilindro desconta o raio do corpo do Vigia.
+func golpe_em_alcance(a,alcance:float,dano:float,infeccao:float) -> int:
+	if a.combate == null:
+		return 0
+	a.combate.hitbox.definir_alcance(alcance-RAIO_VIGIA)
+	return a.combate.hitbox.golpear(Golpe.new(dano,a.p,a.rumo,infeccao))
 
 func _ao_vigia_atingido(_vigia:Object,golpe:Golpe,_dano:float) -> void:
 	peste = minf(100,peste+golpe.infeccao)
@@ -1970,6 +1970,9 @@ func _physics_process(dt):
 		return
 	if estado!="jogo" or menu!="":
 		return
+	var olhar:float = Input.get_axis(&"camera_esquerda",&"camera_direita")
+	if olhar!=0.0:
+		girar(olhar*CAMARA_ANALOGICO*dt)
 	camera_jogo(1-exp(-13*dt))
 	terra.mover_portoes(jogador.position,inimigos,dt)
 	inimigos_tick(dt)

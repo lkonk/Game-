@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://systems/combat/hitbox_component.gd" id="4_hitbox"]
 
 [sub_resource type="CapsuleShape3D" id="Corpo"]
+resource_local_to_scene = true
 radius = 0.4
 height = 1.75
 
