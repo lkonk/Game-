@@ -106,3 +106,15 @@ Interface sóbria inspirada em Elden Ring, desenhada só com Controls e `_draw` 
 - **Ervas:** reforçam o tratamento (+cura) e rendem um segundo antídoto ao destilar.
 - **Portões:** reparar, reforçar, barricada, espinhos, braseiro, trave reforçada, purificar cinza (de dia) e defensores; a cinza corrompida reduz a eficácia da reparação seguinte.
 - **13ª noite (Lua de Sangue):** atmosfera carmesim, Lobisomem Negro (quebra-portões) e Vampiro Alado (flanqueador).
+
+## 10. Combate por componentes (`systems/combat/`)
+```
+Combate (Node3D, combate_ator.gd)
+ ├─ HealthComponent (Node)         : vida, sinais mudou e morreu
+ ├─ HurtboxComponent (Area3D)      : recebe o Golpe, aplica a redução, sinal atingido
+ │   └─ Forma (CollisionShape3D)
+ └─ HitboxComponent (ShapeCast3D)  : consultado só no instante do impacto
+```
+- `vigia_combate.tscn` (camada 3) e `inimigo_combate.tscn` (camada 4, reutilizada pelo `ObjectPool`).
+- Já migrados: Vigia e Rastejador. Para migrar outro inimigo, preencher `combat_scene` no `.tres` do arquétipo; sem ela continua o dano por distância. Defensores e portões ainda não usam componentes.
+- Teste: `godot --headless --path . -s testes/teste_combate.gd`.

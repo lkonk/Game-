@@ -9,6 +9,7 @@ const Heroi = preload("res://jogador.gd")
 const Rig = preload("res://rig_3d.gd")
 const Interface = preload("res://ui/interface_gotica.gd")
 const AtorScript = preload("res://entities/ator.gd")
+const CombateAtorScript = preload("res://systems/combat/combate_ator.gd")
 const EnemyStates = preload("res://entities/enemies/enemy_states.gd")
 const EnemyAIDirectorScript = preload("res://ai/enemy_ai_director.gd")
 const WaveSpawnerScript = preload("res://systems/wave_spawner.gd")
@@ -127,11 +128,12 @@ var agua:int = 0:
 		agua = valor
 		if antes != valor:
 			EventBus.resource_changed.emit(&"agua",valor,valor-antes)
-var vida:float = 100.0:
+# Vida do Vigia: vive no HealthComponent dele; isto é só um atalho para menus, save e regras.
+var vida:float:
+	get:
+		return jogador.combate.saude.hp
 	set(valor):
-		vida = valor
-		if is_instance_valid(jogador):
-			EventBus.player_hp_changed.emit(vida,vida_maxima())
+		jogador.combate.saude.definir(valor)
 var peste:float = 0.0:
 	set(valor):
 		var antes:float = peste
@@ -235,6 +237,8 @@ func _ready():
 	jogador.terreno = terra
 	jogador.position = terra.pe(Vector3(1.5,0,104))+Vector3.UP*.1
 	jogador.golpe.connect(golpear)
+	jogador.combate.atingido.connect(_ao_vigia_atingido)
+	jogador.combate.saude.mudou.connect(_ao_mudar_vida)
 	jogador.passo.connect(passada)
 	terra.trava.connect(notificar.bind("Portão trancado: inimigos próximos!"))
 	terra.som.connect(tocar)
@@ -302,6 +306,7 @@ func ator(tipo:String,p:Vector3,h:float,pv:int,variante:=-1,vel_ref:=2.6) -> Ato
 func liberar_ator(a) -> void:
 	if a.s == null:
 		return
+	soltar_combate(a)
 	var eh_chefe:bool = a.arq != null and a.arq.is_boss
 	if eh_chefe:
 		a.s.queue_free()
@@ -309,6 +314,34 @@ func liberar_ator(a) -> void:
 	else:
 		pool.devolver(a.chave_pool,a.s)
 	a.liberar()
+
+# Liga ao inimigo a cena de combate do arquétipo, reutilizada pelo pool.
+func ligar_combate(a) -> void:
+	var cena:PackedScene = a.arq.combat_scene
+	if cena == null:
+		return
+	var combate:CombateAtorScript = pool.obter(StringName(cena.resource_path),_criar_combate.bind(cena))
+	combate.position = a.p
+	combate.ativar(a,float(a.pv_max))
+	combate.hitbox.definir_alcance(a.arq.attack_range+0.15)
+	a.combate = combate
+
+func _criar_combate(cena:PackedScene) -> CombateAtorScript:
+	var combate:CombateAtorScript = cena.instantiate()
+	add_child(combate)
+	combate.atingido.connect(_ao_inimigo_atingido)
+	return combate
+
+# Desliga os componentes e devolve-os ao pool; a vida final fica guardada no ator.
+func soltar_combate(a) -> void:
+	var combate:CombateAtorScript = a.combate
+	if combate == null:
+		return
+	var pv_final:int = a.pv
+	a.combate = null
+	a.pv = pv_final
+	combate.desativar()
+	pool.devolver(StringName(a.arq.combat_scene.resource_path),combate)
 
 func frente_camera()->Vector3:
 	return -cam.global_basis.z
@@ -318,6 +351,8 @@ func frente_camera()->Vector3:
 func mover(a,p:Vector3,dt:float):
 	var dx:Vector3 = p-a.p
 	a.p = p
+	if a.combate != null:
+		a.combate.position = p
 	var plano = Vector3(dx.x,0,dx.z)
 	if a.recuado:
 		a.recuado = false
@@ -353,6 +388,7 @@ func matar_ator(a,manter:bool):
 		return
 	a.morto = true
 	a.pv = mini(a.pv,0)
+	soltar_combate(a)
 	Rig.iniciar_acao(a.est,"dead",1.6)
 	a.morte_t = 1.6
 	a.manter = manter
@@ -445,7 +481,7 @@ func preparar_pos_processo():
 	camada.add_child(tela_cheia)
 
 func vida_maxima()->float:
-	return 100.0+jogador.armadura*25+jogador.nivel*15
+	return jogador.vida_maxima()
 
 func atualizar_pos_processo(dt:float):
 	var alvo = 0.0
@@ -1217,6 +1253,7 @@ func criar_inimigo(arq:Resource,face:int) -> AtorScript:
 	if arq.is_flanker:
 		a.estado_base = &"flanquear"
 		a.p = terra.pe(p)+Vector3.UP*0.8
+	ligar_combate(a)
 	a.maquina = EnemyStates.criar_maquina(a)
 	inimigos.append(a)
 	diretor.decidir(a)
@@ -1313,6 +1350,17 @@ func ferir(a,dano:int):
 	if a.morto:
 		return
 	a.pv -= dano
+	reagir_a_dano(a,dano)
+
+# O HurtboxComponent já descontou a vida; aqui ficam só as consequências do golpe do Vigia.
+func _ao_inimigo_atingido(a:AtorScript,golpe:Golpe,dano:float) -> void:
+	reagir_a_dano(a,roundi(dano))
+	if not a.morto:
+		var d:Vector3 = a.p-golpe.origem
+		empurrar(a,Vector3(d.x,0,d.z).normalized())
+
+# Consequências de um dano já aplicado: aviso à interface, morte, recompensa ou animação de dor.
+func reagir_a_dano(a,dano:int) -> void:
 	a.flash = .18
 	EventBus.enemy_damaged.emit(a.s,a.id,maxi(a.pv,0),a.pv_max,dano)
 	if a.pv<=0:
@@ -1340,18 +1388,19 @@ func ferir(a,dano:int):
 
 func golpear():
 	tocar("corte")
-	var atingiu = false
+	var atingiu:bool = jogador.golpear_alvos()>0
+	# Inimigos ainda sem componentes: dano por distância e ângulo.
 	var alvos = inimigos.duplicate()
 	alvos.append_array(chefes)
 	for a in alvos:
-		if a.morto:
+		if a.morto or a.combate != null:
 			continue
 		var d:Vector3 = a.p-jogador.position
 		var alcance = 2.5+.55*jogador.espada
 		if a.arq.is_boss:
 			alcance += 0.8
 		if d.length()<alcance and jogador.rumo.dot(d.normalized())>-.2:
-			ferir(a,2+jogador.espada)
+			ferir(a,jogador.dano_golpe())
 			if not a.morto:
 				empurrar(a,Vector3(d.x,0,d.z).normalized())
 			atingiu = true
@@ -1426,12 +1475,21 @@ func empurrar(a,direcao:Vector3):
 		distancia *= 0.5
 
 func dano_vigia(d:float,infeccao:float,origem:=Vector3.INF):
-	vida -= maxf(1,d-jogador.armadura*1.8)
-	peste = minf(100,peste+infeccao)
-	var fonte = origem
+	var fonte:Vector3 = origem
 	if is_inf(fonte.x):
 		fonte = jogador.position-jogador.rumo
-	jogador.receber_golpe(fonte,4.5)
+	jogador.combate.hurtbox.receber(Golpe.new(d,fonte,Vector3.ZERO,infeccao))
+
+# Golpe de um inimigo com componentes: o HitboxComponent decide se o Vigia está ao alcance.
+func golpe_inimigo(a) -> void:
+	a.combate.hitbox.golpear(Golpe.new(dano_inimigo(a),a.p,a.rumo,infeccao_inimigo(a)))
+
+func _ao_vigia_atingido(_vigia:Object,golpe:Golpe,_dano:float) -> void:
+	peste = minf(100,peste+golpe.infeccao)
+	jogador.receber_golpe(golpe.origem,4.5)
+
+func _ao_mudar_vida(hp:float,hp_max:float) -> void:
+	EventBus.player_hp_changed.emit(hp,hp_max)
 
 # Defensor ferido: flash, recuo curto e, sem vida, queda animada.
 func dano_guarda(g,dano:float,origem:Vector3):
@@ -2198,7 +2256,6 @@ func continuar():
 	madeira = d.madeira
 	pedra = d.pedra
 	ervas = d.get("ervas",0)
-	vida = d.vida
 	peste = d.peste
 	cinzas = d.get("cinzas",0)
 	antidotos = d.get("antidotos",0)
@@ -2207,6 +2264,8 @@ func continuar():
 	for k in ["espada","armadura","runa","vigor"]:
 		jogador.set(k,d[k])
 	jogador.definir_nivel(d.get("nivel",0))
+	# Depois da armadura e da consagração, que definem a vida máxima.
+	vida = d.vida
 	jogador.lanterna.omni_range = 4.5+jogador.runa*1.5
 	jogador.position = d.p
 	for i in d.setor:

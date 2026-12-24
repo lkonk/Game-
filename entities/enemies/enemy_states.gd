@@ -1,7 +1,7 @@
 ## Estados dos inimigos (StateMachine + State). Cada estado só executa o que o Diretor de IA decidiu:
 ## o diretor escolhe alvo e ponto de cerco em lote; aqui há movimento local, golpes e reações.
 ## Contrato com quem simula (Ator.ctx, o game_manager): terra, jogador, mover(), atacar_ator(),
-## dano_vigia(), dano_guarda(), dano_portao(), dano_inimigo(), infeccao_inimigo(),
+## golpe_inimigo(), dano_vigia(), dano_guarda(), dano_portao(), dano_inimigo(), infeccao_inimigo(),
 ## velocidade_inimigo(), vigia_exposto(), livre_para_inimigo(), arena_centro().
 extends RefCounted
 
@@ -117,6 +117,10 @@ class Preparar extends StateScript:
 			if defensor.vivo() and a.distancia_plana(defensor.p) < alcance+0.8:
 				ctx.dano_guarda(defensor,ctx.dano_inimigo(a),a.p)
 				return
+		if a.alvo_tipo == AtorScript.Alvo.JOGADOR and a.combate != null:
+			if ctx.vigia_exposto(a) or a.arq.is_flanker:
+				ctx.golpe_inimigo(a)
+			return
 		if a.alvo_tipo == AtorScript.Alvo.JOGADOR:
 			if not ctx.jogador.morto and a.distancia_plana(ctx.jogador.position) < alcance+0.5 and (ctx.vigia_exposto(a) or a.arq.is_flanker):
 				ctx.dano_vigia(ctx.dano_inimigo(a),ctx.infeccao_inimigo(a),a.p)

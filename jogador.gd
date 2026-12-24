@@ -10,6 +10,8 @@ extends CharacterBody3D
 
 const Rig = preload("res://rig_3d.gd")
 const PlayerStates = preload("res://entities/player/player_states.gd")
+const CombateAtorScript = preload("res://systems/combat/combate_ator.gd")
+const CENA_COMBATE:PackedScene = preload("res://systems/combat/vigia_combate.tscn")
 
 signal golpe
 signal hit_window_opened
@@ -20,6 +22,11 @@ signal passo(pedra:bool)
 const ATAQUE_DURACAO = 0.42
 const ATAQUE_RECARGA = 0.52
 const DOR_DURACAO = 0.3
+## Alcance da espada até à superfície do corpo do alvo, e ganho por nível.
+const ALCANCE_GOLPE:float = 2.1
+const ALCANCE_POR_NIVEL:float = 0.55
+const DANO_BASE:int = 2
+const REDUCAO_POR_ARMADURA:float = 1.8
 
 
 var terreno
@@ -33,14 +40,18 @@ var correr = false
 var exausto = false
 var rapido = false
 var espada = 0
-var armadura = 0
-var nivel = 0
+var armadura:int = 0:
+	set(valor):
+		armadura = valor
+		atualizar_defesa()
+var nivel:int = 0
 var runa = 0
 var golpe_t = 0.0
 var impulso = Vector3.ZERO
 var recarga = 0.0
 var dor = 0.0
 var vento = 0.3
+var combate:CombateAtorScript
 var rig: Node3D
 var estado_anim = {}
 var maquina
@@ -72,6 +83,10 @@ func _ready():
 		col.shape.height = 1.8
 		col.position.y = .9
 		add_child(col)
+	combate = CENA_COMBATE.instantiate()
+	add_child(combate)
+	combate.ativar(self,vida_maxima())
+	atualizar_defesa()
 	rig = Rig.criar_rig("Vigia",1.85,0)
 	add_child(rig)
 	estado_anim = Rig.novo_estado(1.85,0.0,7.5)
@@ -130,8 +145,27 @@ func _ready():
 # Nível da armadura (nv.0 a nv.3): bónus de vida/vigor e brasa progressiva na armadura.
 func definir_nivel(n:int):
 	nivel = clampi(n,0,3)
+	atualizar_defesa()
 	EventBus.armor_level_changed.emit(nivel)
 	Rig.definir_brilho(rig,nivel)
+
+func vida_maxima() -> float:
+	return 100.0+armadura*25.0+nivel*15.0
+
+# Leva a armadura e a consagração aos componentes (vida máxima e redução de dano).
+func atualizar_defesa() -> void:
+	if combate == null:
+		return
+	combate.saude.definir_maximo(vida_maxima())
+	combate.hurtbox.reducao = armadura*REDUCAO_POR_ARMADURA
+
+func dano_golpe() -> int:
+	return DANO_BASE+espada
+
+# Golpe da espada pelos componentes. Devolve quantos inimigos foram atingidos.
+func golpear_alvos() -> int:
+	combate.hitbox.definir_alcance(ALCANCE_GOLPE+ALCANCE_POR_NIVEL*espada)
+	return combate.hitbox.golpear(Golpe.new(float(dano_golpe()),global_position,rumo))
 
 func apontar(q:Vector3):
 	var d = Vector3(q.x-position.x,0,q.z-position.z).normalized()
@@ -164,6 +198,7 @@ func morrer():
 		return
 	morto = true
 	ativo = false
+	combate.hurtbox.definir_ativo(false)
 	velocity = Vector3.ZERO
 	Rig.iniciar_acao(estado_anim,"dead",1.6)
 	maquina.transicionar(&"morto")
