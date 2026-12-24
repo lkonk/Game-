@@ -4,6 +4,8 @@
 class_name Ator
 extends RefCounted
 
+const CombateAtorScript = preload("res://systems/combat/combate_ator.gd")
+
 enum Alvo { NENHUM, PORTAO, DEFENSOR, JOGADOR }
 
 static var _proximo_id:int = 1
@@ -16,7 +18,18 @@ var chave_pool:StringName = &""
 var s:Node3D
 var p:Vector3 = Vector3.ZERO
 var h:float = 1.8
-var pv:int = 1
+## Componentes de combate (null nos atores que ainda usam dano por distância).
+var combate:CombateAtorScript
+## Vida: vive no HealthComponent quando há componentes, senão neste campo.
+var pv:int = 1:
+	get:
+		if combate != null:
+			return ceili(combate.saude.hp)
+		return pv
+	set(valor):
+		pv = valor
+		if combate != null:
+			combate.saude.definir(float(valor))
 var pv_max:int = 1
 var morto:bool = false
 var cd:float = 0.0
@@ -86,6 +99,7 @@ func liberar() -> void:
 	if maquina != null:
 		maquina.limpar()
 		maquina = null
+	combate = null
 	alvo_ator = null
 	alvo_inimigo = null
 	ctx = null

@@ -106,3 +106,29 @@ Interface sóbria inspirada em Elden Ring, desenhada só com Controls e `_draw` 
 - **Ervas:** reforçam o tratamento (+cura) e rendem um segundo antídoto ao destilar.
 - **Portões:** reparar, reforçar, barricada, espinhos, braseiro, trave reforçada, purificar cinza (de dia) e defensores; a cinza corrompida reduz a eficácia da reparação seguinte.
 - **13ª noite (Lua de Sangue):** atmosfera carmesim, Lobisomem Negro (quebra-portões) e Vampiro Alado (flanqueador).
+
+## 10. Combate por componentes (`systems/combat/`)
+```
+Combate (Node3D, combate_ator.gd)
+ ├─ HealthComponent (Node)         : vida, sinais mudou e morreu
+ ├─ HurtboxComponent (Area3D)      : recebe o Golpe, aplica a redução, sinal atingido
+ │   └─ Forma (CollisionShape3D)
+ └─ HitboxComponent (ShapeCast3D)  : consultado só no instante do impacto
+```
+- `vigia_combate.tscn` (camada 3) e `inimigo_combate.tscn` (camada 4, reutilizada pelo `ObjectPool`).
+- O Vigia e todos os inimigos usam componentes. Cada arquétipo define `combat_scene` e `body_radius` no `.tres`. Defensores, moradores e portões ainda não.
+- Teste: `godot --headless --path . -s testes/teste_combate.gd`.
+
+## 11. Comandos (InputMap em `project.godot`)
+| Ação | Teclado | Gamepad |
+|---|---|---|
+| `mover_*` | WASD / setas | Analógico esquerdo |
+| `camera_*` | Rato (botão direito) | Analógico direito |
+| `atacar` | Espaço | X / RB |
+| `correr` (segurar) | Shift | B / LB |
+| `interagir` | E | A |
+| `antidoto` | F | Direcional para baixo |
+| `pausa` | Esc / Tab | Start |
+| Menus (`ui_*`) | Setas, Enter, Esc | Direcional, A escolhe, B recua |
+
+O toque continua igual; os comandos táteis escondem-se enquanto se usa um gamepad. Teste: `godot --headless --path . -s testes/teste_gamepad.gd`.
