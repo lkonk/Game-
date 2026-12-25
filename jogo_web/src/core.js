@@ -3,21 +3,22 @@
 /** Metros e segundos. Afinar aqui; os outros módulos não têm números de equilíbrio. */
 export const N = {
   noites: 5, dia: 270, preparo: 55, duracaoNoite: 200, tolerancia: 60,
-  gente: 4, pao: 5, turfa: 24, metaGente: 14, bolsa: 4,
+  gente: 4, pao: 5, turfa: 24, metaGente: 18, bolsa: 4,
   muro: { h: 4.4, z0: -2.6, z1: 0, x: 17, vao: 2.4, alto: 3.5 },
   calcada: { meia: 3.7, fim: 66 },
   fogo: { raio: 8.5, porTurfa: 55, max: 110, dura: 95, chuva: 1.35 },
   grade: { hp: 120, subir: 3.2, cair: 0.35, reparo: 2, refazer: 14, voz: 24 },
   abrigo: { porta: 24, entre: 8 },
-  heroi: { hp: 120, folego: 100, vel: 5.8, raio: 0.42, alcance: 2.9, golpe: 0.5, janela: 0.42, custoGolpe: 12, calor: 2.5, custoEmpurrao: 20, custoEsquiva: 18, recupera: 30, empurrao: 0.42, alcanceEmpurrao: 2.1, esquiva: 0.36, velEsquiva: 12 },
-  /** Quem guarda a porta. `golpe` em segundos, `bolsa` e `dano` somam ao normal, `luz` é o raio que trava os afogados. */
+  heroi: { hp: 120, folego: 100, vel: 5.8, raio: 0.42, alcance: 2.9, golpe: 0.5, janela: 0.42, custoGolpe: 12, calor: 2.5, custoEmpurrao: 20, custoEsquiva: 18, recupera: 30, empurrao: 0.42, alcanceEmpurrao: 2.1, esquiva: 0.36, velEsquiva: 12, corre: 1.5, custoCorre: 13, custoPasseio: 4, salto: 7.3, custoSalto: 10, queda: 14.5 },
+  gravidade: 22,
+  /** Quem guarda a porta. `bolsa` e `dano` somam ao normal, `luz` é o raio que trava os afogados. Alcance e cadência vêm da arma (quest-itens.js). */
   sentinelas: {
-    brites: { hp: 120, vel: 5.8, alcance: 2.9, golpe: 0.5, custo: 12, dano: 0, bolsa: 0, recupera: 1.25, calor: 1, ervas: 0, luz: 0 },
-    fernao: { hp: 145, vel: 5.2, alcance: 2.5, golpe: 0.64, custo: 16, dano: 1, bolsa: 0, recupera: 1, calor: 1, ervas: 0, luz: 0 },
-    mecia: { hp: 100, vel: 6.5, alcance: 3.5, golpe: 0.44, custo: 11, dano: 0, bolsa: 0, recupera: 1, calor: 1, ervas: 0, luz: 0 },
-    gaspar: { hp: 112, vel: 5.6, alcance: 2.8, golpe: 0.52, custo: 12, dano: 0, bolsa: 2, recupera: 1, calor: 1.8, ervas: 1, luz: 4.5 },
+    brites: { hp: 120, vel: 5.8, dano: 0, bolsa: 0, recupera: 1.25, calor: 1, ervas: 0, luz: 0 },
+    fernao: { hp: 145, vel: 5.2, dano: 0.5, bolsa: 0, recupera: 1, calor: 1, ervas: 0, luz: 0 },
+    mecia: { hp: 100, vel: 6.5, dano: 0, bolsa: 0, recupera: 1, calor: 1, ervas: 0, luz: 0 },
+    gaspar: { hp: 112, vel: 5.6, dano: 0, bolsa: 2, recupera: 1, calor: 1.8, ervas: 1, luz: 4.5 },
   },
-  cavalo: { vel: 11.5, carga: 15, acelera: 7, trava: 13, custoCarga: 34, tempoCarga: 0.9, pisa: 5.2, raio: 0.62, casa: { x: -4.7, z: -8.4, r: 0.5 } },
+  cavalo: { vel: 11.5, galope: 1.28, custoGalope: 5, salto: 8.2, carga: 15, acelera: 7, trava: 13, custoCarga: 34, tempoCarga: 0.9, pisa: 5.2, raio: 0.62, casa: { x: -4.7, z: -8.4, r: 0.5 } },
   bestas: {
     afogado: { h: 1.75, hp: 3, vel: 2.1, dano: 8, ritmo: 2, alcance: 1.5, aviso: 0.5, grade: 3, raio: 0.42, recuo: 1 },
     rastejo: { h: 1.0, hp: 2, vel: 4.1, dano: 7, ritmo: 1.7, alcance: 1.6, aviso: 0.38, grade: 1, raio: 0.45, recuo: 1.25 },
@@ -25,15 +26,15 @@ export const N = {
     casco: { h: 2.3, hp: 9, vel: 1.45, dano: 12, ritmo: 2.7, alcance: 2.1, aviso: 0.8, grade: 9, raio: 0.7, recuo: 0.3 },
     enforcado: { h: 1.95, hp: 4, vel: 3.3, dano: 9, ritmo: 1.9, alcance: 1.7, aviso: 0.42, grade: 2, raio: 0.42, recuo: 1.1 },
     lanceiro: { h: 1.9, hp: 6, vel: 2.5, dano: 12, ritmo: 2.3, alcance: 2.7, aviso: 0.62, grade: 4, raio: 0.45, recuo: 0.7 },
-    abade: { h: 2.8, hp: 34, vel: 1.9, dano: 15, ritmo: 2.8, alcance: 3.1, aviso: 0.85, grade: 9, raio: 0.7, recuo: 0, nome: 'O Abade Sem Rosto', poder: 'invoca' },
-    alcaide: { h: 2.6, hp: 40, vel: 2.6, dano: 18, ritmo: 2.5, alcance: 3.2, aviso: 0.72, grade: 9, raio: 0.7, recuo: 0, nome: 'O Alcaide Afogado', poder: 'investe' },
-    mae: { h: 3.1, hp: 36, vel: 2.8, dano: 14, ritmo: 2.2, alcance: 2.8, aviso: 0.6, grade: 9, raio: 0.75, recuo: 0, nome: 'A Mãe do Breu', poder: 'raizes' },
+    abade: { h: 2.8, hp: 46, vel: 1.9, dano: 15, ritmo: 2.8, alcance: 3.1, aviso: 0.85, grade: 9, raio: 0.7, recuo: 0, nome: 'O Abade Sem Rosto', poder: 'invoca' },
+    alcaide: { h: 2.6, hp: 58, vel: 2.6, dano: 18, ritmo: 2.5, alcance: 3.2, aviso: 0.72, grade: 9, raio: 0.7, recuo: 0, nome: 'O Alcaide Afogado', poder: 'investe' },
+    mae: { h: 3.1, hp: 48, vel: 2.8, dano: 14, ritmo: 2.2, alcance: 2.8, aviso: 0.6, grade: 9, raio: 0.75, recuo: 0, nome: 'A Mãe do Breu', poder: 'raizes' },
     barqueiro: { h: 3.5, hp: 26, vel: 1.35, dano: 16, ritmo: 3.4, alcance: 3.4, aviso: 1.15, grade: 16, raio: 0.9, recuo: 0 },
   },
   praca: -53,
   maxBestas: 15, maxErmo: 9, atacantes: 2, batedores: 2,
   /** Mundo aberto: distâncias a que os sítios acordam e adormecem, preços e prémios. */
-  ermo: { acorda: 62, dorme: 105, vista: 15, persegue: 46, descobre: 16, emboscada: 13, poder: 8, custos: { gume: ['ferro', 4], cota: ['ferro', 4], grade: ['ferro', 5], cesto: ['ervas', 2], oleo: ['ervas', 3] }, sino: { vel: 0.05, ritmo: 0.09, barqueiro: 0.22 } },
+  ermo: { acorda: 62, dorme: 105, vista: 15, persegue: 46, descobre: 16, emboscada: 13, poder: 8, forja: 10, nivelHp: 0.24, nivelDano: 0.17, elite: { hp: 2.3, dano: 1.25, h: 1.18 }, custos: { gume: ['ferro', 4], cota: ['ferro', 4], grade: ['ferro', 5], cesto: ['ervas', 2], oleo: ['ervas', 3] }, sino: { vel: 0.05, ritmo: 0.09, barqueiro: 0.22 } },
   caravana: { inicio: 78, marco: 50, vel: 2.9, espera: 42, folga: 3.5, medo: 28 },
 };
 
@@ -97,17 +98,19 @@ export class Solidos {
   }
 }
 
-const TECLA = { KeyJ: 'golpe', KeyK: 'empurrar', Space: 'esquivar', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
-const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'empurrar', 4: 'recusar', 5: 'chamar', 6: 'grade', 7: 'grade', 8: 'mapa', 9: 'pausa', 10: 'assobio' };
+const TECLA = { KeyJ: 'golpe', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyR: 'curar', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
+const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'saltar', 4: 'empurrar', 5: 'habil', 6: 'grade', 8: 'mapa', 9: 'pausa', 10: 'assobio', 11: 'mochila', 12: 'curar', 13: 'mochila', 14: 'recusar', 15: 'chamar' };
+/** Quanto se tem de puxar o manípulo do ecrã para correr sem carregar no botão. */
+const PUXA = 82;
 
-/** Teclado, rato, toque e comando reduzidos a: andar (x,z), olhar (ox,oy) e pedidos de ação. */
+/** Teclado, rato, toque e comando reduzidos a: andar (x,z), correr, olhar (ox,oy) e pedidos de ação. */
 export class Entrada {
   constructor(tela) {
-    this.tela = tela; this.t = new Set(); this.pedidos = new Set(); this.antes = {}; this.x = this.z = this.ox = this.oy = 0; this.pau = null; this.dedo = null;
+    this.tela = tela; this.t = new Set(); this.pedidos = new Set(); this.antes = {}; this.x = this.z = this.ox = this.oy = 0; this.pau = null; this.dedo = null; this.corre = this.trancaCorre = false;
     this.toque = matchMedia('(pointer:coarse)').matches; this.aoSoltar = () => {};
     addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat && TECLA[e.code]) this.pedidos.add(TECLA[e.code]); this.t.add(e.code); });
     addEventListener('keyup', (e) => this.t.delete(e.code));
-    addEventListener('blur', () => { this.t.clear(); this.pau = this.dedo = null; });
+    addEventListener('blur', () => { this.t.clear(); this.trancaCorre = false; this.pau = this.dedo = null; });
     addEventListener('pointerdown', (e) => { this.toque = e.pointerType === 'touch'; }, true);
     tela.addEventListener('contextmenu', (e) => e.preventDefault());
     tela.addEventListener('pointerdown', (e) => {
@@ -117,7 +120,7 @@ export class Entrada {
     });
     addEventListener('pointermove', (e) => {
       if (this.preso) { this.ox += e.movementX * 0.0026; this.oy += e.movementY * 0.0021; return; }
-      if (this.pau?.id === e.pointerId) { const dx = e.clientX - this.pau.x, dy = e.clientY - this.pau.y, m = Math.max(50, Math.hypot(dx, dy)); this.pau.dx = dx / m; this.pau.dy = dy / m; }
+      if (this.pau?.id === e.pointerId) { const dx = e.clientX - this.pau.x, dy = e.clientY - this.pau.y, r = Math.hypot(dx, dy), m = Math.max(50, r); this.pau.longe = r > PUXA; this.pau.dx = dx / m; this.pau.dy = dy / m; }
       else if (this.dedo?.id === e.pointerId) { this.ox += (e.clientX - this.dedo.x) * 0.006; this.oy += (e.clientY - this.dedo.y) * 0.005; this.dedo.x = e.clientX; this.dedo.y = e.clientY; }
     });
     for (const s of ['pointerup', 'pointercancel']) addEventListener(s, (e) => { if (this.pau?.id === e.pointerId) this.pau = null; if (this.dedo?.id === e.pointerId) this.dedo = null; });
@@ -129,13 +132,14 @@ export class Entrada {
   ler(dt) {
     const k = (...c) => (c.some((v) => this.t.has(v)) ? 1 : 0); let x = k('KeyD') - k('KeyA'), z = k('KeyW') - k('KeyS');
     this.ox += (k('ArrowRight') - k('ArrowLeft')) * dt * 2.2; this.oy += (k('ArrowDown') - k('ArrowUp')) * dt * 1.4;
-    if (this.pau) { x += this.pau.dx; z -= this.pau.dy; }
+    if (this.pau) { x += this.pau.dx; z -= this.pau.dy; } let corre = !!k('ShiftLeft', 'ShiftRight') || !!this.pau?.longe;
     const g = [...(navigator.getGamepads?.() ?? [])].find((c) => c?.connected);
     if (g) {
+      corre ||= !!g.buttons[7]?.pressed;
       const e = (i) => (Math.abs(g.axes[i] ?? 0) > 0.18 ? g.axes[i] : 0); x += e(0); z -= e(1); this.ox += e(2) * dt * 2.8; this.oy += e(3) * dt * 1.8;
       for (const [i, a] of Object.entries(BOTAO)) { const on = !!g.buttons[i]?.pressed; if (on && !this.antes[i]) { this.pedidos.add(a); if (a === 'usar') this.pedidos.add('ok'); } this.antes[i] = on; }
     }
-    const m = Math.max(1, Math.hypot(x, z)); this.x = x / m; this.z = z / m;
+    const m = Math.max(1, Math.hypot(x, z)); this.x = x / m; this.z = z / m; if (Math.hypot(x, z) < 0.2) this.parou = (this.parou ?? 0) + dt; else this.parou = 0; if (this.parou > 0.6) this.trancaCorre = false; this.corre = corre || this.trancaCorre;
   }
   pediu(a) { return this.pedidos.delete(a); }
   limpa() { this.pedidos.clear(); }

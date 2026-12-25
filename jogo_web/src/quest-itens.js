@@ -1,0 +1,79 @@
+// quest-itens.js — armas, armaduras e amuletos em números: tipos, raridades, sorteio, atributos da Sentinela, experiência e encomendas.
+import { N, escolhe, prende } from './core.js';
+
+export const RARIDADES = [{ nome: 'Comum', cor: '#cfc8b4', ferro: 1 }, { nome: 'Raro', cor: '#86c8f0', ferro: 1 }, { nome: 'Nobre', cor: '#efc255', ferro: 3 }, { nome: 'Relíquia', cor: '#ff9a72', ferro: 6 }];
+export const ESPACOS = { arma: 'Arma', elmo: 'Cabeça', peito: 'Corpo', amuleto: 'Amuleto' };
+/** `dano` soma ao golpe (1 vale 10 no ecrã), `golpe` é a duração em segundos, `custo` é fôlego, `defesa` é a parte do dano que se evita. */
+export const TIPOS = {
+  espada: { s: 'arma', nome: 'Espada', dano: 0.1, alcance: 2.6, golpe: 0.4, custo: 9 }, montante: { s: 'arma', nome: 'Montante', dano: 0.8, alcance: 3.2, golpe: 0.62, custo: 16 },
+  machado: { s: 'arma', nome: 'Machado', dano: 0.5, alcance: 2.6, golpe: 0.5, custo: 12 }, maca: { s: 'arma', nome: 'Maça', dano: 0.3, alcance: 2.4, golpe: 0.48, custo: 11, recuo: 0.7 },
+  alabarda: { s: 'arma', nome: 'Alabarda', dano: 0, alcance: 2.9, golpe: 0.5, custo: 12 }, martelo: { s: 'arma', nome: 'Martelo', dano: 0.5, alcance: 2.5, golpe: 0.57, custo: 15 }, lanca: { s: 'arma', nome: 'Lança', dano: 0, alcance: 3.5, golpe: 0.46, custo: 11 }, cajado: { s: 'arma', nome: 'Cajado', dano: 0, alcance: 2.8, golpe: 0.52, custo: 11, luz: 1 },
+  gibao: { s: 'peito', nome: 'Gibão', vida: 8, defesa: 0.05, folego: 8 }, malha: { s: 'peito', nome: 'Cota de malha', vida: 12, defesa: 0.1 }, brigantina: { s: 'peito', nome: 'Brigantina', vida: 18, defesa: 0.11 }, couraca: { s: 'peito', nome: 'Couraça', vida: 20, defesa: 0.16, vel: -0.04 },
+  capuz: { s: 'elmo', nome: 'Capuz', vida: 5, defesa: 0.02, folego: 10 }, ferro: { s: 'elmo', nome: 'Chapéu de ferro', vida: 10, defesa: 0.04 }, bacinete: { s: 'elmo', nome: 'Bacinete', vida: 9, defesa: 0.07 }, celada: { s: 'elmo', nome: 'Celada', vida: 12, defesa: 0.06 }, coroa: { s: 'elmo', nome: 'Coroa', vida: 16, defesa: 0.07, unico: true }, chifres: { s: 'elmo', nome: 'Elmo de chifres', vida: 14, defesa: 0.06, unico: true },
+  dente: { s: 'amuleto', nome: 'Dente de rastejo', folego: 18, cor: 0xe0dcc4 }, ambar: { s: 'amuleto', nome: 'Conta de âmbar', cura: 0.3, vida: 6, cor: 0xe08a2c }, pedraluz: { s: 'amuleto', nome: 'Pedra-luz', luz: 3.5, cor: 0xb8f0d8 }, espora: { s: 'amuleto', nome: 'Espora de prata', vel: 0.06, cor: 0xc4ccd8 }, osso: { s: 'amuleto', nome: 'Osso de santa', sorve: 3, cor: 0xd8c8a8 }, trevo: { s: 'amuleto', nome: 'Trevo seco', sorte: 0.35, cor: 0x7aa84a }, gato: { s: 'amuleto', nome: 'Olho de gato', critico: 0.1, cor: 0xd8d040 },
+};
+const POR = { arma: ['espada', 'espada', 'montante', 'machado', 'machado', 'maca', 'alabarda', 'martelo', 'lanca', 'cajado'], peito: ['gibao', 'malha', 'brigantina', 'couraca'], elmo: ['capuz', 'ferro', 'bacinete', 'celada'], amuleto: ['dente', 'ambar', 'pedraluz', 'espora', 'osso', 'trevo', 'gato'] };
+const SOBRENOME = [['da guarnição', 'de campo', 'de mercado', 'de ferro velho'], ['de Areal', 'da Barra', 'dos Salineiros', 'do Moinho'], ['do Alcaide velho', 'de Santa Cinza', 'da Condessa', 'do Mestre de Armas'], []];
+const RELIQUIAS = { arma: ['Voto de Sal', 'Quebra-Nevoeiro', 'Última Badalada', 'Lume de Santa Cinza'], peito: ['Pele da Maré', 'Muralha de um Só', 'Mortalha do Bispo'], elmo: ['Olhos do Farol', 'Silêncio da Sé', 'Fronte de Bronze'], amuleto: ['Lágrima da Barca', 'Coração do Paul', 'Unha do Santo'] };
+/** Propriedades extra das peças nobres e das relíquias. */
+const EXTRAS = { arma: [['critico', 0.08], ['sorve', 2], ['recuo', 0.6], ['dano', 0.4]], peito: [['folego', 14], ['vida', 14], ['vel', 0.03], ['cura', 0.25]], elmo: [['folego', 12], ['critico', 0.05], ['vida', 10], ['sorte', 0.2]], amuleto: [['vida', 14], ['folego', 12], ['critico', 0.06], ['dano', 0.3]] };
+/** O que cada senhor do ermo guardava. */
+export const TESOUROS = { abade: { t: 'osso', r: 3, n: 'Dedo do Abade', x: [['vida', 25], ['cura', 0.4]] }, mae: { t: 'lanca', r: 3, n: 'Espinho do Breu', x: [['sorve', 4], ['critico', 0.12]] }, alcaide: { t: 'montante', r: 3, n: 'Montante do Alcaide', x: [['dano', 0.5], ['recuo', 0.6]] }, barqueiro: { t: 'coroa', r: 3, n: 'Coroa dos Afogados', x: [['vida', 30], ['critico', 0.1]] } };
+export const INICIAIS = { brites: ['alabarda', 'Alabarda da porta'], fernao: ['martelo', 'Martelo da forja'], mecia: ['lanca', 'Lança do paul'], gaspar: ['cajado', 'Cajado do guardião'] };
+
+export const rpgNovo = (quem = 'brites') => ({ nivel: 1, xp: 0, pontos: 0, forca: 0, vigor: 0, folego: 0, saco: [], eq: { arma: { id: 1, t: INICIAIS[quem][0], r: 0, nv: 1, m: 0, n: INICIAIS[quem][1], x: [] }, elmo: null, peito: null, amuleto: null }, seq: 1, enc: {}, feitas: {}, conta: {}, dicas: {} });
+export const SACO = 20, REFORCO = 5;
+
+/** Sorteia uma peça. `nv` é o perigo do sítio (1 a 5), `min` a raridade mínima. */
+export function gera(R, nv, { min = 0, s = null, sorte = 0, t = null } = {}) {
+  const k = 1 + sorte, a = Math.random(), p3 = 0.007 * nv * k, p2 = p3 + (0.03 + 0.04 * nv) * k, p1 = p2 + (0.17 + 0.05 * nv) * k; const r = Math.max(min, a < p3 ? 3 : a < p2 ? 2 : a < p1 ? 1 : 0), e = s ?? escolhe(['arma', 'arma', 'arma', 'peito', 'peito', 'elmo', 'elmo', 'amuleto']), tipo = t ?? escolhe(POR[e]), T = TIPOS[tipo];
+  const x = [], q = [...EXTRAS[T.s]]; for (let i = 1; i < r; i++) { const [c, v] = q.splice((Math.random() * q.length) | 0, 1)[0]; x.push([c, Math.round(v * (0.8 + Math.random() * 0.5) * 100) / 100]); } return { id: ++R.seq, t: tipo, r, nv: prende(Math.round(nv), 1, 6), m: 0, n: r === 3 ? escolhe(RELIQUIAS[T.s]) : `${T.nome} ${escolhe(SOBRENOME[r])}`, x };
+}
+export const tesouro = (R, quem, nv) => ({ id: ++R.seq, nv, m: 0, ...structuredClone(TESOUROS[quem]) });
+
+/** Números de uma peça, já com raridade, nível e reforço. */
+export function valores(i) {
+  const T = TIPOS[i.t], v = {}, som = (k, q) => { v[k] = (v[k] ?? 0) + q; }; if (T.s === 'arma') { v.dano = T.dano + i.r * 0.3 + (i.nv - 1) * 0.1 + i.m * 0.15; if (T.recuo) v.recuo = T.recuo; if (T.luz) v.luz = T.luz * (1 + i.r); } else if (T.s === 'amuleto') { for (const k of ['folego', 'cura', 'vida', 'luz', 'vel', 'sorve', 'sorte', 'critico']) if (T[k]) v[k] = T[k] * (1 + i.r * 0.35 + i.m * 0.08); } else { v.vida = Math.round(T.vida * (1 + i.r * 0.35) + (i.nv - 1) * 2 + i.m * 3); v.defesa = T.defesa * (1 + i.r * 0.2) + i.m * 0.008; for (const k of ['folego', 'vel']) if (T[k]) v[k] = T[k]; }
+  for (const [k, q] of i.x) som(k, q); return v;
+}
+const LENTO = { brites: 1, fernao: 1.12, mecia: 0.95, gaspar: 1 };
+/** Tudo o que a Sentinela vale com um dado equipamento. É só contas: a mochila usa-a para comparar. */
+export function atributos(quem, R, melhorias, eq = R.eq) {
+  const s = N.sentinelas[quem], T = TIPOS[eq.arma?.t ?? 'espada'], a = { dano: s.dano + R.forca * 0.15 + (R.nivel - 1) * 0.03 + (melhorias?.has('gume') ? 0.6 : 0), vida: s.hp + R.vigor * 10 + (R.nivel - 1) * 2 + (melhorias?.has('cota') ? 35 : 0), defesa: 0, folego: N.heroi.folego + R.folego * 9, recupera: s.recupera * (1 + R.folego * 0.05), vel: 0, luz: s.luz, alcance: T.alcance, golpe: T.golpe * LENTO[quem], custo: T.custo, sorve: 0, critico: 0.03, sorte: 0, cura: 0, recuo: 0 };
+  for (const e in eq) if (eq[e]) { const v = valores(eq[e]); for (const k in v) a[k] += v[k]; } a.vel = s.vel * (1 + prende(a.vel, -0.15, 0.25)); a.defesa = prende(a.defesa, 0, 0.6); a.vida = Math.round(a.vida); a.folego = Math.round(a.folego); return a;
+}
+const pc = (v) => `${Math.round(v * 100)} %`, dez = (v) => `${Math.round((1 + v) * 10)}`;
+/** Como cada atributo se escreve: rótulo e formato. */
+export const ROTULOS = { dano: ['Dano', dez], golpe: ['Rapidez', (v) => (1 / v).toFixed(1).replace('.', ',')], alcance: ['Alcance', (v) => `${v.toFixed(1).replace('.', ',')} m`], vida: ['Vida', (v) => `${v}`], defesa: ['Defesa', pc], folego: ['Fôlego', (v) => `${v}`], vel: ['Velocidade', (v) => `${v.toFixed(1).replace('.', ',')} m/s`], critico: ['Golpe certeiro', pc], sorve: ['Vida por besta', (v) => `+${Math.round(v)}`], cura: ['Cura das ervas', (v) => `+${pc(v)}`], luz: ['Luz que trava', (v) => `${v.toFixed(1).replace('.', ',')} m`], recuo: ['Empurrão', (v) => `+${pc(v)}`], sorte: ['Sorte', (v) => `+${pc(v)}`] };
+/** Diferenças entre dois conjuntos de atributos: [rótulo, valor novo, sinal]. */
+export function compara(a, b) { const l = []; for (const k in ROTULOS) { const [n, f] = ROTULOS[k], x = f(a[k]), y = f(b[k]); if (x !== y) l.push([n, x, y, Math.sign((b[k] - a[k]) * (k === 'golpe' ? -1 : 1))]); } return l; }
+/** Nota única, para saber se uma peça é melhor do que a que se traz. */
+export const nota = (a) => ((1 + a.dano) / a.golpe) * 26 * (1 + a.critico) * (0.7 + a.alcance * 0.1) + a.vida / (1 - a.defesa) * 0.55 + a.folego * 0.12 + a.vel * 5 + a.sorve * 3 + a.luz * 1.5 + a.cura * 12 + a.recuo * 6 + a.sorte * 12;
+export const melhor = (quem, R, mel, i) => nota(atributos(quem, R, mel, { ...R.eq, [TIPOS[i.t].s]: i })) > nota(atributos(quem, R, mel)) + 0.5;
+
+// ---------- Experiência ----------
+export const falta = (nivel) => 45 + nivel * 45;
+export const XP = { afogado: 5, rastejo: 5, sineiro: 14, casco: 18, enforcado: 8, lanceiro: 12, abade: 160, mae: 170, alcaide: 200, barqueiro: 250, lugar: 20, limpo: 25, salvou: 25, noite: 60, fogo: 10, arca: 6 };
+/** Habilidade de cada Sentinela: `raio` em metros, `dano` multiplica o golpe. */
+export const HABIL = {
+  brites: { nome: 'Varrimento', diz: 'Roda a arma e atinge tudo à volta.', dur: 0.62, bate: 0.42, raio: 3.9, dano: 1.8, forca: 10, espera: 12 }, fernao: { nome: 'Abalo', diz: 'Bate no chão e deixa as bestas tontas.', dur: 0.78, bate: 0.52, raio: 5, dano: 1.5, forca: 6, tonta: 1.8, espera: 14 },
+  mecia: { nome: 'Estocada', diz: 'Atravessa tudo o que está à frente.', dur: 0.42, bate: 0, raio: 1.8, dano: 2.2, forca: 5, corre: 17, espera: 10 }, gaspar: { nome: 'Clarão', diz: 'A chama cega as bestas e fecha feridas.', dur: 0.8, bate: 0.5, raio: 7, dano: 1, forca: 5, tonta: 2.4, cura: 18, espera: 15 },
+};
+export const PONTOS = { forca: ['Força', 'Mais dano em cada golpe.'], vigor: ['Vigor', 'Mais 10 de vida.'], folego: ['Fôlego', 'Mais 9 de fôlego e recupera-se mais depressa.'] };
+
+/** Encomendas da gente da Portagem. `conta` diz o que se mede; as que olham para o mundo contam o que já se fez. */
+export const ENCOMENDAS = {
+  estrada: { de: 'taberneiro', t: 'Notícias da estrada', d: 'Descobre 4 lugares.', conta: 'vistos', n: 4, ganha: { pao: 4 }, xp: 50, item: { min: 1, s: 'peito' } },
+  cabecas: { de: 'taberneiro', t: 'Cabeças a prémio', d: 'Abate 3 bestas com nome.', conta: 'elite', n: 3, ganha: { ferro: 4 }, xp: 110, item: { min: 2, s: 'arma' } },
+  serra: { de: 'taberneiro', t: 'Lume na serra', d: 'Acende 5 fogueiras de vigia.', conta: 'acesos', n: 5, ganha: { turfa: 12 }, xp: 70, item: { min: 1, s: 'elmo' } },
+  flores: { de: 'boticaria', t: 'Flores da beira do caminho', d: 'Colhe 5 ervas claras.', conta: 'erva', n: 5, ganha: { ferro: 2 }, xp: 40, item: { min: 1, s: 'amuleto' } },
+  cordas: { de: 'boticaria', t: 'Sossegar os enforcados', d: 'Abate 6 enforcados.', conta: 'enforcado', n: 6, ganha: { ervas: 4 }, xp: 70, item: { min: 2, s: 'amuleto' } },
+  pontas: { de: 'ferreira', t: 'Ferro da guarda velha', d: 'Abate 4 lanceiros.', conta: 'lanceiro', n: 4, ganha: { ferro: 6 }, xp: 80, item: { min: 1, s: 'arma' } },
+  cascos: { de: 'ferreira', t: 'Tábuas e cravos', d: 'Abate 3 cascos.', conta: 'casco', n: 3, ganha: { ferro: 5 }, xp: 80, item: { min: 2, s: 'peito' } },
+  perdidos: { de: 'deao', t: 'Os que ficaram lá fora', d: 'Manda para a Portagem 3 grupos de gente perdida.', conta: 'salvos', n: 3, ganha: { pao: 6 }, xp: 90, item: { min: 2, s: 'elmo' } },
+  terra: { de: 'deao', t: 'Terra limpa', d: 'Limpa 6 lugares.', conta: 'limpou', n: 6, ganha: { ervas: 3 }, xp: 110, item: { min: 2, s: null } },
+};
+/** Bestas com nome: a mais forte de cada lugar sem senhor. */
+export const VETERANOS = { cruz: 'O Enforcado Velho', moinho: 'O Moleiro Afogado', areal: 'O Pai de Areal', valas: 'O Coveiro', carvao: 'O Carvoeiro Negro', lancas: 'O Alferes', dentes: 'O Rei da Corda', nau: 'O Contramestre', ermida: 'O Ermitão de Quatro Patas' };
+/** Perigo de cada lugar, de 1 a 4. */
+export const PERIGO = { cruz: 1, moinho: 1, ermida: 1, valas: 1, areal: 2, carvao: 2, nau: 2, dentes: 3, lancas: 3, breu: 3, abadia: 3, torre: 4 };

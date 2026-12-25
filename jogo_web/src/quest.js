@@ -1,6 +1,7 @@
 // quest.js — a partida: cinco dias e cinco noites de vigia, caravanas, porta, livro da manhã, melhorias, vitória, derrota e reinício.
 import { N, FOGOS, mistura, escolhe, sorte, prende } from './core.js';
 import { ermoNovo } from './quest-ermo.js';
+import { rpgNovo, XP } from './quest-itens.js';
 
 /** `vulto` é o que se vê sempre; `sinal` exige o fogo do marco aceso ou ir lá falar. */
 const CARAVANAS = {
@@ -15,7 +16,7 @@ const CARAVANAS = {
   cortejo: { nome: 'Romaria de Areal', vulto: 'Quatro figuras em fila e uma luz esverdeada.', sinal: 'Caminham todos com o mesmo pé. Escorre água das mangas, e hoje a maré está baixa.', gente: ['cortejo', 'cortejo', 'cortejo', 'cortejo'], luz: 'fria', falsa: true },
 };
 export const MELHORIAS = {
-  cesto: ['Cesto de vime', 'Levas mais 3 torrões de cada vez.'], oleo: ['Óleo de foca', 'Os fogos duram mais 40 %.'], gume: ['Gume novo', 'Cada golpe tira mais 1 de vida.'],
+  cesto: ['Cesto de vime', 'Levas mais 3 torrões de cada vez.'], oleo: ['Óleo de foca', 'Os fogos duram mais 40 %.'], gume: ['Gume novo', 'Mais 6 de dano em cada golpe.'],
   grade: ['Grade chapeada', 'A grade aguenta mais 60 % e sobe mais depressa.'], cota: ['Cota remendada', 'Mais 35 de vida.'], besta: ['Duas besteiras', 'Disparam da muralha enquanto o fogo de lá arder.'],
 };
 const NOITES = [
@@ -28,10 +29,10 @@ const NOITES = [
 
 const CHAVE = 'calcada-vigia-2';
 /** Partida guardada no começo da última noite, ou nulo. O armazenamento pode estar vedado. */
-export function lerGuardada() { try { const g = JSON.parse(localStorage.getItem(CHAVE)); return g?.p?.ermo && g.plano && N.sentinelas[g.quem] ? g : null; } catch { return null; } }
+export function lerGuardada() { try { const g = JSON.parse(localStorage.getItem(CHAVE)); if (!(g?.p?.ermo && g.plano && N.sentinelas[g.quem])) return null; g.p.rpg ??= rpgNovo(g.quem); return g; } catch { return null; } }
 function escrever(g) { try { g ? localStorage.setItem(CHAVE, JSON.stringify(g)) : localStorage.removeItem(CHAVE); } catch { /* sem armazenamento */ } }
 
-export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, ermo: ermoNovo() });
+export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, ermo: ermoNovo(), rpg: rpgNovo() });
 
 export class Vigilia {
   constructor(jogo) { this.j = jogo; this.plano = null; this.guardada = null; this.fila = []; }
@@ -40,13 +41,13 @@ export class Vigilia {
 
   // ---------- Começos ----------
   nova() {
-    this.j.p = partidaNova(); this.j.p.ervas += this.j.heroi.s.ervas; const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
+    this.j.saque.limpa(); this.j.p = partidaNova(); this.j.p.rpg = rpgNovo(this.j.heroi.quem); this.j.p.ervas += this.j.heroi.s.ervas; const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
     this.plano = [['refugiados', 'mercador', h[0]], mistura(['cortejo', 'ervanaria', h[1]]), mistura(['romeiros', 'cortejo', 'mercador']), mistura(['salineiros', 'cortejo', 'refugiados']), mistura(['romeiros', 'cortejo', 'salineiros'])]; this.#dia();
   }
   /** Retoma a partida guardada no começo da última noite. */
   continua() { const g = lerGuardada(); if (!g) return this.nova(); this.j.heroi.veste(g.quem); this.plano = g.plano; this.guardada = { ...g.p, melhorias: new Set(g.p.melhorias) }; this.repete(); }
   /** Volta ao começo da noite em que se perdeu, com o que havia nessa altura. */
-  repete() { if (!this.guardada) return this.nova(); const g = structuredClone(this.guardada); this.j.p = g; if (g.fase === 'preparo') this.#entardece(true); else this.#dia(true); }
+  repete() { if (!this.guardada) return this.nova(); this.j.saque.limpa(); const g = structuredClone(this.guardada); this.j.p = g; if (g.fase === 'preparo') this.#entardece(true); else this.#dia(true); }
   /** O que é igual no começo do dia e ao repetir a noite. */
   #limpaNoite() { const P = this.j.p; P.gradeHp = this.gradeMax; this.fim = null; this.desmaio = 0; this.proxima = 0; this.ondaT = 5; this.certos = [...NOITES[P.noite].certos]; this.chefe = null; this.quebrada = 0; this.livroNoite = []; this.batidaT = 9; this.portaAbrigo = N.abrigo.porta; this.avisoAbrigo = -99; }
   #guarda() { const P = this.j.p; this.guardada = structuredClone(P); escrever({ p: { ...this.guardada, melhorias: [...P.melhorias] }, plano: this.plano, quem: this.j.heroi.quem }); }
@@ -121,7 +122,7 @@ export class Vigilia {
 
   // ---------- Manhã ----------
   #amanhece() {
-    const j = this.j, P = j.p, L = this.livroNoite; j.ermo.limpa(); for (const b of j.bestas.vivas) j.bestas.fere(b, 999, { x: b.p.x, z: b.p.z - 1 }, 0.5); if (j.caravana.d) { if (j.caravana.d.falsa) j.caravana.limpa(false); else { j.caravana.fase = 'anda'; this.fecha('entrou'); } }
+    const j = this.j, P = j.p, L = this.livroNoite; j.ermo.limpa(); j.saque.recolhe(); j.saque.calado = true; for (const b of j.bestas.vivas) j.bestas.fere(b, 999, { x: b.p.x, z: b.p.z - 1 }, 0.5); j.saque.calado = false; j.saque.xp(XP.noite * (1 + P.noite * 0.4)); if (j.caravana.d) { if (j.caravana.d.falsa) j.caravana.limpa(false); else { j.caravana.fase = 'anda'; this.fecha('entrou'); } }
     j.cena.paleta('aurora'); P.densidade = 0.2; if (!P.gente) return; const linha = (a, b, s) => L.push([a, b, s]);
     if (P.febre) { if (P.ervas > 0) { P.ervas--; linha('A febre foi tratada com ervas.', 'Ninguém morreu.', 1); } else { const m = Math.min(P.gente - 1, 2); P.gente -= m; P.perdidos += m; linha('A febre passou para o abrigo.', `-${m} pessoas. Faltaram ervas.`, -1); } P.febre = 0; }
     if (P.roubo) { const t = Math.min(P.turfa, 9), a = Math.min(P.pao, 2); P.turfa -= t; P.pao -= a; P.gente = Math.max(1, P.gente - 2); linha('Os soldados fugiram antes da luz.', `-2 pessoas, -${t} turfa, -${a} pão.`, -1); P.roubo = false; }

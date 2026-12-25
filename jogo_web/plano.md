@@ -5,8 +5,8 @@ Rumo pedido por ele em 25/12, 17:55: cidade maior e mundo aberto, dark fantasy.
 
 - [x] Build 1 (17:45): níveis de qualidade, contador de fluidez, guardar e continuar
 - [x] Build 2 (25/12 à noite): mundo aberto, cidade grande, dias livres, mapa, bússola, lojas, 3 senhores, 5 noites
-- [ ] Build 3 (22:45): combate (golpe forte, bloqueio), habilidade de cada sentinela, tutorial curto no primeiro dia
-- [ ] Build 4 (03:45): encargos dos moradores, acontecimentos na estrada
+- [x] Build 3 (25/12 à noite), pedida por ele depois de testar a build 2: correr, saltar, itens e inventário, recompensas dos inimigos fortes, arcas com equipamento, níveis, habilidades, encomendas
+- [ ] Build 4 (03:45): golpe forte e bloqueio, tutorial curto no primeiro dia, acontecimentos na estrada
 - [ ] Build 5 (08:45): interiores (cripta da Sé, torre)
 - [ ] Build 6 (13:45): definições (volume, sensibilidade), dificuldades, mais sons e música
 - [ ] Final (16:45): equilíbrio, ronda de erros, estado.md, resumo
