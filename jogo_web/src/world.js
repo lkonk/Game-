@@ -187,7 +187,7 @@ export class Cena {
   #paul() {
     const g = [0, 1, 2, 3].map((i) => pinta(new T.ConeGeometry(0.035, 1.5, 3).translate(0, 0.7, 0).rotateZ(sorte(-0.2, 0.2)).translate(i * 0.13 - 0.2, 0, sorte(-0.15, 0.15)), 0x8d8a58, 0.08)); g.push(pinta(new T.CapsuleGeometry(0.05, 0.2, 2, 5).translate(0.05, 1.45, 0), 0x4a3522));
     const im = new T.InstancedMesh(funde(g), materia({ vento: 0.09 }), 420), m = new T.Matrix4(), q = new T.Quaternion(), cima = new T.Vector3(0, 1, 0);
-    for (let i = 0; i < 420; i++) { const s = Math.random() < 0.5 ? -1 : 1, tufo = Math.floor(i / 6), x = s * (5.4 + ((tufo * 7.13) % 22)) + sorte(-0.8, 0.8), e = sorte(0.7, 1.4); m.compose(new T.Vector3(Math.abs(x) < 5 ? s * 5.5 : x, -0.8, 4 + ((tufo * 11.7) % 66) + sorte(-0.8, 0.8)), q.setFromAxisAngle(cima, sorte(0, 6)), new T.Vector3(e, e, e)); im.setMatrixAt(i, m); } im.frustumCulled = false; this.s.add(im);
+    for (let i = 0; i < 420; i++) { const s = Math.random() < 0.5 ? -1 : 1, tufo = Math.floor(i / 6), x = s * (5.4 + ((tufo * 7.13) % 22)) + sorte(-0.8, 0.8), e = sorte(0.7, 1.4); m.compose(new T.Vector3(Math.abs(x) < 5 ? s * 5.5 : x, -0.8, 4 + ((tufo * 11.7) % 66) + sorte(-0.8, 0.8)), q.setFromAxisAngle(cima, sorte(0, 6)), new T.Vector3(e, e, e)); im.setMatrixAt(i, m); } im.frustumCulled = false; this.s.add(im); this.juncos = im;
     const l = [];
     // Costelas de um barco encalhado, estacas, árvores mortas e a torre afundada.
     for (let i = 0; i < 9; i++) for (const s of [-1, 1]) l.push(caixa(0.22, 3.4 - Math.abs(i - 4) * 0.35, 0.2, 13 + s * 1.3, 0.4, 20 + i * 1.1, 0x4b3b2c, -s * 0.45)); l.push(caixa(0.3, 0.35, 10.5, 13, -0.6, 24.4, 0x3d2f23));
@@ -215,7 +215,7 @@ export class Cena {
     const er = new T.InstancedMesh(funde(la), materia({ vento: 0.18 }), 640), m = new T.Matrix4(), q = new T.Quaternion(); let n = 0;
     const planta = (x, y, z, e, c) => { m.compose(new T.Vector3(x, y, z), q.setFromAxisAngle(cima, sorte(0, 6)), new T.Vector3(e, e * sorte(0.8, 1.4), e)); er.setMatrixAt(n, m); er.setColorAt(n++, cor.setHex(c).offsetHSL(sorte(-0.03, 0.03), 0, sorte(-0.06, 0.06))); };
     for (let i = 0; i < 360; i++) { const s = i % 2 ? 1 : -1; planta(s * (CM + sorte(0.05, 0.6)), -0.12, sorte(1.4, CF + 6), sorte(0.8, 1.7), [0xb99a48, 0x9a9445, 0x7d8440][i % 3]); }
-    for (let i = 0; i < 280; i++) { const x = sorte(-15, 15); planta(Math.abs(x) < 3.4 ? x + Math.sign(x) * 3.6 : x, 0, sorte(-18, -4.6), sorte(0.6, 1.2), [0x8f9148, 0x76803e, 0xa8954a][i % 3]); } er.count = n; er.frustumCulled = false; er.receiveShadow = true; this.s.add(er);
+    for (let i = 0; i < 280; i++) { const x = sorte(-15, 15); planta(Math.abs(x) < 3.4 ? x + Math.sign(x) * 3.6 : x, 0, sorte(-18, -4.6), sorte(0.6, 1.2), [0x8f9148, 0x76803e, 0xa8954a][i % 3]); } er.count = n; er.frustumCulled = false; er.receiveShadow = true; this.s.add(er); this.erva = er; this.nErva = er.count;
     // Prisão do cavalo, à frente do estábulo.
     l.length = 0; for (const x of [-4.9, -3.3]) l.push(tubo(0.07, 0.09, 1.1, x, 0.5, -6.6, 0x5b442e, 7)); l.push(caixa(1.9, 0.1, 0.1, -4.1, 0.95, -6.6, 0x5b442e)); this.junta(l); this.sol.por(-5, -3.2, 0, 1.1, -6.7, -6.5, { cam: false });
     // Estábulo aberto, palha, barris e poço.
@@ -241,6 +241,10 @@ export class Cena {
       const luz = new T.PointLight(0xff8b42, 0, 20, 1.45); luz.position.set(f.x, f.y + 2.3, f.z); this.s.add(luz); return { u, ch, luz, k: 0 };
     });
   }
+  /** 0 baixa, 1 média, 2 alta: camadas de névoa, erva, juncos e sombras. */
+  qualidade(n) {
+    this.camadas.forEach((m, i) => { m.visible = i < [2, 3, 5][n]; }); this.erva.count = Math.round(this.nErva * [0.25, 0.6, 1][n]); this.juncos.count = [140, 260, 420][n]; this.luz.castShadow = n > 0;
+  }
   #nevoeiro() {
     // Camadas horizontais: cada fogueira acesa abre um buraco. É a leitura visual da zona segura.
     const mat = (y, i) => new T.ShaderMaterial({ uniforms: { ...this.u, cam: { value: i } }, transparent: true, depthWrite: false, side: T.DoubleSide,
@@ -252,7 +256,7 @@ export class Cena {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
-    const g = new T.PlaneGeometry(130, 90).rotateX(-Math.PI / 2); for (let i = 0; i < 5; i++) { const m = new T.Mesh(g, mat(i * 0.5, i)); m.position.set(0, -0.35 + i * 0.48, 44); m.renderOrder = 2 + i; this.s.add(m); }
+    const g = new T.PlaneGeometry(130, 90).rotateX(-Math.PI / 2); this.camadas = []; for (let i = 0; i < 5; i++) { const m = new T.Mesh(g, mat(i * 0.5, i)); this.camadas.push(m); m.position.set(0, -0.35 + i * 0.48, 44); m.renderOrder = 2 + i; this.s.add(m); }
   }
   #faiscas() {
     const n = this.nf = 420, g = this.gf = new T.BufferGeometry(); this.fp = new Float32Array(n * 3); this.fv = new Float32Array(n * 3); this.fc = new Float32Array(n * 4); this.fl = new Float32Array(n * 3); this.fi = 0;

@@ -22,6 +22,11 @@ const NOITES = [
   { nome: 'Noite do Barqueiro', ritmo: 6.2, tipos: ['afogado', 'afogado', 'rastejo'], certos: [[35, 'sineiro'], [70, 'casco'], [105, 'sineiro'], [138, 'barqueiro']], dens: 0.8 },
 ];
 
+const CHAVE = 'calcada-vigia-1';
+/** Partida guardada no começo da última noite, ou nulo. O armazenamento pode estar vedado. */
+export function lerGuardada() { try { const g = JSON.parse(localStorage.getItem(CHAVE)); return g?.p && g.plano && N.sentinelas[g.quem] ? g : null; } catch { return null; } }
+function escrever(g) { try { g ? localStorage.setItem(CHAVE, JSON.stringify(g)) : localStorage.removeItem(CHAVE); } catch { /* sem armazenamento */ } }
+
 export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22 });
 
 export class Vigilia {
@@ -34,11 +39,13 @@ export class Vigilia {
     this.j.p = partidaNova(); this.j.p.ervas += this.j.heroi.s.ervas; const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
     this.plano = [['refugiados', 'mercador', h[0]], mistura(['cortejo', 'ervanaria', h[1]]), mistura(['salineiros', 'cortejo', 'refugiados'])]; this.#prepara();
   }
+  /** Retoma a partida guardada no começo da última noite. */
+  continua() { const g = lerGuardada(); if (!g) return this.nova(); this.j.heroi.veste(g.quem); this.plano = g.plano; this.guardada = { ...g.p, melhorias: new Set(g.p.melhorias) }; this.repete(); }
   /** Volta ao começo da noite em que se perdeu, com o que havia nessa altura. */
   repete() { if (!this.guardada) return this.nova(); const g = structuredClone(this.guardada); this.j.p = g; this.#prepara(true); }
   #prepara(repetida = false) {
     const j = this.j, P = j.p; P.fase = 'preparo'; P.resta = N.preparo; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.gradeHp = this.gradeMax; P.gradeAlt = P.gradeAlvo = 0; P.densidade = 0.2; this.fim = null; this.proxima = 0; this.ondaT = 5; this.certos = [...NOITES[P.noite].certos]; this.chefe = null; this.quebrada = 0; this.livroNoite = []; this.batidaT = 9;
-    if (!repetida) this.guardada = structuredClone(P); j.bestas.limpa(); j.caravana.limpa(P.noite === 0 || repetida || !this.seguida); this.seguida = true; j.heroi.renova(); j.cavalo.renova(); j.camara.renova(); j.entrada.limpa(); j.cena.paleta('entardecer', P.noite === 0); j.diz('preparo', { noite: P.noite }); this.avisa(P.noite ? `${NOITES[P.noite].nome}. Acende os fogos antes que escureça.` : 'Carrega turfa e acende os fogos da calçada. O cavalo está junto ao estábulo.');
+    if (!repetida) { this.guardada = structuredClone(P); escrever({ p: { ...this.guardada, melhorias: [...P.melhorias] }, plano: this.plano, quem: j.heroi.quem }); } j.bestas.limpa(); j.caravana.limpa(P.noite === 0 || repetida || !this.seguida); this.seguida = true; j.heroi.renova(); j.cavalo.renova(); j.camara.renova(); j.entrada.limpa(); j.cena.paleta('entardecer', P.noite === 0); j.diz('preparo', { noite: P.noite }); this.avisa(P.noite ? `${NOITES[P.noite].nome}. Acende os fogos antes que escureça.` : 'Carrega turfa e acende os fogos da calçada. O cavalo está junto ao estábulo.');
   }
   apressa() { if (this.j.p.fase === 'preparo') this.j.p.resta = 0; }
 
@@ -107,5 +114,5 @@ export class Vigilia {
 
   // ---------- Fim ----------
   perde(porque) { if (this.fim) return; const T = { caiu: ['A Sentinela caiu', 'O nevoeiro passou por cima da calçada e ninguém tocou a trompa.'], vazio: ['Abrigo vazio', 'A muralha ficou de pé, sem ninguém a quem guardar.'] }[porque]; this.fim = { t: 1.8, ganhou: false, titulo: T[0], texto: T[1], repetir: true }; this.j.diz('derrota', {}); }
-  #desfecho() { const g = this.j.p.gente, ok = g >= N.metaGente; this.fim = ok ? { t: 2.6, ganhou: true, titulo: 'A maré voltou', texto: `O Barqueiro partiu sem passageiros. ${g} pessoas acordam na Portagem.` } : { t: 2.6, ganhou: false, titulo: 'Pouca gente na manhã', texto: `Aguentaste as três noites, mas só restam ${g} pessoas. Eram precisas ${N.metaGente} para manter os fogos no inverno.`, repetir: true }; this.j.diz(ok ? 'vitoria' : 'derrota', {}); }
+  #desfecho() { const g = this.j.p.gente, ok = g >= N.metaGente; this.fim = ok ? { t: 2.6, ganhou: true, titulo: 'A maré voltou', texto: `O Barqueiro partiu sem passageiros. ${g} pessoas acordam na Portagem.` } : { t: 2.6, ganhou: false, titulo: 'Pouca gente na manhã', texto: `Aguentaste as três noites, mas só restam ${g} pessoas. Eram precisas ${N.metaGente} para manter os fogos no inverno.`, repetir: true }; if (ok) escrever(null); this.j.diz(ok ? 'vitoria' : 'derrota', {}); }
 }

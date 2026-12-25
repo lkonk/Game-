@@ -22,6 +22,11 @@ Guardas a porta de uma muralha, no fim de uma calçada sobre um paul. São três
 
 A terceira noite traz o Barqueiro. Se ele resistir, a noite estende-se no máximo 60 s e depois amanhece.
 
+## Build 1
+- **Guardar e continuar:** a partida fica guardada no navegador no começo de cada noite; o menu mostra "Continuar". A vitória apaga-a.
+- **Qualidade** (menu e pausa): automática, alta, média ou baixa. A automática baixa resolução, névoa, erva e sombras se o jogo estiver lento.
+- **Contador** de fluidez opcional, no fundo do ecrã.
+
 ## Controlos
 | Ação | Teclado e rato | Toque | Comando |
 |---|---|---|---|

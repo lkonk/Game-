@@ -36,7 +36,7 @@ kbd{font:600 13px/1 "Fira Sans Condensed",sans-serif;background:var(--papel);col
 #ve{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#8c2118b8)}
 .pg{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;gap:15px;padding:calc(22px + var(--T)) calc(24px + var(--R)) calc(28px + var(--B)) max(calc(24px + var(--L)),6vw)}.pg>:first-child{margin-top:auto}.pg p{margin:0;max-width:48ch;font-size:17px}
 #menu,#fim,#pausa{background:linear-gradient(78deg,#0d1f1fe8 4%,#0d1f1f8c 36%,#0d1f1f00 58%)}#menu>*{max-width:min(48ch,42vw)}#menu h1{font-size:clamp(40px,6.4vw,84px)}.pg h1{font-size:clamp(46px,8.6vw,96px);line-height:.9;letter-spacing:-.015em}
-.rg{margin:0;padding:0;list-style:none;display:grid;gap:5px;max-width:64ch;color:#d9d3bf}.rg b{color:var(--papel);font-weight:600}.ac{display:flex;flex-wrap:wrap;gap:11px}.p{background:var(--fogo);color:#24110a;font-weight:600;font-size:18px;min-height:50px;padding:0 26px}.p:hover{background:#ffa468}.s{background:#ece3cb26;min-height:50px;padding:0 20px}.s:hover{background:#ece3cb40}
+#fps{position:fixed;left:50%;bottom:calc(2px + var(--B));transform:translateX(-50%);font-size:12px;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums;z-index:2}.rg{margin:0;padding:0;list-style:none;display:grid;gap:5px;max-width:64ch;color:#d9d3bf}.rg b{color:var(--papel);font-weight:600}.ac{display:flex;flex-wrap:wrap;gap:11px}.p{background:var(--fogo);color:#24110a;font-weight:600;font-size:18px;min-height:50px;padding:0 26px}.p:hover{background:#ffa468}.s{background:#ece3cb26;min-height:50px;padding:0 20px}.s:hover{background:#ece3cb40}.ac .ql,.ac .fl-b{min-height:40px;font-size:14px;padding:0 12px;opacity:.85}
 #qs{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px}#qs button{min-height:46px;padding:6px 16px;background:#ece3cb1c;font:400 20px/1.05 "IM Fell English",serif}#qs button:hover{background:#ece3cb33}#qs button[aria-checked=true]{background:var(--papel);color:var(--tinta)}#qd{min-height:2.7em}#regras{background:#0d1f1fe0}
 #cg{width:min(300px,70vw)}#cg i{background:var(--fogo);transform:scaleX(0)}#ct{display:flex;flex-wrap:wrap;gap:8px 30px;margin:0}#ct div{display:grid}#ct dt{order:2;font-size:15px;opacity:.75}#ct dd{margin:0;font:400 38px/1 "IM Fell English",serif}
 #livro{background:#0d1f1fcc;align-items:center;justify-content:safe center;padding:calc(14px + var(--T)) 14px calc(14px + var(--B))}#livro>:first-child{margin-top:0}#fl{background:var(--papel);color:var(--tinta);width:min(860px,100%);padding:22px 26px 24px;display:grid;grid-template-columns:1.15fr 1fr;gap:6px 34px;flex:none}#fl h1{grid-column:1/-1;font-size:clamp(32px,5vw,46px);margin-bottom:6px;line-height:1}
@@ -49,7 +49,7 @@ kbd{font:600 13px/1 "Fira Sans Condensed",sans-serif;background:var(--papel);col
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
 <body>
-<canvas id="tela" tabindex="0" aria-label="A calçada e a Portagem"></canvas><div id="ve"></div>
+<canvas id="tela" tabindex="0" aria-label="A calçada e a Portagem"></canvas><div id="ve"></div><div id="fps" hidden></div>
 <div id="hud" hidden>
   <div id="cima"><div id="corpo"><div class="b" id="hp"><i></i></div><div class="b" id="fol"><i></i></div><div id="bolsa"></div></div>
     <div id="casa"><div><b id="n1"></b>pessoas</div><div><b id="n2"></b>turfa</div><div><b id="n3"></b>pão</div><div><b id="n4"></b>ervas</div><button class="ic" id="bp" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div></div>
@@ -61,10 +61,10 @@ kbd{font:600 13px/1 "Fira Sans Condensed",sans-serif;background:var(--papel);col
 </div>
 <section class="pg" id="menu"><h1>A Calçada dos Afogados</h1><p>Três noites no fim do mundo seco. Guarda a porta, mantém os fogos e decide por quem a abres.</p>
   <div id="qs" role="radiogroup" aria-label="Quem guarda a porta"></div><p id="qd"></p>
-  <div class="b" id="cg"><i></i></div><p id="er" hidden></p><div class="ac"><button class="p" id="b1" hidden>Começar a vigia</button><button class="s" id="b8">Como se joga</button></div></section>
+  <div class="b" id="cg"><i></i></div><p id="er" hidden></p><div class="ac"><button class="p" id="bk" hidden>Continuar</button><button class="p" id="b1" hidden>Começar a vigia</button><button class="s" id="b8">Como se joga</button><button class="s ql"></button><button class="s fl-b"></button></div></section>
 <section class="pg" id="regras" hidden><h1>Como se joga</h1><ul class="rg"><li><b>O fogo abre o nevoeiro.</b> Leva turfa às cinco fogueiras. Os afogados só sobem onde está escuro, e à luz sofrem mais.</li><li><b>As caravanas esperam no marco.</b> Observa-as da muralha, chama quem quiseres e protege-as na calçada.</li><li><b>A grade obedece à tua voz.</b> Demora a subir e cai de repente, também em cima deles.</li><li><b>Empurra-os para o paul.</b> Quem cai à água não volta. Chega à última manhã com 10 pessoas.</li><li><b>O cavalo encurta a calçada.</b> Empurrar vira carga e atropela-os. Se te ferirem, cais da sela e ele foge para o estábulo.</li></ul>
   <p id="co"></p><div class="ac"><button class="p" id="b9">Voltar</button></div></section>
-<section class="pg" id="pausa" hidden><h1>Pausa</h1><p id="co2"></p><div class="ac"><button class="p" id="b2">Continuar</button><button class="s" id="b3">Repetir a noite</button><button class="s" id="b4">Recomeçar do início</button><button class="s" id="b5">Som: ligado</button></div></section>
+<section class="pg" id="pausa" hidden><h1>Pausa</h1><p id="co2"></p><div class="ac"><button class="p" id="b2">Continuar</button><button class="s" id="b3">Repetir a noite</button><button class="s" id="b4">Recomeçar do início</button><button class="s" id="b5">Som: ligado</button><button class="s ql"></button><button class="s fl-b"></button></div></section>
 <section class="pg" id="livro" hidden><div id="fl"><h1>Livro da manhã</h1><div><ul id="ln"></ul><p id="tt"></p></div><div id="op"><h2>Uma coisa para a próxima noite</h2><div id="ol"></div></div></div></section>
 <section class="pg" id="fim" hidden><h1></h1><p></p><dl id="ct"></dl><div class="ac"><button class="p" id="b6">Repetir a noite</button><button class="s" id="b7">Nova vigia</button><button class="s" id="ba">Trocar de sentinela</button></div></section>
 <script type="module">
@@ -114,12 +114,25 @@ try {
   function quem(k) { jogo.heroi.veste(k); const q = ply.SENTINELAS[k]; for (const b of $('#qs').children) b.setAttribute('aria-checked', b.dataset.k === k); $('#qd').innerHTML = `<b>${q.papel}.</b> ${q.dom}`; }
   for (const k in ply.SENTINELAS) { const b = document.createElement('button'); b.dataset.k = k; b.setAttribute('role', 'radio'); b.textContent = ply.SENTINELAS[k].nome; b.onclick = () => quem(k); $('#qs').append(b); } quem('brites');
   $('#b8').onclick = () => mostra('regras'); $('#b9').onclick = () => mostra('menu');
+  const g0 = () => qst.lerGuardada();
+  function ofereceContinuar() { const g = g0(); $('#bk').hidden = !g; $('#b1').className = g ? 's' : 'p'; if (g) { $('#bk').textContent = `Continuar: noite ${g.p.noite + 1}, ${ply.SENTINELAS[g.quem].nome}`; $('#b1').textContent = 'Nova vigia'; } else $('#b1').textContent = 'Começar a vigia'; }
+  $('#bk').onclick = () => joga(() => { cam.clearViewOffset(); jogo.vigilia.continua(); });
   $('#b1').onclick = $('#b4').onclick = $('#b7').onclick = () => joga(() => { cam.clearViewOffset(); jogo.heroi.veste(jogo.heroi.quem); jogo.vigilia.nova(); }); $('#b3').onclick = $('#b6').onclick = () => joga(() => jogo.vigilia.repete()); $('#b2').onclick = () => joga(); $('#bp').onclick = pausa; $('#b5').onclick = (e) => { e.target.textContent = `Som: ${jogo.som.cala() ? 'desligado' : 'ligado'}`; };
-  $('#ba').onclick = () => { jogo.bestas.limpa(); jogo.caravana.limpa(); jogo.p = qst.partidaNova(); jogo.vigilia.fim = null; jogo.cena.paleta('entardecer'); mostra('menu'); };
+  $('#ba').onclick = () => { jogo.bestas.limpa(); jogo.caravana.limpa(); jogo.p = qst.partidaNova(); jogo.vigilia.fim = null; jogo.cena.paleta('entardecer'); ofereceContinuar(); mostra('menu'); };
   jogo.entrada.aoSoltar = pausa; document.addEventListener('visibilitychange', () => { if (document.hidden) pausa(); }); const pede = (e, a) => { e.preventDefault(); jogo.entrada.pedidos.add(a); }; for (const b of document.querySelectorAll('#dd button')) b.addEventListener('pointerdown', (e) => pede(e, b.dataset.a)); $('#su').addEventListener('pointerdown', (e) => pede(e, 'usar')); $('#bc').addEventListener('pointerdown', (e) => pede(e, 'chamar')); $('#bx').addEventListener('pointerdown', (e) => pede(e, 'recusar'));
 
+  // ---------- Qualidade e fluidez ----------
+  const le = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, poe = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+  const NOMES = { auto: 'automática', 2: 'alta', 1: 'média', 0: 'baixa' };
+  let escolha = le('calcada-qualidade', 'auto'), nivel = 2, mostraFps = le('calcada-fps', '') === '1';
+  if (!(escolha in NOMES)) escolha = 'auto';
+  function aplica(n) { nivel = n; dpr = Math.min(devicePixelRatio, [1, 1.35, 1.75][n]); jogo.cena.qualidade(n); mede(); }
+  function rotulos() { for (const b of document.querySelectorAll('.ql')) b.textContent = `Qualidade: ${NOMES[escolha]}`; for (const b of document.querySelectorAll('.fl-b')) b.textContent = `Contador: ${mostraFps ? 'ligado' : 'desligado'}`; $('#fps').hidden = !mostraFps; }
+  for (const b of document.querySelectorAll('.ql')) b.onclick = () => { escolha = { auto: '2', 2: '1', 1: '0', 0: 'auto' }[escolha]; poe('calcada-qualidade', escolha); aplica(escolha === 'auto' ? 2 : +escolha); rotulos(); };
+  for (const b of document.querySelectorAll('.fl-b')) b.onclick = () => { mostraFps = !mostraFps; poe('calcada-fps', mostraFps ? '1' : ''); rotulos(); };
+
   // ---------- Ciclo ----------
-  let dpr = Math.min(devicePixelRatio, 1.75), antes = performance.now(), ac = 0, med = 16, av = 0; const PASSO = 1 / 60;
+  let dpr = Math.min(devicePixelRatio, 1.75), antes = performance.now(), ac = 0, med = 16, av = 0, vz = 0; const PASSO = 1 / 60;
   function mede() { r.setPixelRatio(dpr); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 68 : 56; cam.updateProjectionMatrix(); jogo.cena.uf.esc.value = (innerHeight * dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360)); } addEventListener('resize', mede); mede();
   /** Um passo fixo da simulação; os testes chamam-no diretamente. */
   jogo.passo = (dt = PASSO) => { jogo.heroi.passo(dt, jogo.entrada, jogo.camara.yaw); jogo.bestas.passo(dt); jogo.cavalo.passo(dt); jogo.caravana.passo(dt); jogo.guarnicao.passo(dt); jogo.vigilia.passo(dt); };
@@ -127,9 +140,10 @@ try {
   function quadro(t) {
     requestAnimationFrame(quadro); if (jogo.manual) return; const dt = Math.min(0.1, (t - antes) / 1000); antes = t; const e = jogo.entrada; e.ler(dt); if (e.pediu('pausa')) jogo.parado ? joga() : pausa(); if (e.pediu('ok') && !document.activeElement?.closest?.('button')) { if (jogo.parado) joga(); else if (jogo.p.fase === 'menu') $('#b1').click(); }
     if (jogo.parado) return void (ac = 0); if (jogo.pausaDeImpacto > 0 && !calmo) jogo.pausaDeImpacto -= dt; else if (jogo.p.fase !== 'menu') { ac += dt; let n = 0; while (ac >= PASSO && n++ < 6) { jogo.passo(); ac -= PASSO; } if (n > 6) ac = 0; if (n) e.limpa(); } jogo.som.passo(dt); jogo.desenha(dt);
-    med += (dt * 1000 - med) * 0.04; if ((av += dt) > 3) { av = 0; if (med > 26 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.8); mede(); } }
+    med += (dt * 1000 - med) * 0.04; if ((av += dt) > 3) { av = 0; if (escolha === 'auto' && med > 26) { if (dpr > 1) { dpr = Math.max(1, dpr * 0.8); mede(); } else if (nivel > 0) aplica(nivel - 1); else if (dpr > 0.75) { dpr = 0.75; mede(); } } }
+    if (mostraFps && (vz += dt) > 0.5) { vz = 0; $('#fps').textContent = `${Math.round(1000 / med)} fps, ${NOMES[nivel]}`; }
   }
-  r.compile(jogo.cena.s, cam); await carga(1); $('#cg').hidden = true; $('#b1').hidden = false; $('#b1').focus({ preventScroll: true }); requestAnimationFrame(quadro);
+  aplica(escolha === 'auto' ? 2 : +escolha); rotulos(); r.compile(jogo.cena.s, cam); await carga(1); $('#cg').hidden = true; $('#b1').hidden = false; ofereceContinuar(); $(g0() ? '#bk' : '#b1').focus({ preventScroll: true }); requestAnimationFrame(quadro);
 } catch (erro) { console.error(erro); $('#cg').hidden = true; $('#er').hidden = false; $('#er').textContent = 'O jogo não carregou. Precisa de WebGL 2 e de ligação à internet; volta a abrir a página.'; }
 </script>
 </body>
