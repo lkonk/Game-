@@ -12,7 +12,7 @@ export async function carregarRecursos(progresso = () => {}) {
   self.createImageBitmap = undefined;
   const nomes = ['torre_vigia', 'casa_enxaimel', 'altar_cinzas', 'capela', 'poco_vila', 'pinheiro_morto', 'muralha', 'forja',
     'vigia', 'carnical', 'bruto', 'espectro', 'elite', 'aldeao_homem', 'aldeao_mulher', 'aldeao_menina', 'medico_peste', 'guarda'];
-  const base = new URL('../assets/', import.meta.url);
+  const base = new URL('assets/', document.baseURI);
   const gltf = new GLTFLoader(), tex = new THREE.TextureLoader(), modelos = {}, texturas = {};
   let feitos = 0;
   const total = nomes.length + 2, passo = () => progresso(++feitos / total);
