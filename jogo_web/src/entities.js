@@ -1,6 +1,7 @@
 // entities.js — figuras articuladas feitas em código, as bestas do paul, as caravanas e a gente da Portagem.
 import * as T from 'three';
 import { N, FOGOS, prende, longe, sorte, vira, escolhe } from './core.js';
+import { alt, RUAS, aEstrada } from './core-mapa.js';
 import { pinta, macio, molda, materia, caixa, tubo, funde, ABRIGO } from './world.js';
 
 const CM = N.calcada.meia, JUNTAS = ['q', 'tr', 'cab', 'bD', 'aD', 'bE', 'aE', 'pD', 'cD', 'pE', 'cE'];
@@ -114,35 +115,42 @@ const FORMA = {
   rastejo: () => ({ h: 1.7, pele: 0x9fb0a0, roupa: 0x87998b, roupa2: 0x5a665a, magro: 0.7, olhos: 0xffe9a0, garras: true, estilo: 'quatro', tronco: () => Array.from({ length: 6 }, (_, i) => pinta(new T.ConeGeometry(0.035, 0.17, 4).rotateX(-1.7).translate(0, 0.08 + i * 0.075, -0.2), 0xd0d6be)), bota: 0x8b9c8e }),
   sineiro: () => ({ h: 2.1, pele: 0x6f857e, roupa: 0x33403f, roupa2: 0x232c2c, saia: 0.9, olhos: 0x9dfff0, chapeu: ['capuz', 0x2b3737], estilo: 'vara', mao: () => [pinta(new T.CylinderGeometry(0.025, 0.03, 2, 5).rotateX(Math.PI / 2).translate(0, 0, 0.45), 0x4a3b2c), caixa(0.05, 0.42, 0.05, 0, -0.18, 1.4, 0x4a3b2c), pinta(new T.CylinderGeometry(0.07, 0.19, 0.32, 8).rotateX(Math.PI / 2).translate(0, -0.36, 1.18), 0x7c6a35)] }),
   casco: () => ({ h: 2.3, largo: 1.35, barriga: 0.34, pele: 0x7d8f84, roupa: 0x53483a, roupa2: 0x3b352b, olhos: 0xffc27a, garras: true, estilo: 'morto', saia: 0.4, tronco: () => [pinta(new T.CylinderGeometry(0.31, 0.33, 0.5, 9).scale(1, 1, 0.85).translate(0, 0.22, -0.02), 0x6b5239, 0.09), pinta(new T.TorusGeometry(0.33, 0.022, 4, 10).rotateX(Math.PI / 2).scale(1, 1, 0.85).translate(0, 0.36, 0), 0x3a4040), pinta(new T.TorusGeometry(0.34, 0.022, 4, 10).rotateX(Math.PI / 2).scale(1, 1, 0.85).translate(0, 0.08, 0), 0x3a4040), ...Array.from({ length: 12 }, () => { const a = sorte(0, 6.28); return pinta(new T.ConeGeometry(0.045, 0.07, 5).translate(Math.cos(a) * 0.3, sorte(0.1, 0.5), Math.sin(a) * 0.26), 0xc5c4a8); })], bota: 0x5c6a60 }),
+  enforcado: () => ({ h: sorte(1.85, 2.05), pele: escolhe([0x8a8f80, 0x7c8579]), roupa: escolhe([0x57503f, 0x4a4a40, 0x5c4638]), roupa2: 0x35302a, magro: 0.78, saia: 0.3, olhos: 0xffd9a0, garras: true, estilo: 'morto', tronco: () => [macio(new T.TorusGeometry(0.085, 0.022, 6, 14).rotateX(PI / 2 + 0.25).translate(0, 0.53, 0), 0xa8946a), caixa(0.03, 0.42, 0.03, 0.09, 0.36, 0.17, 0xa8946a, 0.1), ovo(0.03, 0.05, 0.03, 0.1, 0.56, 0.07, 0xa8946a)], chapeu: escolhe([null, ['touca', 0x6b624c], ['cabelo', 0x2a241d]]), bota: 0x7c8579 }),
+  lanceiro: () => ({ h: 1.92, pele: 0x7f948b, roupa: 0x4b5355, roupa2: 0x2c3134, saia: 0.4, ombro: 0x5d6a6b, manguito: 0x5d6a6b, gola: 0x5d6a6b, olhos: 0xbfffe8, chapeu: ['elmo', 0x55605f], estilo: 'heroi', mao: lanca, tronco: algas(7, 0.4), capa: 0x34231f }),
+  abade: () => ({ h: 2.8, largo: 1.05, barriga: 0.25, pele: 0x2a2d2b, roupa: 0x4a2426, roupa2: 0x2a1718, saia: 0.95, barra: 0xa88a45, manga: 0x4a2426, gola: 0xa88a45, olhos: 0xffb347, estilo: 'vara', capa: 0x35191c, cabeca: () => [macio(new T.ConeGeometry(0.17, 0.52, 4, 1, true).scale(1, 1, 0.62).translate(0, 0.55, 0), 0xb8a47a, 0.3), macio(new T.SphereGeometry(0.16, 16, 12).scale(0.9, 1.15, 0.95).translate(0, 0.17, 0.02), 0x8f8a78, 0.4), caixa(0.02, 0.24, 0.02, 0, 0.55, 0.11, 0x6e2320), caixa(0.14, 0.02, 0.02, 0, 0.58, 0.11, 0x6e2320)], tronco: () => [caixa(0.13, 0.5, 0.02, 0, 0.18, 0.17, 0xa88a45), ...algas(6, 0.5)()], mao: () => [haste(-0.9, 1.6, 0x4d3521, 0.03), macio(new T.TorusGeometry(0.2, 0.035, 7, 18, 4.8).rotateY(PI / 2).translate(0, 0, 1.8), 0xb89a55, 0.3), macio(new T.CylinderGeometry(0.06, 0.17, 0.26, 10).rotateX(PI / 2).translate(0, -0.05, 1.66), 0x7c6a35, 0.4)] }),
+  alcaide: () => ({ h: 2.6, largo: 1.16, ombros: 1.12, barriga: 0.24, pele: 0x6d807b, roupa: 0x3b4347, roupa2: 0x22282b, saia: 0.5, barra: 0x6e2320, ombro: 0x6a7679, manguito: 0x6a7679, luva: 0x4a5255, gola: 0x6a7679, bota: 0x3f474a, olhos: 0x9dfff0, chapeu: ['elmo', 0x5c686a], capa: 0x5a1c1c, estilo: 'heroi', cabeca: () => [torno([[0.158, 0.02], [0.17, 0.1], [0.165, 0.2], [0.15, 0.26]], 0x5c686a, { n: 16, f: 0.3 }), caixa(0.2, 0.03, 0.03, 0, 0.185, 0.155, 0x0b0d0d), ...[-1, 1].map((s) => macio(new T.ConeGeometry(0.035, 0.34, 7).rotateZ(-s * 0.9).translate(s * 0.24, 0.42, 0), 0xb9b098, 0.4))], tronco: () => [macio(torno([[0.235, 0.06], [0.262, 0.2], [0.266, 0.34], [0.2, 0.46]], 0x5c686a, { sz: 0.8, n: 18, f: 0.35 }), 0x5c686a, 0.35), ...algas(8, 0.4)()], mao: () => [haste(-0.3, 0.2, 0x2b1c10, 0.03), caixa(0.05, 0.5, 0.07, 0, 0, 0.24, 0x8b9494), macio(molda(new T.BoxGeometry(0.022, 0.17, 1.75, 1, 1, 6), (v) => { v.y *= v.z > 0.7 ? 1 - (v.z - 0.7) * 5 : 1; }).translate(0, 0, 1.12), 0xaab6b4, 0.2)] }),
+  mae: () => ({ h: 3.1, magro: 0.82, pele: 0x55604f, roupa: 0x2a2f22, roupa2: 0x1d2018, saia: 0.95, olhos: 0xffe25a, garras: true, estilo: 'morto', cabelo: ['longo', 0x1a1d15], capa: 0x23281c, tronco: algas(26, 0.9), cabeca: () => [macio(new T.ConeGeometry(0.03, 0.22, 7).rotateX(PI / 2 + 0.3).translate(0, 0.12, 0.2), 0x55604f), ...[-1, 1].flatMap((s) => [[0, 0, 0.55, 0.45], [0.2, 0.28, 0.3, 1.1], [0.12, 0.2, 0.26, -0.2], [0.3, 0.42, 0.22, 0.2]].map(([x, y, h, a]) => macio(new T.CylinderGeometry(0.008, 0.026, h, 6).translate(0, h / 2, 0).rotateZ(-s * a).translate(s * (0.08 + x), 0.29 + y, -0.02), 0x6b5a42, 0.2)))] }),
   barqueiro: () => ({ h: 3.5, largo: 1.1, barriga: 0.25, pele: 0x59706c, roupa: 0x2b2f33, roupa2: 0x1c2023, saia: 0.95, olhos: 0xff6a3a, chapeu: ['palha', 0x6a6242], barba: 0x4c5f42, estilo: 'vara', tronco: algas(22, 0.7), lanterna: 0x7dffc0, capa: 0x23282b, mao: () => [pinta(new T.CylinderGeometry(0.028, 0.03, 2.5, 6).rotateX(Math.PI / 2).translate(0, 0, 0.55), 0x5a4632), pinta(new T.BoxGeometry(0.05, 0.26, 0.8).translate(0, 0, 2), 0x66503a, 0.08)] }),
 };
 
 /** Bestas do paul. Preferem o escuro: à luz andam devagar e sofrem mais. */
 export class Bestas {
-  constructor(jogo) { this.jogo = jogo; this.l = []; this.livres = {}; for (const [t, n] of [['afogado', 6], ['rastejo', 3], ['sineiro', 1], ['casco', 1], ['barqueiro', 1]]) this.livres[t] = Array.from({ length: n }, () => this.#faz(t)); }
+  constructor(jogo) { this.jogo = jogo; this.l = []; this.livres = {}; for (const [t, n] of [['afogado', 6], ['rastejo', 3], ['sineiro', 1], ['casco', 1], ['barqueiro', 1], ['enforcado', 3], ['lanceiro', 3], ['abade', 1], ['alcaide', 1], ['mae', 1]]) this.livres[t] = Array.from({ length: n }, () => this.#faz(t)); }
   #faz(t) { const f = new Figura(FORMA[t]()); f.no.visible = false; this.jogo.cena.s.add(f.no); return f; }
   get vivas() { return this.l.filter((b) => b.hp > 0); }
   limpa() { for (const b of this.l) { b.f.no.visible = false; this.livres[b.t].push(b.f); } this.l = []; }
-  /** Sobe da água na berma, ou aparece ao fundo da calçada. */
-  nasce(t, x, z, daAgua = true) {
-    if (this.vivas.length >= N.maxBestas && t !== 'barqueiro') return null; const c = N.bestas[t], f = this.livres[t].pop() ?? this.#faz(t); f.no.visible = true; f.rumo = null; f.brilho = 0; f.mat.emissive.setRGB(0, 0, 0); f.corpo.position.y = 0; f.corpo.scale.y = f.h / 1.8;
-    const b = { t, c, f, hp: c.hp, p: { x, y: daAgua ? -1.7 : 0, z, raio: c.raio }, rumo: Math.PI, est: daAgua ? 'sobe' : 'anda', k: 0, esp: sorte(0.2, 1), kx: 0, kz: 0, alvo: null, pensa: 0, v: 0, lado: sorte(-1, 1), badala: 5, desv: 0, rel: 0, ux: x, uz: z };
+  tira(i) { const b = this.l[i]; b.f.no.visible = false; this.livres[b.t].push(b.f); this.l.splice(i, 1); }
+  /** Sobe da água na berma, ou aparece ao fundo da calçada. Com `casa` é uma besta do ermo: guarda um sítio e só persegue até certa distância. */
+  nasce(t, x, z, daAgua = true, casa = null) {
+    if (t !== 'barqueiro' && !N.bestas[t].nome && this.vivas.filter((b) => !b.casa === !casa).length >= (casa ? N.maxErmo : N.maxBestas)) return null; const y0 = casa ? alt(x, z) : 0; const c = N.bestas[t], f = this.livres[t].pop() ?? this.#faz(t); f.no.visible = true; f.rumo = null; f.brilho = 0; f.mat.emissive.setRGB(0, 0, 0); f.corpo.position.y = 0; f.corpo.scale.y = f.h / 1.8;
+    const b = { t, c, f, hp: c.hp, casa, p: { x, y: daAgua ? y0 - 1.7 : y0, z, raio: c.raio }, rumo: casa ? sorte(0, 6.28) : Math.PI, pod: N.ermo.poder * 0.6, inv: 0, est: daAgua ? 'sobe' : 'anda', k: 0, esp: sorte(0.2, 1), kx: 0, kz: 0, alvo: null, pensa: 0, v: 0, lado: sorte(-1, 1), badala: 5, desv: 0, vira: Math.random() < 0.5 ? 1 : -1, presa: 0, rel: 0, ux: x, uz: z };
     this.l.push(b); if (daAgua) this.jogo.diz('salpico', { p: b.p }); return b;
   }
-  aLuz(p) { const g = this.jogo.p.fogos; for (let i = 1; i < 5; i++) if (g[i] > 0 && Math.hypot(FOGOS[i].x - p.x, FOGOS[i].z - p.z) < N.fogo.raio) return true; return false; }
+  aLuz(p) { const g = this.jogo.p.fogos; for (let i = 1; i < 5; i++) if (g[i] > 0 && Math.hypot(FOGOS[i].x - p.x, FOGOS[i].z - p.z) < N.fogo.raio) return true; if (p.z > 20 || p.z < 0) for (const f of this.jogo.cena.ermos) if (f.k > 0.5 && Math.hypot(f.x - p.x, f.z - p.z) < N.fogo.raio) return true; return false; }
   fere(b, dano, o, forca, tipo = 'golpe') {
-    if (b.hp <= 0 || b.est === 'sobe') return false; const luz = this.aLuz(b.p); b.hp -= dano + (luz && tipo !== 'empurrao' ? 1 : 0); b.f.brilho = 1; const d = Math.max(0.2, longe(b.p, o)), k = forca * b.c.recuo; b.kx += ((b.p.x - o.x) / d) * k; b.kz += ((b.p.z - o.z) / d) * k;
+    if (b.hp <= 0 || b.est === 'sobe') return false; b.zanga = 12; const luz = this.aLuz(b.p); b.hp -= dano + (luz && tipo !== 'empurrao' ? 1 : 0); b.f.brilho = 1; const d = Math.max(0.2, longe(b.p, o)), k = forca * b.c.recuo; b.kx += ((b.p.x - o.x) / d) * k; b.kz += ((b.p.z - o.z) / d) * k;
     if (b.hp > 0) { if (b.c.recuo > 0.5 || (tipo === 'empurrao' && b.c.recuo > 0)) { b.est = 'tonta'; b.k = tipo === 'empurrao' ? 0.75 : 0.36; } this.jogo.diz('acerto', { p: b.p, luz, tipo }); } else this.#morre(b, 'golpe'); return true;
   }
-  #morre(b, como) { b.hp = 0; b.est = 'morta'; b.k = 0; b.como = como; this.jogo.p.abates++; this.jogo.diz('morre', { b, p: b.p, como }); }
+  #morre(b, como) { b.hp = 0; b.est = 'morta'; b.k = 0; b.como = como; this.jogo.p.abates++; this.jogo.diz('morre', { b, p: b.p, como }); this.jogo.ermo.morreu(b); }
   passo(dt) {
-    const j = this.jogo, P = j.p; if (this.l.some((b) => b.pisado > 0)) for (const b of this.l) b.pisado = Math.max(0, (b.pisado ?? 0) - dt); this.atacam = this.l.reduce((s, b) => s + (b.est === 'arma' && b.alvo === 'heroi' ? 1 : 0), 0);
+    const j = this.jogo, P = j.p; if (this.l.some((b) => b.pisado > 0)) for (const b of this.l) b.pisado = Math.max(0, (b.pisado ?? 0) - dt); this.atacam = this.batem = 0; for (const b of this.l) if (b.est === 'arma') b.alvo === 'heroi' ? this.atacam++ : this.batem++;
     for (const b of this.l) if (b.hp > 0) this.#vive(b, dt, j, P);
-    const v = this.vivas; for (let i = 0; i < v.length; i++) for (let k = i + 1; k < v.length; k++) { const a = v[i].p, b = v[k].p, dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), r = a.raio + b.raio; if (d < r && d > 1e-4 && Math.abs(a.y - b.y) < 1) { const q = ((r - d) / d) * 0.3; a.x += dx * q; a.z += dz * q; b.x -= dx * q; b.z -= dz * q; } }
+    const v = this.vivas; for (let i = 0; i < v.length; i++) for (let k = i + 1; k < v.length; k++) { const a = v[i].p, b = v[k].p, dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), r = a.raio + b.raio; if (d < r && d > 1e-4 && Math.abs(a.y - b.y) < 1.5) { const q = ((r - d) / d) * 0.3; a.x += dx * q; a.z += dz * q; b.x -= dx * q; b.z -= dz * q; } }
     for (let i = this.l.length - 1; i >= 0; i--) { const b = this.l[i]; if (b.est !== 'morta') continue; b.k += dt; if (b.como === 'agua') { b.p.x += b.kx * dt; b.vy = (b.vy ?? 2) - 16 * dt; b.p.y += b.vy * dt; if (b.p.y < -0.75 && !b.ch) { b.ch = true; j.diz('salpico', { p: b.p, forte: true }); } } else if (b.k > 1.6) b.p.y -= dt * 0.7; if (b.k > 3) { b.f.no.visible = false; this.livres[b.t].push(b.f); this.l.splice(i, 1); } }
   }
   #pensa(b, j, P) {
-    const h = j.heroi, c = j.caravana, dh = longe(b.p, h.p), perto = Math.abs(b.p.y - h.p.y) < 1.5 && h.hp > 0, dentro = b.p.z < -0.4;
+    const h = j.heroi, c = j.caravana, dh = longe(b.p, h.p), perto = Math.abs(b.p.y - h.p.y) < (b.casa ? 2.6 : 1.5) && h.hp > 0, dentro = b.p.z < -0.4;
+    if (b.casa) { const fc = longe(b.casa, b.p); b.alvo = perto && fc < N.ermo.persegue && dh < (b.zanga > 0 || b.alvo === 'heroi' ? 26 : N.ermo.vista * (h.sela ? 1.3 : 1)) && !j.vigilia.desmaio ? 'heroi' : 'casa'; return; }
     if (dentro) { b.alvo = perto && dh < 6.5 && h.p.z < 1 ? 'heroi' : 'abrigo'; return; }
     if (b.t === 'sineiro') { let m = 99; b.fogo = 0; for (let i = 1; i < 5; i++) { const d = Math.hypot(FOGOS[i].x - b.p.x, FOGOS[i].z - b.p.z); if (P.fogos[i] > 0 && d < m) { m = d; b.fogo = i; } } if (b.fogo && !(perto && dh < 2.6)) { b.alvo = 'fogo'; return; } }
     if (c.exposta && longe(b.p, c.p) < 10 && !(perto && dh < 3) && b.t !== 'barqueiro') { b.alvo = 'caravana'; return; }
@@ -150,7 +158,8 @@ export class Bestas {
   }
   #meta(b, j, P) {
     const h = j.heroi, c = j.caravana;
-    if (b.alvo === 'heroi') return { x: h.p.x, z: h.p.z, r: b.c.alcance, faz: () => { const d = longe(b.p, h.p); if (d < b.c.alcance + 0.75 && Math.abs(h.p.y - b.p.y) < 1.5) h.sofre(b.c.dano, b.p, b.t === 'barqueiro' ? 13 : 6); } };
+    if (b.alvo === 'heroi') return { x: h.p.x, z: h.p.z, r: b.c.alcance, faz: () => { const d = longe(b.p, h.p); if (d < b.c.alcance + 0.75 && Math.abs(h.p.y - b.p.y) < 2) h.sofre(b.c.dano, b.p, b.t === 'barqueiro' || b.c.nome ? 12 : 6); } };
+    if (b.alvo === 'casa') { if (!b.passeio || (b.pt = (b.pt ?? 0) - 0.016) < 0) { b.pt = sorte(3, 8); const a = sorte(0, 6.28), r = sorte(0, b.casa.r); b.passeio = { x: b.casa.x + Math.cos(a) * r, z: b.casa.z + Math.sin(a) * r }; } return { ...b.passeio, r: 0.8, lento: 0.45 }; }
     if (b.alvo === 'caravana') { const a = c.maisPerto(b.p); return a && { x: a.p.x, z: a.p.z, r: b.c.alcance, faz: () => { if (longe(b.p, a.p) < b.c.alcance + 0.8) c.perde(a); } }; }
     if (b.alvo === 'fogo') { const f = FOGOS[b.fogo]; return { x: f.x, z: f.z, r: 2.4, faz: () => { P.fogos[b.fogo] = Math.max(0, P.fogos[b.fogo] - b.c.apaga); j.diz('badalada', { p: b.p }); if (P.fogos[b.fogo] === 0) j.diz('apagou', { i: b.fogo }); } }; }
     if (b.alvo === 'abrigo') return { x: ABRIGO.x + b.lado * 2.4, z: ABRIGO.z + 0.4, r: 0.7, olha: Math.PI, faz: () => j.vigilia.atacamAbrigo(b.t === 'casco' || b.t === 'barqueiro' ? 2 : 1) };
@@ -159,28 +168,39 @@ export class Bestas {
   }
   #vive(b, dt, j, P) {
     const p = b.p; b.esp -= dt; b.v = 0; b.k = Math.max(0, b.k - dt);
+    if (b.est === 'sobe' && b.casa) { p.y += dt * 1.7; b.rumo = Math.atan2(j.heroi.p.x - p.x, j.heroi.p.z - p.z); if (p.y >= alt(p.x, p.z)) { p.y = alt(p.x, p.z); b.est = 'anda'; } return; }
+    b.zanga = Math.max(0, (b.zanga ?? 0) - dt); if (b.c.poder && this.#poder(b, dt, j)) return;
     if (b.est === 'sobe') { p.y += dt * 1.5; const alvo = Math.sign(p.x) * (CM - 0.7); if (p.y > -0.4) p.x += (alvo - p.x) * dt * 4; b.rumo = p.x > 0 ? -Math.PI / 2 : Math.PI / 2; if (p.y >= 0) { p.y = 0; b.est = 'anda'; } return; }
     const luz = this.aLuz(p) || longe(p, j.heroi.p) < j.heroi.s.luz; if (luz && Math.random() < dt * 5) j.cena.solta(p.x, p.y + b.c.h * 0.6, p.z, 1, [0.75, 0.85, 0.8], { f: 0.5, tam: 0.3, vida: 0.9, sobe: 2.5, g: -0.5, a: 0.16 });
     b.pensa -= dt; if (b.pensa <= 0 && b.est !== 'arma') { b.pensa = 0.3; this.#pensa(b, j, P); }
     if (b.est === 'tonta') { if (b.k <= 0) b.est = 'anda'; }
-    else if (b.est === 'arma') { b.g += dt; const a = b.c.aviso; if (!b.deu && b.g >= a) { b.deu = true; this.#meta(b, j, P)?.faz?.(); if (b.t === 'barqueiro') j.diz('estrondo', { p }); } if (b.g > a * 1.7) b.est = 'anda'; }
+    else if (b.est === 'arma') { b.g += dt; const a = b.c.aviso; if (!b.deu && b.g >= a) { b.deu = true; this.#meta(b, j, P)?.faz?.(); if (b.t === 'barqueiro' || b.c.nome) j.diz('estrondo', { p }); } if (b.g > a * 1.7) b.est = 'anda'; }
     else {
       const m = this.#meta(b, j, P);
       if (m) {
         const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
-        if (d <= m.r) { b.rumo = m.olha ?? Math.atan2(dx, dz); if (m.faz && b.esp <= 0 && (b.alvo !== 'heroi' || this.atacam < N.atacantes || b.t === 'barqueiro')) { b.est = 'arma'; b.g = 0; b.deu = false; b.esp = b.c.ritmo; if (b.alvo === 'heroi') this.atacam++; j.diz('ameaca', { b, p }); } }
-        else { let a = Math.atan2(dx, dz); if (b.desv > 0) { b.desv -= dt; a += b.vira * 1.25; } b.rumo = a; b.v = b.c.vel * (luz ? 0.62 : 1) * (b.t === 'rastejo' && d > 5 ? 1.15 : 1); p.x += Math.sin(a) * b.v * dt; p.z += Math.cos(a) * b.v * dt; b.rel += dt; if (b.rel > 1) { if (Math.hypot(p.x - b.ux, p.z - b.uz) < 0.4) { b.desv = 0.8; b.vira = -(b.vira ?? 1); } b.rel = 0; b.ux = p.x; b.uz = p.z; } }
+        if (d <= m.r) { b.rumo = m.olha ?? Math.atan2(dx, dz); if (m.faz && b.esp <= 0 && (b.t === 'barqueiro' || b.c.nome || (b.alvo === 'heroi' ? this.atacam < N.atacantes : this.batem < N.batedores))) { b.est = 'arma'; b.g = 0; b.deu = false; b.esp = b.c.ritmo; b.alvo === 'heroi' ? this.atacam++ : this.batem++; j.diz('ameaca', { b, p }); } }
+        else { let a = Math.atan2(dx, dz); if (b.desv > 0) { b.desv -= dt; a += b.vira * 1.25; } b.rumo = a; b.v = b.c.vel * (m.lento ?? 1) * (b.casa ? 1 : 1 - N.ermo.sino.vel * (P.ermo?.sinos.length ?? 0)) * (luz ? 0.62 : 1) * (b.t === 'rastejo' && d > 5 ? 1.15 : 1); const ax = p.x, az = p.z; p.x += Math.sin(a) * b.v * dt; p.z += Math.cos(a) * b.v * dt; if (b.casa && j.cena.sol.limita(p, ax, az)) b.desv = b.desv > 0 ? b.desv : 0.6; b.rel += dt; if (b.rel > 1) { if (Math.hypot(p.x - b.ux, p.z - b.uz) < 0.4) { if (b.presa++ % 2) b.vira = -b.vira; b.desv = 0.8 * Math.min(5, b.presa + 1); } else if (b.desv <= 0) b.presa = 0; b.rel = 0; b.ux = p.x; b.uz = p.z; } }
       }
     }
     p.x += b.kx * dt; p.z += b.kz * dt; const f = Math.exp(-4.5 * dt); b.kx *= f; b.kz *= f;
     // Fora da berma: só um empurrão forte atira ao paul; a andar não caem.
-    if (p.z > 1.3 && Math.abs(p.x) > CM - 0.1) { if (Math.abs(b.kx) > 2.2 && Math.sign(b.kx) === Math.sign(p.x)) { b.kx = Math.sign(p.x) * 4; this.#morre(b, 'agua'); return; } p.x = Math.sign(p.x) * (CM - 0.1); }
+    if (!b.casa && p.z > 1.3 && Math.abs(p.x) > CM - 0.1) { if (Math.abs(b.kx) > 2.2 && Math.sign(b.kx) === Math.sign(p.x)) { b.kx = Math.sign(p.x) * 4; this.#morre(b, 'agua'); return; } p.x = Math.sign(p.x) * (CM - 0.1); }
     j.cena.sol.afasta(p); const s = j.cena.sol.chao(p); p.y += (s - p.y) * Math.min(1, dt * 14);
   }
+  /** Poderes dos três senhores do ermo: chamar afogados, investir em linha ou abrir raízes debaixo dos pés. */
+  #poder(b, dt, j) {
+    const p = b.p, h = j.heroi, d = longe(p, h.p);
+    if (b.inv > 0) { b.inv -= dt; const ax = p.x, az = p.z; p.x += Math.sin(b.rumo) * 12 * dt; p.z += Math.cos(b.rumo) * 12 * dt; b.v = 9; if (j.cena.sol.limita(p, ax, az)) b.inv = 0; j.cena.sol.afasta(p); p.y = j.cena.sol.chao(p); if (!b.pisou && longe(p, h.p) < 1.9) { b.pisou = true; h.sofre(b.c.dano, p, 14); } return true; }
+    if (b.marca) { b.marca.t -= dt; if (b.marca.t <= 0) { j.diz('raizes', { p: b.marca }); if (longe(b.marca, h.p) < 2.5) h.sofre(b.c.dano, b.marca, 8); b.marca = null; } }
+    if (b.alvo !== 'heroi' || b.est !== 'anda' || (b.pod -= dt) > 0 || d > 18) return false; b.pod = N.ermo.poder * (b.hp < b.c.hp / 2 ? 0.65 : 1);
+    if (b.c.poder === 'invoca') { let n = 0; for (let i = 0; i < 2; i++) { const a = sorte(0, 6.28); if (this.nasce('afogado', p.x + Math.cos(a) * 3, p.z + Math.sin(a) * 3, true, b.casa)) n++; } if (n) j.diz('badalada', { p }); } else if (b.c.poder === 'investe' && d > 4) { b.rumo = Math.atan2(h.p.x - p.x, h.p.z - p.z); b.inv = 0.85; b.pisou = false; j.diz('impulso', { p }); } else if (b.c.poder === 'raizes') { b.marca = { x: h.p.x, y: h.p.y, z: h.p.z, t: 1.15 }; j.diz('marca', { p: b.marca }); }
+    return false;
+  }
   anima(dt) {
-    for (const b of this.l) {
-      const f = b.f; if (b.est === 'morta') f.age('morto', b.k); else if (b.est === 'arma') { f.age('agarra', b.g / (b.c.aviso * 1.7)); } else if (b.est === 'tonta') f.age('ferido', 0); else f.anda(dt, b.est === 'sobe' ? 1.5 : b.v);
-      if (f.mancha) f.mancha.visible = b.p.y > -0.2; f.no.userData.v = b.v; f.anima(dt, b.p, b.rumo, b.est === 'arma' ? 16 : 10);
+    const o = this.jogo.heroi.p; for (const b of this.l) {
+      const f = b.f, ve = longe(b.p, o) < 130; f.no.visible = ve; if (!ve) continue; if (b.inv > 0) f.age('empurrar', 0.35); else if (b.est === 'morta') f.age('morto', b.k); else if (b.est === 'arma') { f.age('agarra', b.g / (b.c.aviso * 1.7)); } else if (b.est === 'tonta') f.age('ferido', 0); else f.anda(dt, b.est === 'sobe' ? 1.5 : b.v);
+      if (f.mancha) f.mancha.visible = b.casa ? b.est !== 'sobe' : b.p.y > -0.2; f.no.userData.v = b.v; f.anima(dt, b.p, b.rumo, b.est === 'arma' ? 16 : 10);
     }
   }
 }
@@ -205,7 +225,7 @@ export class Cavalo {
   }
 }
 
-const GENTE = {
+export const GENTE = {
   campones: () => ({ h: sorte(1.65, 1.82), roupa: escolhe([0x8a5a3c, 0x6b6a45, 0x57616b]), roupa2: 0x4d4030, saia: 0.4, chapeu: ['palha', 0xc2a462], barba: escolhe([null, 0x5a4330]) }), camponesa: () => ({ h: sorte(1.58, 1.7), roupa: escolhe([0x8f4f42, 0x5f6f58, 0x7a5d75]), saia: 0.82, cabelo: ['longo', 0x4a3220], labios: 0xa65a4c, chapeu: ['touca', 0xd8cdb4] }),
   crianca: () => ({ h: 1.15, roupa: escolhe([0xb08a4a, 0x6c7f84]), saia: 0.45, chapeu: ['cabelo', 0x4a3524] }), mercador: () => ({ h: 1.78, barriga: 0.29, roupa: 0x7b2f35, roupa2: 0x3c2a2a, saia: 0.5, chapeu: ['barrete', 0x2f3f4a], barba: 0x6d4a2c, estilo: 'carro' }),
   febril: () => ({ h: sorte(1.6, 1.75), pele: 0xd9b7a0, roupa: escolhe([0xa39a80, 0x8d8b77]), saia: 0.85, chapeu: ['capuz', 0x857f68] }), monja: () => ({ h: 1.66, roupa: 0x4a5a46, saia: 0.9, chapeu: ['capuz', 0xd9d3bd] }),
@@ -240,6 +260,32 @@ export class Caravana {
   /** Quem entra fica no pátio, à volta do abrigo. */
   acolhe() { for (const a of this.g) { const i = this.gentes.length; if (i >= 9) { this.#poe(a.f); continue; } a.casa = { x: [-3, 3.2, -5, 5.6, -6.6, 7, -2, 2.2, -8][i], z: -15.6 + (i % 3) * 0.8, r: [0.4, -0.4, 0.7, -0.7, 1, -1, 0, 0, 1][i] }; this.gentes.push(a); } this.g = []; this.carro.visible = false; }
   anima(dt) { for (const a of [...this.g, ...this.gentes]) { a.f.anda(dt, a.v); a.f.anima(dt, a.p, a.rumo ?? Math.PI); } for (const a of this.mortos) { a.f.age('morto', a.k); a.f.anima(dt, a.p, a.rumo ?? 0); } if (this.carro.visible && this.g[0]) { this.carro.position.set(this.g[0].p.x, 0, this.g[0].p.z - 1.45); this.carro.rotation.y = Math.PI; } }
+}
+
+/** A gente da Portagem: anda pelas ruas de dia, recolhe-se à noite. Quem tem ofício fica no seu posto e fala. */
+const VIZINHOS = ['campones', 'camponesa', 'campones', 'crianca', 'camponesa', 'monja', 'campones', 'mercador', 'camponesa', 'soldado', 'crianca', 'campones'];
+export const OFICIOS = {
+  ferreira: { nome: 'Urraca, a ferreira', p: { x: 13.7, z: -17.1, r: -PI / 2 }, forma: () => ({ h: 1.74, ombros: 1.05, pele: 0xb07a55, cabelo: ['tranca', 0x3a2216], roupa: 0x6a4a35, roupa2: 0x33291f, saia: 0.5, manga: 0xb07a55, manguito: 0x4d3120, mao: martelo, tronco: () => [macio(new T.CylinderGeometry(0.19, 0.235, 0.42, 14, 1, true, -1.05, 2.1).scale(1, 1, 0.8).translate(0, 0.22, 0.012), 0x59402c, 0.35)] }) },
+  boticaria: { nome: 'Irmã Aldonça, boticária', p: { x: -13.7, z: -17.1, r: PI / 2 }, forma: () => ({ h: 1.64, roupa: 0x4a5a46, saia: 0.9, chapeu: ['capuz', 0xd9d3bd], lanterna: 0x86ffd0 }) },
+  deao: { nome: 'O deão da Sé', p: { x: 2.6, z: -83.4, r: 0 }, forma: () => ({ h: 1.78, pele: 0xd9b08f, cabelo: ['tonsura', 0xb8b2a6], barba: 0xc9c4b8, barbaL: 1.5, roupa: 0x5a1f22, roupa2: 0x2a1718, saia: 0.95, barra: 0xa88a45, gola: 0xa88a45, mao: cajado }) },
+  taberneiro: { nome: 'Tomé, da taberna', p: { x: -9.6, z: -50.2, r: 0.6 }, forma: () => ({ h: 1.72, barriga: 0.31, pele: 0xd0956e, barba: 0x5a3520, cabelo: ['calvo', 0x5a3520], roupa: 0x8a6a3a, roupa2: 0x3b3027, saia: 0.4 }) },
+};
+export class Povo {
+  constructor(jogo) {
+    this.jogo = jogo; const s = jogo.cena.s; this.l = VIZINHOS.map((t, i) => { const f = new Figura({ ...GENTE[t](), ...(i % 4 === 1 ? { lanterna: LANTERNA.quente } : {}) }), n = (i * 5 + 2) % RUAS.n.length; s.add(f.no); return { f, p: { x: RUAS.n[n].x + sorte(-1, 1), y: 0, z: RUAS.n[n].z + sorte(-1, 1) }, n, vai: n, d: [sorte(-1.4, 1.4), sorte(-1.4, 1.4)], v: 0, esp: sorte(0, 6), rumo: 0, vel: t === 'crianca' ? 2.4 : sorte(1.05, 1.5) }; });
+    this.oficios = Object.entries(OFICIOS).map(([k, o]) => { const f = new Figura(o.forma()); s.add(f.no); const p = { x: o.p.x, y: 2, z: o.p.z, raio: 0.3 }; p.y = jogo.cena.sol.chao(p); return { k, f, p, r: o.p.r }; });
+  }
+  get recolhidos() { const f = this.jogo.p.fase; return f === 'noite' || f === 'fim'; }
+  passo(dt) {
+    if (this.recolhidos || this.jogo.heroi.p.z > 60) return; for (const a of this.l) {
+      if (a.esp > 0) { a.esp -= dt; a.v = 0; continue; } const o = RUAS.n[a.vai], dx = o.x + a.d[0] - a.p.x, dz = o.z + a.d[1] - a.p.z, d = Math.hypot(dx, dz); if (d < 0.5) { const vz = RUAS.viz[a.vai], q = vz.length > 1 ? vz.filter((n) => n !== a.n) : vz; a.n = a.vai; a.vai = escolhe(q); if (Math.random() < 0.22) a.esp = sorte(2, 9); continue; }
+      const h = this.jogo.heroi.p, perto = Math.hypot(h.x - a.p.x, h.z - a.p.z) < 1.1; a.v = perto ? 0 : a.vel * (this.jogo.p.fase === 'preparo' ? 1.5 : 1); a.rumo = Math.atan2(dx, dz); a.p.x += (dx / d) * a.v * dt; a.p.z += (dz / d) * a.v * dt; const nx = a.p.x, nz = a.p.z; a.p.raio = 0.35; this.jogo.cena.sol.afasta(a.p); if (Math.hypot(a.p.x - nx, a.p.z - nz) > a.v * dt * 0.9) { a.preso = (a.preso ?? 0) + dt; if (a.preso > 2.5) { a.preso = 0; a.p.x = o.x; a.p.z = o.z; } } else a.preso = 0;
+    }
+  }
+  anima(dt) {
+    const o = this.jogo.heroi.p, menu = this.jogo.p.fase === 'menu'; for (const a of this.l) { const ve = !menu && !this.recolhidos && longe(a.p, o) < 62; a.f.no.visible = ve; if (ve) { a.f.anda(dt, a.v); a.f.anima(dt, a.p, a.rumo); } }
+    for (const a of this.oficios) { const d = longe(a.p, o), ve = !menu && d < 62; a.f.no.visible = ve; if (ve) { a.f.anda(dt, 0); a.f.anima(dt, a.p, d < 5 ? Math.atan2(o.x - a.p.x, o.z - a.p.z) : a.r); } }
+  }
 }
 
 /** O porteiro no cabrestante e as besteiras da muralha. */

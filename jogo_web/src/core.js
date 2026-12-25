@@ -2,12 +2,13 @@
 
 /** Metros e segundos. Afinar aqui; os outros módulos não têm números de equilíbrio. */
 export const N = {
-  noites: 3, preparo: 42, duracaoNoite: 200, tolerancia: 60,
-  gente: 4, pao: 5, turfa: 24, metaGente: 10, bolsa: 4,
+  noites: 5, dia: 270, preparo: 55, duracaoNoite: 200, tolerancia: 60,
+  gente: 4, pao: 5, turfa: 24, metaGente: 14, bolsa: 4,
   muro: { h: 4.4, z0: -2.6, z1: 0, x: 17, vao: 2.4, alto: 3.5 },
   calcada: { meia: 3.7, fim: 66 },
   fogo: { raio: 8.5, porTurfa: 55, max: 110, dura: 95, chuva: 1.35 },
-  grade: { hp: 90, subir: 3.2, cair: 0.35, reparo: 2, refazer: 14, voz: 24 },
+  grade: { hp: 120, subir: 3.2, cair: 0.35, reparo: 2, refazer: 14, voz: 24 },
+  abrigo: { porta: 24, entre: 8 },
   heroi: { hp: 120, folego: 100, vel: 5.8, raio: 0.42, alcance: 2.9, golpe: 0.5, janela: 0.42, custoGolpe: 12, calor: 2.5, custoEmpurrao: 20, custoEsquiva: 18, recupera: 30, empurrao: 0.42, alcanceEmpurrao: 2.1, esquiva: 0.36, velEsquiva: 12 },
   /** Quem guarda a porta. `golpe` em segundos, `bolsa` e `dano` somam ao normal, `luz` é o raio que trava os afogados. */
   sentinelas: {
@@ -16,15 +17,23 @@ export const N = {
     mecia: { hp: 100, vel: 6.5, alcance: 3.5, golpe: 0.44, custo: 11, dano: 0, bolsa: 0, recupera: 1, calor: 1, ervas: 0, luz: 0 },
     gaspar: { hp: 112, vel: 5.6, alcance: 2.8, golpe: 0.52, custo: 12, dano: 0, bolsa: 2, recupera: 1, calor: 1.8, ervas: 1, luz: 4.5 },
   },
-  cavalo: { vel: 9.6, carga: 13, acelera: 7, trava: 13, custoCarga: 34, tempoCarga: 0.9, pisa: 5.2, raio: 0.62, casa: { x: -4.7, z: -8.4, r: 0.5 } },
+  cavalo: { vel: 11.5, carga: 15, acelera: 7, trava: 13, custoCarga: 34, tempoCarga: 0.9, pisa: 5.2, raio: 0.62, casa: { x: -4.7, z: -8.4, r: 0.5 } },
   bestas: {
     afogado: { h: 1.75, hp: 3, vel: 2.1, dano: 8, ritmo: 2, alcance: 1.5, aviso: 0.5, grade: 3, raio: 0.42, recuo: 1 },
     rastejo: { h: 1.0, hp: 2, vel: 4.1, dano: 7, ritmo: 1.7, alcance: 1.6, aviso: 0.38, grade: 1, raio: 0.45, recuo: 1.25 },
     sineiro: { h: 2.1, hp: 5, vel: 1.6, dano: 10, ritmo: 2.6, alcance: 1.7, aviso: 0.6, grade: 3, raio: 0.45, recuo: 0.8, apaga: 34 },
     casco: { h: 2.3, hp: 9, vel: 1.45, dano: 12, ritmo: 2.7, alcance: 2.1, aviso: 0.8, grade: 9, raio: 0.7, recuo: 0.3 },
+    enforcado: { h: 1.95, hp: 4, vel: 3.3, dano: 9, ritmo: 1.9, alcance: 1.7, aviso: 0.42, grade: 2, raio: 0.42, recuo: 1.1 },
+    lanceiro: { h: 1.9, hp: 6, vel: 2.5, dano: 12, ritmo: 2.3, alcance: 2.7, aviso: 0.62, grade: 4, raio: 0.45, recuo: 0.7 },
+    abade: { h: 2.8, hp: 34, vel: 1.9, dano: 15, ritmo: 2.8, alcance: 3.1, aviso: 0.85, grade: 9, raio: 0.7, recuo: 0, nome: 'O Abade Sem Rosto', poder: 'invoca' },
+    alcaide: { h: 2.6, hp: 40, vel: 2.6, dano: 18, ritmo: 2.5, alcance: 3.2, aviso: 0.72, grade: 9, raio: 0.7, recuo: 0, nome: 'O Alcaide Afogado', poder: 'investe' },
+    mae: { h: 3.1, hp: 36, vel: 2.8, dano: 14, ritmo: 2.2, alcance: 2.8, aviso: 0.6, grade: 9, raio: 0.75, recuo: 0, nome: 'A Mãe do Breu', poder: 'raizes' },
     barqueiro: { h: 3.5, hp: 26, vel: 1.35, dano: 16, ritmo: 3.4, alcance: 3.4, aviso: 1.15, grade: 16, raio: 0.9, recuo: 0 },
   },
-  maxBestas: 15, atacantes: 2,
+  praca: -53,
+  maxBestas: 15, maxErmo: 9, atacantes: 2, batedores: 2,
+  /** Mundo aberto: distâncias a que os sítios acordam e adormecem, preços e prémios. */
+  ermo: { acorda: 62, dorme: 105, vista: 15, persegue: 46, descobre: 16, emboscada: 13, poder: 8, custos: { gume: ['ferro', 4], cota: ['ferro', 4], grade: ['ferro', 5], cesto: ['ervas', 2], oleo: ['ervas', 3] }, sino: { vel: 0.05, ritmo: 0.09, barqueiro: 0.22 } },
   caravana: { inicio: 78, marco: 50, vel: 2.9, espera: 42, folga: 3.5, medo: 28 },
 };
 
@@ -41,15 +50,18 @@ export const escolhe = (l) => l[(Math.random() * l.length) | 0];
 export const mistura = (l) => l.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((v) => v[1]);
 export const vira = (de, para, passo) => de + prende(Math.atan2(Math.sin(para - de), Math.cos(para - de)), -passo, passo);
 
-/** Mundo de caixas alinhadas; os corpos são cilindros que sobem degraus baixos sozinhos. */
+/** Mundo de caixas alinhadas sobre um terreno `alt(x,z)`; os corpos são cilindros que sobem degraus baixos sozinhos. */
 export class Solidos {
-  constructor() { this.l = []; }
-  por(x0, x1, y0, y1, z0, z1, o = {}) { const c = { x0, x1, y0, y1, z0, z1, on: true, cam: true, ...o }; this.l.push(c); return c; }
+  constructor(alt = () => 0) { this.l = []; this.alt = alt; this.g = new Map(); this.vez = 0; }
+  por(x0, x1, y0, y1, z0, z1, o = {}) { const c = { x0, x1, y0, y1, z0, z1, on: true, cam: true, v: 0, ...o }; this.l.push(c); for (let i = Math.floor(x0 / 8); i <= Math.floor(x1 / 8); i++) for (let k = Math.floor(z0 / 8); k <= Math.floor(z1 / 8); k++) { const n = i * 4096 + k; (this.g.get(n) ?? this.g.set(n, []).get(n)).push(c); } return c; }
+  /** Caixas que tocam o retângulo dado, sem repetir. */
+  perto(x0, x1, z0, z1) { const r = [], v = ++this.vez; for (let i = Math.floor(x0 / 8); i <= Math.floor(x1 / 8); i++) for (let k = Math.floor(z0 / 8); k <= Math.floor(z1 / 8); k++) { const g = this.g.get(i * 4096 + k); if (g) for (const c of g) if (c.v !== v) { c.v = v; r.push(c); } } return r; }
   /** Empurra o corpo para fora do que o bloqueia. `heroi` também respeita as caixas `soHeroi`. */
   afasta(p, heroi = false) {
+    const l = this.perto(p.x - 1.5, p.x + 1.5, p.z - 1.5, p.z + 1.5); if (!l.length) return;
     for (let volta = 0; volta < 3; volta++) {
       let mexeu = false;
-      for (const c of this.l) {
+      for (const c of l) {
         if (!c.on || (c.soHeroi && !heroi) || c.y1 <= p.y + 0.7 || c.y0 >= p.y + 1.6) continue;
         const qx = prende(p.x, c.x0, c.x1), qz = prende(p.z, c.z0, c.z1), dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz);
         if (d >= p.raio) continue;
@@ -62,11 +74,16 @@ export class Solidos {
       if (!mexeu) return;
     }
   }
-  chao(p) { let h = 0; for (const c of this.l) if (c.on && c.y1 > h && c.y1 <= p.y + 0.7 && p.x >= c.x0 && p.x <= c.x1 && p.z >= c.z0 && p.z <= c.z1) h = c.y1; return h; }
+  /** Trava quem tenta subir encostas a pique, entrar no mar fundo ou sair do mapa. Devolve verdadeiro se travou. */
+  limita(p, ax, az, fundo = -1.75) {
+    const mau = (x, z) => { const h = this.alt(x, z), d = Math.hypot(x - ax, z - az); return Math.abs(x) > 312 || z > 482 || (h < fundo && h < this.alt(ax, az)) || (d > 1e-4 && p.y - h < 1.5 && (h - this.alt(ax, az)) / d > 1.15); };
+    if (!mau(p.x, p.z)) return false; if (!mau(p.x, az)) p.z = az; else if (!mau(ax, p.z)) p.x = ax; else { p.x = ax; p.z = az; } return true;
+  }
+  chao(p) { let h = this.alt(p.x, p.z); for (const c of this.perto(p.x, p.x, p.z, p.z)) if (c.on && c.y1 > h && c.y1 <= p.y + 0.7 && p.x >= c.x0 && p.x <= c.x1 && p.z >= c.z0 && p.z <= c.z1) h = c.y1; return h; }
   /** Fração desimpedida do segmento a→b (câmara). */
   vista(a, b) {
     let f = 1; const e = 0.25;
-    for (const c of this.l) {
+    for (const c of this.perto(Math.min(a.x, b.x) - e, Math.max(a.x, b.x) + e, Math.min(a.z, b.z) - e, Math.max(a.z, b.z) + e)) {
       if (!c.on || !c.cam) continue;
       let t0 = 0, t1 = 1;
       for (const [o, d, lo, hi] of [[a.x, b.x - a.x, c.x0, c.x1], [a.y, b.y - a.y, c.y0, c.y1], [a.z, b.z - a.z, c.z0, c.z1]]) {
@@ -75,19 +92,20 @@ export class Solidos {
       }
       if (t0 <= t1 && t0 > 0 && t0 < f) f = t0;
     }
+    for (let i = 1; i <= 6; i++) { const t = (i / 6) * f; if (a.y + (b.y - a.y) * t < this.alt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) + 0.3) { f = Math.min(f, ((i - 1) / 6) * f + 0.02); break; } }
     return f;
   }
 }
 
-const TECLA = { KeyJ: 'golpe', KeyK: 'empurrar', Space: 'esquivar', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', Escape: 'pausa', Enter: 'ok' };
-const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'empurrar', 4: 'recusar', 5: 'chamar', 6: 'grade', 7: 'grade', 9: 'pausa' };
+const TECLA = { KeyJ: 'golpe', KeyK: 'empurrar', Space: 'esquivar', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
+const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'empurrar', 4: 'recusar', 5: 'chamar', 6: 'grade', 7: 'grade', 8: 'mapa', 9: 'pausa', 10: 'assobio' };
 
 /** Teclado, rato, toque e comando reduzidos a: andar (x,z), olhar (ox,oy) e pedidos de ação. */
 export class Entrada {
   constructor(tela) {
     this.tela = tela; this.t = new Set(); this.pedidos = new Set(); this.antes = {}; this.x = this.z = this.ox = this.oy = 0; this.pau = null; this.dedo = null;
     this.toque = matchMedia('(pointer:coarse)').matches; this.aoSoltar = () => {};
-    addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat && TECLA[e.code]) this.pedidos.add(TECLA[e.code]); this.t.add(e.code); });
+    addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat && TECLA[e.code]) this.pedidos.add(TECLA[e.code]); this.t.add(e.code); });
     addEventListener('keyup', (e) => this.t.delete(e.code));
     addEventListener('blur', () => { this.t.clear(); this.pau = this.dedo = null; });
     addEventListener('pointerdown', (e) => { this.toque = e.pointerType === 'touch'; }, true);
