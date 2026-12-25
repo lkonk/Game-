@@ -1,153 +1,85 @@
-// player.js — o Vigia: movimento, vigor, golpe, esquiva, bolsa de lenha, interações e câmara.
-import * as THREE from 'three';
-import { CFG, Vida, Fase, limitar, dist2, rodar } from './core.js';
-import { Rig } from './entities.js';
+// player.js — a Sentinela: movimento, alabarda, empurrão, esquiva, turfa e a câmara.
+import * as T from 'three';
+import { N, FOGOS, prende, longe, vira } from './core.js';
+import { Figura, alabarda } from './entities.js';
+import { TURFEIRA } from './world.js';
 
-const C = CFG.vigia, H = CFG.muro.altura;
+const H = N.heroi, MH = N.muro.h;
 
-export class Vigia {
+export class Sentinela {
   constructor(jogo) {
-    this.jogo = jogo; this.p = { x: 0, y: 0, z: -9, raio: C.raio };
-    this.rig = new Rig(jogo.recursos, 'vigia', 1.85, true); jogo.cena.add(this.rig.no);
-    this.vida = new Vida(C.hp, () => { this.rig.tocar('dead', 1.2); jogo.bus.emit('vigia_morto'); });
-    this.lanterna = new THREE.PointLight(0xffb070, 9, 9, 1.6); jogo.cena.add(this.lanterna);
-    this.reiniciar();
+    this.jogo = jogo; this.p = { x: 0, y: 0, z: -7, raio: H.raio };
+    this.f = new Figura({ h: 1.84, sombra: true, estilo: 'heroi', roupa: 0xb8892f, roupa2: 0x463a2c, ombro: 0x8f999b, saia: 0.4, manga: 0x7c6a45, punho: 0x7d878a, luva: 0x4a3524, capa: 0x8c2f28, chapeu: ['elmo', 0x9aa5a6], barba: null, mao: alabarda, tronco: () => [new T.BoxGeometry(0.1, 0.36, 0.02).translate(0, 0.28, 0.165), new T.BoxGeometry(0.28, 0.09, 0.02).translate(0, 0.33, 0.165)].map((g) => tinta(g)) }); jogo.cena.s.add(this.f.no);
+    this.luz = new T.PointLight(0xffc48a, 7, 8, 1.5); jogo.cena.s.add(this.luz);
+    // Rasto do gume: um setor de anel que se apaga depressa.
+    this.rasto = new T.Mesh(new T.RingGeometry(1.5, 2.75, 22, 1, 0, 2.5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffe9c4, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })); jogo.cena.s.add(this.rasto);
+    this.renova();
   }
-  reiniciar() {
-    Object.assign(this.p, { x: 0, y: 0, z: -9 }); this.vy = 0; this.rumo = 0; this.vida.reiniciar(); this.vigor = C.vigor; this.lenha = 0;
-    this.golpe = 0; this.acertou = true; this.combo = 0; this.comboT = 0; this.esquiva = 0; this.imune = 0; this.espera = 0; this.kx = this.kz = 0; this.passos = 0; this.contexto = null; this.trabalho = 0;
-    this.rig.reiniciar();
+  renova() { const P = this.jogo.p; this.max = H.hp + (P?.melhorias.has('cota') ? 35 : 0); Object.assign(this, { hp: this.max, folego: H.folego, bolsa: 0, vy: 0, rumo: 0, acao: null, k: 0, deu: true, serie: 0, serieT: 0, imune: 0, kx: 0, kz: 0, pas: 0, espera: 0, sugestao: null, v: 0, guarda: null }); Object.assign(this.p, { x: 0, y: 0, z: -7 }); this.f.rumo = null; this.f.qy = 0.92; }
+  get noAlto() { return this.p.y > MH - 0.4; }
+  get cabeBolsa() { return N.bolsa + (this.jogo.p.melhorias.has('cesto') ? 3 : 0); }
+  passo(dt, e, yaw) {
+    const p = this.p, j = this.jogo; for (const k of ['imune', 'serieT', 'espera']) this[k] = Math.max(0, this[k] - dt); this.v = 0;
+    if (this.hp <= 0) { this.k += dt / 1.2; this.#cai(dt); return; }
+    const s = Math.sin(yaw), c = Math.cos(yaw), fx = s * e.z - c * e.x, fz = c * e.z + s * e.x, m = Math.hypot(fx, fz); let vx = 0, vz = 0; if (!this.acao) this.folego = Math.min(H.folego, this.folego + H.recupera * dt);
+    for (const a of ['esquivar', 'empurrar', 'golpe']) if (e.pediu(a)) this.guarda = { a, t: 0.22 }; if (this.guarda && (this.guarda.t -= dt) < 0) this.guarda = null; // tolera carregar um pouco cedo
+    const livre = !this.acao || (this.acao.startsWith('golpe') && this.k > 0.62), g = this.guarda?.a;
+    if (g === 'esquivar' && this.acao !== 'esquiva' && this.folego >= H.custoEsquiva) { this.folego -= H.custoEsquiva; this.#age('esquiva'); this.imune = H.esquiva; if (m > 0.2) this.rumo = Math.atan2(fx, fz); j.diz('esquiva', { p }); }
+    else if (g === 'empurrar' && livre && this.folego >= H.custoEmpurrao) { this.folego -= H.custoEmpurrao; this.#mira(fx, fz, m, 2.6); this.#age('empurrar'); j.diz('impulso', { p }); }
+    else if (g === 'golpe' && livre && this.folego >= H.custoGolpe) { this.folego -= H.custoGolpe; this.serie = this.serieT > 0 ? (this.serie + 1) % 3 : 0; this.serieT = 1.05; this.#mira(fx, fz, m, 4); this.#age(`golpe${this.serie}`); j.diz('corte', { p, n: this.serie }); }
+    if (this.acao) {
+      const dur = this.acao === 'esquiva' ? H.esquiva : this.acao === 'empurrar' ? H.empurrao : H.golpe * (this.serie === 2 ? 1.25 : 1); this.k += dt / dur; const q = this.k, dx = Math.sin(this.rumo), dz = Math.cos(this.rumo);
+      if (this.acao === 'esquiva') { const v = H.velEsquiva * (1.25 - q * 0.8); vx = dx * v; vz = dz * v; } else { const a = q > 0.2 && q < 0.55 ? 3.2 : 0; vx = dx * a + fx * 1.2; vz = dz * a + fz * 1.2; if (!this.deu && q >= (this.acao === 'empurrar' ? 0.3 : H.janela)) { this.deu = true; this.#acerta(dx, dz); } }
+      if (this.k >= 1) this.acao = null;
+    } else if (m > 0.05) { vx = fx * H.vel; vz = fz * H.vel; this.rumo = vira(this.rumo, Math.atan2(fx, fz), 12 * dt); this.v = m * H.vel; this.pas += this.v * dt; if (this.pas > 1.75) { this.pas = 0; j.diz('passo', { p, pedra: this.noAlto ? 2 : p.z > 0 ? 1 : 0 }); } }
+    // Junto de um fogo aceso recupera-se devagar, até dois terços da vida.
+    if (this.hp < this.max * 0.66 && FOGOS.some((o, i) => j.p.fogos[i] > 0 && longe(o, p) < 4 && Math.abs(o.y - p.y) < 1)) this.hp += H.calor * dt;
+    p.x += (vx + this.kx) * dt; p.z += (vz + this.kz) * dt; this.#usa(e); this.#cai(dt);
   }
-  get naMuralha() { return this.p.y > H - 0.4; }
-  get invulneravel() { return this.imune > 0 || !this.vida.viva; }
+  #age(a) { this.acao = a; this.k = 0; this.deu = false; this.guarda = null; }
+  #cai(dt) { const p = this.p, f = Math.exp(-7 * dt); this.kx *= f; this.kz *= f; this.jogo.cena.sol.afasta(p, true); const h = this.jogo.cena.sol.chao(p); if (p.y - h > 0.45) { this.vy -= 24 * dt; p.y = Math.max(h, p.y + this.vy * dt); if (p.y === h) { this.vy = 0; this.jogo.diz('queda', { p }); } } else { p.y += (h - p.y) * Math.min(1, dt * 18); this.vy = 0; } }
+  /** Vira o golpe para quem está mais à mão; no telemóvel é o que dispensa mira. */
+  #mira(fx, fz, m, r) { if (m > 0.2) this.rumo = Math.atan2(fx, fz); let a = null, n = r; for (const b of this.jogo.bestas.vivas) { const d = longe(b.p, this.p) - b.c.raio - (m > 0.2 ? Math.max(0, Math.cos(Math.atan2(b.p.x - this.p.x, b.p.z - this.p.z) - this.rumo)) : 0); if (Math.abs(b.p.y - this.p.y) < 1.4 && d < n) { n = d; a = b; } } if (a) this.rumo = Math.atan2(a.p.x - this.p.x, a.p.z - this.p.z); }
+  #acerta(dx, dz) {
+    const emp = this.acao === 'empurrar', al = emp ? H.alcanceEmpurrao : H.alcance, dano = (this.serie === 2 ? 2 : 1) + (this.jogo.p.melhorias.has('gume') ? 1 : 0); let n = 0;
+    for (const b of this.jogo.bestas.vivas) { const x = b.p.x - this.p.x, z = b.p.z - this.p.z, d = Math.hypot(x, z); if (d > al + b.c.raio || Math.abs(b.p.y - this.p.y) > 1.5 || (d > 0.7 && (x * dx + z * dz) / d < (emp ? 0.35 : 0.05))) continue; const o = emp ? { x: b.p.x - dx, z: b.p.z - dz } : this.p; if (this.jogo.bestas.fere(b, emp ? 0 : dano, o, emp ? 13 : this.serie === 2 ? 7 : 3.5, emp ? 'empurrao' : 'golpe')) n++; }
+    if (n) this.jogo.pausaDeImpacto = emp || this.serie === 2 ? 0.07 : 0.04;
+  }
+  sofre(dano, o, forca = 6) { if (this.imune > 0 || this.hp <= 0) return; this.hp = Math.max(0, this.hp - dano); this.imune = 0.5; const d = Math.max(0.2, longe(this.p, o)); this.kx = ((this.p.x - o.x) / d) * forca; this.kz = ((this.p.z - o.z) / d) * forca; this.f.brilho = 1; this.ferT = 0.28; this.jogo.diz('ferida', { p: this.p, dano }); if (this.hp <= 0) { this.acao = 'morto'; this.k = 0; this.jogo.vigilia.perde('caiu'); } }
 
-  tick(dt, ent, yaw) {
-    const p = this.p, col = this.jogo.mundo.col;
-    this.imune = Math.max(0, this.imune - dt); this.espera = Math.max(0, this.espera - dt); this.comboT = Math.max(0, this.comboT - dt); this.trabalho = Math.max(0, this.trabalho - dt);
-    if (this.vida.viva) {
-      if (this.golpe <= 0 && this.esquiva <= 0) this.vigor = Math.min(C.vigor, this.vigor + C.recuperacao * dt);
-      // Direção pedida, relativa à câmara.
-      const s = Math.sin(yaw), c = Math.cos(yaw), fx = s * ent.mz - c * ent.mx, fz = c * ent.mz + s * ent.mx, m = Math.hypot(fx, fz);
-      let vx = 0, vz = 0;
-      if (ent.consumir('esquivar') && this.esquiva <= 0 && this.vigor >= C.custoEsquiva) {
-        this.vigor -= C.custoEsquiva; this.esquiva = C.esquiva; this.imune = C.esquiva; this.golpe = 0;
-        if (m > 0.2) this.rumo = Math.atan2(fx, fz);
-        this.rig.tocar('run', C.esquiva * 1.2, true); this.jogo.bus.emit('esquiva', { p });
-      }
-      if (ent.consumir('atacar') && this.esquiva <= 0 && this.golpe < C.duracaoGolpe * 0.35 && this.vigor >= C.custoGolpe) this.#atacar(fx, fz, m);
-      if (this.esquiva > 0) {
-        this.esquiva -= dt; const v = C.velEsquiva * (0.45 + this.esquiva / C.esquiva); vx = Math.sin(this.rumo) * v; vz = Math.cos(this.rumo) * v;
-      } else if (this.golpe > 0) {
-        this.golpe -= dt; const feito = 1 - this.golpe / C.duracaoGolpe;
-        if (feito > 0.15 && feito < 0.5) { vx = Math.sin(this.rumo) * 2.6; vz = Math.cos(this.rumo) * 2.6; }
-        vx += fx * 1.4; vz += fz * 1.4;
-        if (!this.acertou && feito >= C.janela) { this.acertou = true; this.#impacto(); }
-      } else if (m > 0.05) {
-        vx = fx * C.vel; vz = fz * C.vel; this.rumo = rodar(this.rumo, Math.atan2(fx, fz), 13 * dt);
-        this.passos += m * C.vel * dt;
-        if (this.passos > 1.9) { this.passos = 0; this.jogo.bus.emit('passo', { p }); }
-      }
-      this.rig.locomocao(this.golpe > 0 || this.esquiva > 0 ? 0 : Math.hypot(vx, vz));
-      p.x += (vx + this.kx) * dt; p.z += (vz + this.kz) * dt;
-      this.#interagir(ent);
-    }
-    this.kx *= Math.exp(-8 * dt); this.kz *= Math.exp(-8 * dt);
-    col.resolver(p, true);
-    // Gravidade: saltar da muralha para o pátio é um atalho válido.
-    const chao = col.chao(p.x, p.y, p.z);
-    if (p.y > chao + 0.02 && p.y - chao > 0.35) { this.vy -= 24 * dt; p.y = Math.max(chao, p.y + this.vy * dt); if (p.y === chao) { this.jogo.bus.emit('aterrou', { p }); this.vy = 0; } } else { p.y += (chao - p.y) * Math.min(1, dt * 18); this.vy = 0; }
+  /** Uma só sugestão de cada vez: a ação útil mais próxima. */
+  #sugere() {
+    const P = this.jogo.p, c = this.jogo.caravana, l = [], poe = (o, r, t, f, ok = true) => { const d = longe(this.p, o); if (d < r && Math.abs(this.p.y - (o.y ?? 0)) < 1.2) l.push({ d, t, f, ok }); };
+    FOGOS.forEach((f, i) => { if (P.fogos[i] < N.fogo.max - 22) poe(f, 2, this.bolsa ? (P.fogos[i] > 0 ? 'Alimentar o fogo' : 'Acender o fogo') : 'Falta turfa', () => { this.bolsa--; this.jogo.vigilia.alimenta(i); }, this.bolsa > 0); });
+    const cheia = this.bolsa >= this.cabeBolsa; if (!this.noAlto) poe(TURFEIRA, 3.1, cheia ? 'Já não cabe mais' : P.turfa ? 'Carregar turfa' : 'Não há mais turfa', () => { const n = Math.min(P.turfa, this.cabeBolsa - this.bolsa); P.turfa -= n; this.bolsa += n; this.jogo.diz('turfa', { p: this.p }); }, !cheia && P.turfa > 0);
+    if (c.chamavel && c.visto < 2) { if (this.noAlto && Math.abs(this.p.x) < 11) l.push({ d: 1.5, t: 'Observar a caravana', f: () => this.jogo.vigilia.observa(P.fogos[4] > 0), ok: c.visto < (P.fogos[4] > 0 ? 2 : 1) }); else if (longe(this.p, c.p) < 7) l.push({ d: 1.5, t: 'Falar com eles', f: () => this.jogo.vigilia.observa(true), ok: true }); }
+    if (this.hp < this.max - 1 && P.ervas > 0 && P.fase !== 'livro') poe({ x: 0, y: 0, z: -17.5 }, 3, 'Tratar as feridas (1 erva)', () => { P.ervas--; this.hp = Math.min(this.max, this.hp + 55); this.jogo.diz('cura', { p: this.p }); });
+    return l.sort((a, b) => b.ok - a.ok || a.d - b.d)[0] ?? null;
   }
-  #atacar(fx, fz, m) {
-    this.vigor -= C.custoGolpe; this.golpe = C.duracaoGolpe; this.acertou = false;
-    this.combo = this.comboT > 0 ? (this.combo + 1) % 3 : 0; this.comboT = 0.95;
-    if (m > 0.2) this.rumo = Math.atan2(fx, fz);
-    // Ajuda de mira: vira-se para o inimigo mais próximo que esteja à frente ou encostado.
-    let alvo = null, md = 3.6;
-    for (const e of this.jogo.inimigos.vivos) { const d = dist2(e.p, this.p); if (Math.abs(e.p.y - this.p.y) < 1.6 && d < md) { md = d; alvo = e; } }
-    if (alvo) this.rumo = Math.atan2(alvo.p.x - this.p.x, alvo.p.z - this.p.z);
-    this.rig.tocar('attack', C.duracaoGolpe, true); this.jogo.bus.emit('golpe', { p: this.p, forte: this.combo === 2 });
+  #usa(e) {
+    this.sugestao = this.#sugere(); if (e.pediu('usar') && this.espera <= 0 && this.sugestao) { this.espera = 0.25; if (this.sugestao.ok) this.sugestao.f(); else this.jogo.diz('nao', {}); }
+    this.ouve = longe(this.p, { x: 0, z: 0 }) < N.grade.voz; if (e.pediu('grade')) { if (this.ouve) this.jogo.vigilia.ordenaGrade(); else this.jogo.vigilia.avisa('Daqui o porteiro não te ouve.'); }
+    if (e.pediu('chamar')) this.jogo.vigilia.chama(); if (e.pediu('recusar')) this.jogo.vigilia.recusa();
   }
-  #impacto() {
-    const dir = { x: Math.sin(this.rumo), z: Math.cos(this.rumo) }, dano = this.combo === 2 ? 2 : 1;
-    for (const e of [...this.jogo.inimigos.vivos]) {
-      const dx = e.p.x - this.p.x, dz = e.p.z - this.p.z, d = Math.hypot(dx, dz);
-      if (d > C.alcance + e.cfg.raio || Math.abs(e.p.y - this.p.y) > 1.8) continue;
-      if (d > 0.6 && (dx * dir.x + dz * dir.z) / d < C.arco) continue;
-      this.jogo.inimigos.ferir(e, dano, this.p, dano === 2 ? 9 : 5);
-    }
-  }
-  receberGolpe(dano, origem) {
-    if (this.invulneravel) return false;
-    this.vida.ferir(dano); this.imune = 0.45;
-    const d = Math.max(0.1, dist2(this.p, origem)); this.kx = ((this.p.x - origem.x) / d) * 6; this.kz = ((this.p.z - origem.z) / d) * 6;
-    if (this.vida.viva && this.golpe <= 0) this.rig.tocar('hurt', 0.35, true);
-    this.rig.clarao(); this.jogo.bus.emit('vigia_ferido', { dano, p: this.p }); return true;
-  }
-
-  // ---------- Interações ----------
-  /** Descobre a ação de contexto mais próxima; o HUD mostra `contexto.texto`. */
-  #contexto() {
-    const { mundo: w, vigilia: q } = this.jogo, p = this.p, op = [], bolsaCheia = this.lenha >= CFG.lenha.bolsa;
-    const no = (alvo, raio, texto, fn, ativo = true) => { const d = dist2(p, alvo); if (d < raio && Math.abs(p.y - (alvo.y ?? 0)) < 1) op.push({ d, texto, fn, ativo }); };
-    if (this.naMuralha) {
-      const b = w.braseiroMaisProximo(p, 1.9);
-      if (b && b.combustivel < CFG.braseiro.max - 20) no({ x: b.x, y: H, z: b.z }, 1.9, this.lenha ? (b.aceso ? 'Alimentar braseiro' : 'Acender braseiro') : 'Sem lenha na bolsa', () => { this.lenha--; b.alimentar(); }, this.lenha > 0);
-      if (q.podeObservar) no({ x: limitar(p.x, -9, 9), y: H, z: 1.2 }, 2.6, 'Observar o grupo', () => q.observar());
-    } else {
-      no(w.pilha, 2.9, bolsaCheia ? 'Bolsa cheia' : w.lenha ? 'Apanhar lenha' : 'A pilha acabou', () => { const n = Math.min(w.lenha, CFG.lenha.bolsa - this.lenha); w.lenha -= n; this.lenha += n; this.jogo.bus.emit('lenha', { n }); }, !bolsaCheia && w.lenha > 0);
-      if (w.portao.viva) no(w.cabrestante, 2.2, w.aberto ? 'Fechar o portão' : 'Abrir o portão', () => w.alternarPortao());
-      const custo = w.portao.viva ? 1 : CFG.portao.custoReconstruir, gasto = w.portao.fracao < 0.99;
-      if (gasto && !w.aberto) no({ x: 0, z: -1.6 }, 2.7, this.lenha >= custo ? `${w.portao.viva ? 'Reforçar' : 'Reerguer'} o portão (${custo} lenha)` : `Portão: falta lenha (${custo})`, () => { this.lenha -= custo; w.repararPortao(); this.trabalho = 0.7; }, this.lenha >= custo && this.trabalho <= 0);
-      if (this.vida.fracao < 0.99 || w.chama.fracao < 0.99) no({ x: 0, z: -17 }, 3.6, this.lenha ? 'Avivar a Chama (1 lenha)' : 'Chama: falta lenha', () => { this.lenha--; this.vida.curar(CFG.chama.cura); w.chama.curar(10); this.jogo.bus.emit('chama_avivada'); }, this.lenha > 0);
-    }
-    op.sort((a, b) => b.ativo - a.ativo || a.d - b.d);
-    return op[0] ?? null;
-  }
-  #interagir(ent) {
-    const { mundo: w, vigilia: q, estado } = this.jogo; this.contexto = estado.aJogar ? this.#contexto() : null;
-    const usar = ent.consumir('usar'), b = w.braseiroMaisProximo(this.p, 2.4);
-    if (usar && this.contexto && this.espera <= 0) {
-      if (this.contexto.ativo) { this.contexto.fn(); this.espera = 0.25; this.jogo.bus.emit('interagiu', { p: this.p }); } else this.jogo.bus.emit('negado');
-    }
-    this.podeVerter = !!b && b.combustivel > CFG.braseiro.custoVerter && b.verteu <= 0 && estado.fase === Fase.VIGIA;
-    if (ent.consumir('verter')) {
-      if (this.podeVerter) { b.verteu = 1.2; b.gastar(CFG.braseiro.custoVerter); w.efeitoVerter(b); this.jogo.inimigos.queimarZona(b.alvo, CFG.braseiro.raioVerter, CFG.braseiro.danoVerter); this.jogo.bus.emit('verteu', { b }); } else this.jogo.bus.emit('negado');
-    }
-    this.podeRecusar = q.podeRecusar && Math.abs(this.p.x) < 10 && this.p.z > -6;
-    if (ent.consumir('recusar') && this.podeRecusar) q.recusar();
-  }
-  animar(dt) {
-    this.rig.animar(dt, this.p, this.rumo, this.esquiva > 0 ? 0.45 : 0);
-    const n = this.p; this.lanterna.position.set(n.x + Math.sin(this.rumo) * 0.6, n.y + 1.7, n.z + Math.cos(this.rumo) * 0.6);
-    // Ao observar com o portão iluminado, a luz chega aos rostos lá em baixo.
-    const f = this.jogo.camara.foco, claro = f && this.jogo.mundo.portaoIluminado;
-    if (claro) this.lanterna.position.set(f.p.x + 1, 3, f.p.z - 2.5);
-    this.lanterna.intensity = claro ? 26 : 9; this.lanterna.distance = claro ? 13 : 9;
+  anima(dt) {
+    this.ferT = Math.max(0, (this.ferT ?? 0) - dt); if (this.acao) this.f.age(this.acao, this.k); else if (this.ferT > 0) this.f.age('ferido', 0); else this.f.anda(dt, this.v); this.f.no.userData.v = this.acao === 'esquiva' ? 9 : this.v; this.f.anima(dt, this.p, this.rumo, this.acao ? 26 : 13);
+    const p = this.p; this.luz.position.set(p.x + Math.sin(this.rumo) * 0.7, p.y + 1.8, p.z + Math.cos(this.rumo) * 0.7);
+    const r = this.rasto, a = this.acao?.startsWith('golpe') && this.serie < 2 ? prende((this.k - 0.3) / 0.25, 0, 1) : 0; r.material.opacity = a > 0 && this.k < 0.85 ? 0.3 * Math.sin(a * Math.PI * 0.5) * (1 - prende((this.k - 0.55) / 0.3, 0, 1)) : 0; r.visible = r.material.opacity > 0.01; r.position.set(p.x, p.y + 1.15, p.z); r.rotation.set(0.08, this.rumo - Math.PI / 2 - 1.25, 0);
   }
 }
+function tinta(g) { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); const c = new T.Color(0x8c2f28), a = new Float32Array(n.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) c.toArray(a, i); n.setAttribute('color', new T.BufferAttribute(a, 3)); return n; }
 
-/** Câmara em terceira pessoa com recuo automático quando há parede no caminho. */
 export class Camara {
-  constructor(cam, mundo) { this.cam = cam; this.mundo = mundo; this.alvo = new THREE.Vector3(); this.reiniciar(); }
-  reiniciar() { this.yaw = 0; this.pitch = 0.3; this.d = 6; this.tremor = 0; this.pronta = false; this.foco = null; this.mix = 0; }
-  /** Espreita por cima das ameias durante `t` segundos, sem parar o jogo. */
-  focar(p, t) { this.foco = { p, t }; }
-  tick(dt, ent, p) {
-    this.yaw -= ent.cx; this.pitch = limitar(this.pitch + ent.cy, -0.35, 1.15); ent.cx = ent.cy = 0;
-    const k = this.pronta ? 1 - Math.exp(-14 * dt) : 1; this.pronta = true;
-    this.alvo.x += (p.x - this.alvo.x) * k; this.alvo.z += (p.z - this.alvo.z) * k; this.alvo.y += (p.y + 1.75 - this.alvo.y) * k;
-    const D = this.cam.aspect < 1 ? 7.4 : 6, c = Math.cos(this.pitch), s = Math.sin(this.pitch);
-    const o = this.alvo, longe = { x: o.x - Math.sin(this.yaw) * c * D, y: o.y + s * D, z: o.z - Math.cos(this.yaw) * c * D };
-    let f = this.mundo.col.livre(o, longe); if (s < 0) f = Math.min(f, (o.y - 0.3) / (-s * D));
-    const alvoD = Math.max(1.3, D * f - (f < 1 ? 0.15 : 0)); this.d += (alvoD - this.d) * (alvoD < this.d ? 1 : 1 - Math.exp(-4 * dt));
-    this.tremor = Math.max(0, this.tremor - dt * 1.6); const t = this.tremor * this.tremor * 0.35;
-    this.cam.position.set(o.x - Math.sin(this.yaw) * c * this.d + (Math.random() - 0.5) * t, o.y + s * this.d + (Math.random() - 0.5) * t, o.z - Math.cos(this.yaw) * c * this.d);
-    if (this.foco && (this.foco.t -= dt) <= 0) this.foco = null;
-    this.mix += ((this.foco ? 1 : 0) - this.mix) * (1 - Math.exp(-6 * dt));
-    if (this.foco) this.olho = { x: o.x * 0.6, y: H + 1.9, z: 2.1, ax: this.foco.p.x, az: this.foco.p.z };
-    if (this.mix > 0.01 && this.olho) {
-      const e = this.olho, k = this.mix; this.cam.position.lerp(new THREE.Vector3(e.x, e.y, e.z), k);
-      this.cam.lookAt(o.x + (e.ax - o.x) * k, o.y + (1.1 - o.y) * k, o.z + (e.az - o.z) * k);
-    } else this.cam.lookAt(o.x, o.y, o.z);
+  constructor(cam, sol) { this.c = cam; this.sol = sol; this.o = new T.Vector3(); this.tmp = new T.Vector3(); this.renova(); }
+  renova() { this.yaw = 0; this.alt = 0.3; this.d = 6; this.abalo = 0; this.nova = true; this.foco = null; this.m = 0; }
+  /** Aproxima o olhar de um ponto distante durante uns segundos, sem parar a partida. */
+  espreita(p, t) { this.foco = { p, t }; }
+  passo(dt, e, h) {
+    this.yaw -= e.ox; this.alt = prende(this.alt + e.oy, -0.3, 1.1); e.ox = e.oy = 0; const k = this.nova ? 1 : 1 - Math.exp(-13 * dt), o = this.o, p = h.p; this.nova = false; o.x += (p.x - o.x) * k; o.z += (p.z - o.z) * k; o.y += (p.y + 1.7 - o.y) * k;
+    const D = (this.c.aspect < 1 ? 7.6 : 6.3) + (h.noAlto ? 1.2 : 0), c = Math.cos(this.alt), s = Math.sin(this.alt), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw); let f = this.sol.vista(o, { x: o.x - sy * c * D, y: o.y + s * D, z: o.z - cy * c * D }); if (s < 0) f = Math.min(f, (o.y - 0.35) / (-s * D));
+    const q = Math.max(1.4, D * f - (f < 1 ? 0.2 : 0)); this.d += (q - this.d) * (q < this.d ? 1 : 1 - Math.exp(-4 * dt)); this.abalo = Math.max(0, this.abalo - dt * 1.7); const a = this.abalo ** 2 * 0.3, r = () => (Math.random() - 0.5) * a;
+    this.c.position.set(o.x - sy * c * this.d + r(), o.y + s * this.d + r(), o.z - cy * c * this.d); this.tmp.set(o.x, o.y, o.z);
+    if (this.foco && (this.foco.t -= dt) <= 0) this.foco = null; if (this.foco) { const z = this.foco.p.z; this.e = [new T.Vector3(1.2, 3.1, Math.max(4, z - 7.5)), new T.Vector3(0, 1.15, z)]; } this.m += ((this.foco ? 1 : 0) - this.m) * (1 - Math.exp(-4.5 * dt));
+    if (this.m > 0.01 && this.e) { this.c.position.lerp(this.e[0], this.m); this.tmp.lerp(this.e[1], this.m); } this.c.lookAt(this.tmp);
   }
 }

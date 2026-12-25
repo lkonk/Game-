@@ -1,57 +1,53 @@
-# Estado: Vigia de Oakhaven (jogo web)
+# Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-25. Jogável do princípio ao fim. O jogo Godot do repositório não foi alterado; esta pasta tem `.gdignore`, por isso o Godot ignora-a.
+Atualizado em 2026-12-25. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 ## Correr
-Sem build nem backend, mas os módulos ES precisam de um servidor de ficheiros:
-
     cd jogo_web && python3 -m http.server 8000
+Abrir `http://localhost:8000`. Sem build nem backend. O Three.js 0.180.0 vem do CDN jsDelivr.
 
-Abrir `http://localhost:8000`. O Three.js 0.180.0 vem do CDN jsDelivr.
+## O jogo
+Guardas a porta de uma muralha, no fim de uma calçada sobre um paul. São três noites (cerca de 4 minutos cada) e o objetivo é chegar à última manhã com 10 pessoas.
 
-## Ciclo
-1. **Preparo (45 s):** apanhar lenha e acender os quatro braseiros.
-2. **Vigia (6 horas de 50 s):** em cada hora chega um grupo ao portão e uma vaga de inimigos. São 4 grupos honestos e 2 falsos, em ordem sorteada; o primeiro é sempre honesto.
-3. **Decisão:** observar da muralha (o sinal só se vê com um braseiro do portão aceso), abrir no cabrestante ou mandar embora. Quem espera lá fora pode ser morto. Um grupo falso que entre custa 45 de Chama e solta 5 carniçais.
-4. **Fim:** vitória na aurora com 6 ou mais almas. Derrota se o Vigia cair, se a Chama se apagar ou se a aurora chegar com menos de 6 almas.
-5. **Reinício:** `Vigilia.comecar()` repõe tudo sem recarregar a página.
+1. **Preparo (32 s):** carregar turfa e acender cinco fogueiras.
+2. **Vigia (200 s):** o fogo abre o nevoeiro. Os afogados só sobem à calçada onde está escuro; à luz andam mais devagar e sofrem mais 1 por golpe.
+3. **Caravanas (até 3 por noite):** esperam no marco. Observa-as da muralha ou vai falar com elas, e depois chama ou manda embora. Chamadas, atravessam 50 m a pé e precisam de escolta.
+4. **Grade:** o porteiro obedece à voz até 24 m. Demora 3 s a subir, cai de repente e esmaga quem estiver por baixo. Se ceder, ele repara-a em 14 s.
+5. **Livro da manhã:** consequências das escolhas (febre, roubo, pão, turfa) e uma melhoria à escolha.
+6. **Fim:** vitória com 10 ou mais pessoas. Derrota se a Sentinela cair, se o abrigo ficar vazio ou se restarem menos de 10. Pode repetir-se só a noite perdida ou recomeçar tudo, sem recarregar a página.
 
-Braseiro apagado: os carniçais escalam nesse ponto. Espectros sobem para apagar os acesos. Verter brasas gasta 45 de combustível e queima quem está em baixo.
+A terceira noite traz o Barqueiro. Se ele resistir, a noite estende-se no máximo 60 s e depois amanhece.
 
 ## Controlos
 | Ação | Teclado e rato | Toque | Comando |
 |---|---|---|---|
 | Mover / câmara | WASD / rato ou setas | lado esquerdo / direito | manípulos |
-| Golpe | clique ou J | Golpe | X |
+| Golpe (série de 3) | clique ou J | Golpe | X |
+| Empurrar para o paul | botão direito ou K | Empurrar | Y |
 | Esquiva | Espaço | Esquiva | B |
-| Usar | E | Usar ou a etiqueta | A |
-| Verter brasas | F | Brasas | Y |
-| Mandar embora | R | Mandar embora | LB |
+| Usar | E | Usar | A |
+| Grade | G | Grade | gatilhos |
+| Chamar / mandar embora | C / X | cartão da caravana | RB / LB |
 | Pausa | P ou Esc | botão | Start |
 
 ## Código
 | Ficheiro | Responsabilidade |
 |---|---|
-| `src/core.js` | `CFG` (todos os números), `EventBus`, `Vida`, estados, colisão, entrada |
-| `src/world.js` | cenário, luz, névoa, partículas, braseiros, portão, Chama |
-| `src/player.js` | Vigia, interações, câmara |
-| `src/entities.js` | rig animado, inimigos (pool e diretor central), viajantes |
-| `src/quest.js` | fases, horas, ondas, decisões, vitória e derrota |
+| `src/core.js` | números do jogo (`N`), colisão por caixas, entrada |
+| `src/world.js` | cenário, água, nevoeiro aberto pelo fogo, chamas, céu e chuva |
+| `src/player.js` | Sentinela, interações, câmara |
+| `src/entities.js` | figuras articuladas, bestas e IA, caravanas, guarnição |
+| `src/quest.js` | noites, ondas, grade, caravanas, livro, fins, repetição |
 | `src/audio.js` | som procedural (Web Audio) |
 | `index.html` | HUD, ecrãs, ciclo de quadros |
 
-Do projeto Godot vieram a arquitetura (EventBus, vida por componente, janela de golpe a 35 %, diretor por lotes, pool) e os modelos `.glb` de `modelos/` e `personagens/`.
-
 ## Verificado
-Em Chromium sem GPU, com o mesmo Three.js 0.180.0 servido localmente (o CDN estava bloqueado no ambiente de teste):
-- Zero erros e avisos na consola em noites completas, reinícios, toque, teclado, pausa e fim.
-- Noites inteiras jogadas por um jogador automático. Todas terminaram. Nas últimas 5 de cada estilo: a decidir bem ganhou 2, a abrir a todos ganhou 1. A recusar todos não ganhou nenhuma (em 6, antes do último ajuste da Chama).
-- Quatro reinícios seguidos na mesma página: o número de objetos na cena estabiliza.
+Chromium sem GPU, com a mesma versão do Three.js servida localmente (o CDN estava bloqueado no ambiente de teste):
+- Zero erros e avisos na consola em todas as execuções: partidas completas, toque, teclado, pausa, livro, derrota e repetição.
+- Partidas inteiras com um jogador automático pouco hábil: todas terminaram, sem repetição infinita de caravanas. Venceu poucas à primeira; nenhuma a recusar ou a aceitar toda a gente.
+- Quatro repetições seguidas da mesma noite repõem pessoas, turfa e melhorias; o número de objetos na cena estabiliza.
 
 ## Por verificar
-- Fluidez num telemóvel real. A resolução baixa sozinha se os quadros caírem.
-- Som ouvido por uma pessoa: só se confirmou que o contexto de áudio arranca sem erros.
-- Comando físico.
-
-## Ideias seguintes
-- Dificuldade à escolha; várias noites com a lenha e as almas a transitar.
+- Fluidez num telemóvel real (a resolução baixa sozinha se for preciso).
+- O som, ouvido por uma pessoa, e um comando físico.
+- Dificuldade com jogadores humanos. Ajusta-se em `N` e em `NOITES`.
