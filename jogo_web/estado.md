@@ -44,7 +44,7 @@ A terceira noite traz o Barqueiro. Se ele resistir, a noite estende-se no máxim
 ## Verificado
 Chromium sem GPU, com a mesma versão do Three.js servida localmente (o CDN estava bloqueado no ambiente de teste):
 - Zero erros e avisos na consola em todas as execuções: partidas completas, toque, teclado, pausa, livro, derrota e repetição.
-- Partidas inteiras com um jogador automático pouco hábil: todas terminaram, sem repetição infinita de caravanas. Venceu poucas à primeira; nenhuma a recusar ou a aceitar toda a gente.
+- Partidas inteiras com um jogador automático pouco hábil: todas terminaram, sem repetição infinita de caravanas. Vitórias à primeira: 3 em 6 a escolher quem entra, 2 em 6 a aceitar toda a gente, 0 em 3 a recusar toda a gente.
 - Quatro repetições seguidas da mesma noite repõem pessoas, turfa e melhorias; o número de objetos na cena estabiliza.
 
 ## Por verificar
