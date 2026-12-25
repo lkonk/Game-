@@ -1,0 +1,141 @@
+// quest.js — a partida: cinco dias e cinco noites de vigia, caravanas, porta, livro da manhã, melhorias, vitória, derrota e reinício.
+import { N, FOGOS, mistura, escolhe, sorte, prende } from './core.js';
+import { ermoNovo } from './quest-ermo.js';
+import { rpgNovo, XP } from './quest-itens.js';
+
+/** `vulto` é o que se vê sempre; `sinal` exige o fogo do marco aceso ou ir lá falar. */
+const CARAVANAS = {
+  refugiados: { nome: 'Família de Areal', vulto: 'Três vultos e uma lanterna. Um é pequeno.', sinal: 'Trazem a casa às costas e lama até aos joelhos. A criança dorme de pé.', gente: ['campones', 'camponesa', 'crianca'], luz: 'quente' },
+  salineiros: { nome: 'Salineiros da Barra', vulto: 'Cinco vultos muito juntos. Vão devagar.', sinal: 'Mãos gretadas do sal, um velho ao colo. Contam-se uns aos outros em voz baixa.', gente: ['campones', 'camponesa', 'campones', 'crianca', 'camponesa'], luz: 'quente' },
+  mercador: { nome: 'Mercador de turfa', vulto: 'Um carro carregado e dois homens. O eixo chia.', sinal: 'Turfa seca e sacos de farinha. Só quer vender e seguir viagem de manhã.', gente: ['mercador', 'campones'], luz: 'quente', carro: true, passa: true, turfa: 14, pao: 4 },
+  febris: { nome: 'Gente com febre', vulto: 'Três vultos encapuzados. Um tosse sem parar.', sinal: 'Febre do paul: suam ao frio. Sem ervas, a doença entra com eles.', gente: ['febril', 'febril', 'febril'], luz: 'quente', febre: true },
+  ervanaria: { nome: 'Irmã ervanária', vulto: 'Duas figuras e uma luz esverdeada.', sinal: 'A luz é verde porque arde óleo de junco. O cesto cheira a losna e a sálvia.', gente: ['monja', 'camponesa'], luz: 'fria', ervas: 3 },
+  leais: { nome: 'Soldados sem bandeira', vulto: 'Dois homens armados. Não chamam por ninguém.', sinal: 'Pousam as alabardas no chão antes de falar. Um traz o outro pelo braço.', gente: ['soldado', 'soldado'], luz: 'quente', besta: true },
+  ladroes: { nome: 'Soldados sem bandeira', vulto: 'Dois homens armados. Não chamam por ninguém.', sinal: 'Perguntam quantos são cá dentro e onde se guarda a turfa. As botas são novas.', gente: ['soldado', 'soldado'], luz: 'quente', roubo: true },
+  romeiros: { nome: 'Romeiros de Santa Cinza', vulto: 'Quatro figuras em fila e uma luz esverdeada.', sinal: 'Cada um anda ao seu passo e um deles manca. Rezam baixo e têm os pés secos.', gente: ['monja', 'campones', 'camponesa', 'monja'], luz: 'fria', ervas: 1 },
+  cortejo: { nome: 'Romaria de Areal', vulto: 'Quatro figuras em fila e uma luz esverdeada.', sinal: 'Caminham todos com o mesmo pé. Escorre água das mangas, e hoje a maré está baixa.', gente: ['cortejo', 'cortejo', 'cortejo', 'cortejo'], luz: 'fria', falsa: true },
+};
+export const MELHORIAS = {
+  cesto: ['Cesto de vime', 'Levas mais 3 torrões de cada vez.'], oleo: ['Óleo de foca', 'Os fogos duram mais 40 %.'], gume: ['Gume novo', 'Mais 6 de dano em cada golpe.'],
+  grade: ['Grade chapeada', 'A grade aguenta mais 60 % e sobe mais depressa.'], cota: ['Cota remendada', 'Mais 35 de vida.'], besta: ['Duas besteiras', 'Disparam da muralha enquanto o fogo de lá arder.'],
+};
+const NOITES = [
+  { nome: 'Noite da maré baixa', ritmo: 7.6, tipos: ['afogado', 'afogado', 'afogado', 'rastejo'], certos: [[95, 'sineiro'], [150, 'casco']], dens: 0.6 },
+  { nome: 'Noite de chuva', ritmo: 6.6, tipos: ['afogado', 'afogado', 'rastejo'], certos: [[40, 'sineiro'], [80, 'casco'], [150, 'casco']], dens: 0.72 },
+  { nome: 'Noite da bruma', ritmo: 7, tipos: ['afogado', 'afogado', 'rastejo', 'enforcado'], certos: [[35, 'sineiro'], [75, 'casco'], [120, 'sineiro'], [160, 'casco']], dens: 0.95 },
+  { nome: 'Noite da maré alta', ritmo: 6.9, tipos: ['afogado', 'afogado', 'rastejo', 'lanceiro'], certos: [[30, 'casco'], [70, 'sineiro'], [100, 'casco'], [150, 'casco']], dens: 0.75 },
+  { nome: 'Noite do Barqueiro', ritmo: 6.8, tipos: ['afogado', 'afogado', 'rastejo', 'enforcado'], certos: [[35, 'sineiro'], [70, 'casco'], [105, 'sineiro'], [138, 'barqueiro']], dens: 0.8 },
+];
+
+const CHAVE = 'calcada-vigia-2';
+/** Partida guardada no começo da última noite, ou nulo. O armazenamento pode estar vedado. */
+export function lerGuardada() { try { const g = JSON.parse(localStorage.getItem(CHAVE)); if (!(g?.p?.ermo && g.plano && N.sentinelas[g.quem])) return null; g.p.rpg ??= rpgNovo(g.quem); return g; } catch { return null; } }
+function escrever(g) { try { g ? localStorage.setItem(CHAVE, JSON.stringify(g)) : localStorage.removeItem(CHAVE); } catch { /* sem armazenamento */ } }
+
+export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, ermo: ermoNovo(), rpg: rpgNovo() });
+
+export class Vigilia {
+  constructor(jogo) { this.j = jogo; this.plano = null; this.guardada = null; this.fila = []; }
+  get gradeMax() { return N.grade.hp * (this.j.p.melhorias.has('grade') ? 1.6 : 1); }
+  avisa(texto, mau = false) { this.j.diz('aviso', { texto, mau }); }
+
+  // ---------- Começos ----------
+  nova() {
+    this.j.saque.limpa(); this.j.p = partidaNova(); this.j.p.rpg = rpgNovo(this.j.heroi.quem); this.j.p.ervas += this.j.heroi.s.ervas; const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
+    this.plano = [['refugiados', 'mercador', h[0]], mistura(['cortejo', 'ervanaria', h[1]]), mistura(['romeiros', 'cortejo', 'mercador']), mistura(['salineiros', 'cortejo', 'refugiados']), mistura(['romeiros', 'cortejo', 'salineiros'])]; this.#dia();
+  }
+  /** Retoma a partida guardada no começo da última noite. */
+  continua() { const g = lerGuardada(); if (!g) return this.nova(); this.j.heroi.veste(g.quem); this.plano = g.plano; this.guardada = { ...g.p, melhorias: new Set(g.p.melhorias) }; this.repete(); }
+  /** Volta ao começo da noite em que se perdeu, com o que havia nessa altura. */
+  repete() { if (!this.guardada) return this.nova(); this.j.saque.limpa(); const g = structuredClone(this.guardada); this.j.p = g; if (g.fase === 'preparo') this.#entardece(true); else this.#dia(true); }
+  /** O que é igual no começo do dia e ao repetir a noite. */
+  #limpaNoite() { const P = this.j.p; P.gradeHp = this.gradeMax; this.fim = null; this.desmaio = 0; this.proxima = 0; this.ondaT = 5; this.certos = [...NOITES[P.noite].certos]; this.chefe = null; this.quebrada = 0; this.livroNoite = []; this.batidaT = 9; this.portaAbrigo = N.abrigo.porta; this.avisoAbrigo = -99; }
+  #guarda() { const P = this.j.p; this.guardada = structuredClone(P); escrever({ p: { ...this.guardada, melhorias: [...P.melhorias] }, plano: this.plano, quem: this.j.heroi.quem }); }
+  /** Manhã: a grade sobe e a terra fica aberta até ao entardecer. */
+  #dia(repetida = false) {
+    const j = this.j, P = j.p, fora = !repetida && j.heroi.hp > 0 && j.heroi.p.z > 95 && this.seguida; P.fase = 'dia'; P.resta = N.dia; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.gradeAlt = P.gradeAlvo = 1; P.densidade = 0.12; this.#limpaNoite(); if (!repetida) this.#guarda();
+    j.bestas.limpa(); j.ermo.novoDia(repetida); j.caravana.limpa(P.noite === 0 || repetida || !this.seguida); const b = j.heroi.bolsa; j.heroi.renova(fora); if (fora) j.heroi.bolsa = b; else { j.cavalo.renova(); j.camara.renova(P.noite ? 0 : Math.PI); if (!P.noite) Object.assign(j.heroi, { rumo: Math.PI }).p.z = N.praca; } this.seguida = true; j.entrada.limpa(); j.cena.paleta(`dia${P.noite}`, !fora); j.diz('dia', { noite: P.noite }); this.avisa(P.noite ? `Dia ${P.noite + 1}. A terra está aberta até ao entardecer.` : 'A Portagem acorda. O deão espera-te à porta da Sé.');
+  }
+  /** Entardecer: o sino chama toda a gente para dentro. Guarda-se aqui, para uma noite perdida não custar o dia. */
+  #entardece(repetida = false) {
+    const j = this.j, P = j.p; P.fase = 'preparo'; P.resta = N.preparo; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.densidade = 0.2; this.#limpaNoite(); if (repetida) { P.gradeAlt = P.gradeAlvo = 0; j.bestas.limpa(); j.ermo.limpa(); j.caravana.limpa(true); j.heroi.renova(); j.cavalo.renova(); j.camara.renova(); j.entrada.limpa(); } else this.#guarda();
+    j.cena.paleta('entardecer', repetida); j.diz('preparo', { noite: P.noite }); this.avisa(j.heroi.p.z > 70 ? 'O sino chama. Volta à Portagem antes da noite.' : `${NOITES[P.noite].nome}. Acende os fogos da calçada antes que escureça.`);
+  }
+  apressa() { if (this.j.p.fase === 'preparo' || this.j.p.fase === 'dia') this.j.p.resta = 0; }
+
+  // ---------- Relógio ----------
+  passo(dt) {
+    const j = this.j, P = j.p; this.#grade(dt);
+    if (this.fim) { if (this.fim.t > 0 && (this.fim.t -= dt) <= 0) { P.fase = 'fim'; j.diz('fim', this.fim); } return; }
+    if (this.desmaio > 0) { if ((this.desmaio -= dt) <= 0) j.ermo.acorda(); return; }
+    if (P.fase === 'dia') { P.resta -= dt; if (P.resta <= 0) this.#entardece(); return; }
+    if (P.fase === 'preparo') { P.resta -= dt; if (P.resta <= 0) { if (P.gradeAlvo && P.gradeHp > 0) { P.gradeAlvo = 0; j.diz('gradeCai', {}); } P.fase = 'noite'; P.t = 0; j.cena.paleta(P.noite); P.densidade = NOITES[P.noite].dens; j.diz('noite', { n: P.noite }); this.avisa(j.heroi.p.z > 70 ? `${NOITES[P.noite].nome}. A porta ficou sem ti.` : NOITES[P.noite].nome); } return; }
+    if (P.fase !== 'noite') return;
+    P.t += dt; P.resta = Math.max(0, N.duracaoNoite - P.t); const no = NOITES[P.noite], gasto = (100 / N.fogo.dura) * (P.melhorias.has('oleo') ? 0.71 : 1) * (P.noite === 1 ? N.fogo.chuva : 1);
+    for (let i = 0; i < 5; i++) if (P.fogos[i] > 0 && (P.fogos[i] -= gasto * dt) <= 0) { P.fogos[i] = 0; j.diz('apagou', { i }); }
+    const ultima = P.resta <= 0; if (!ultima) this.#ondas(dt, no);
+    if (this.proxima < 3 && j.caravana.fase === 'nada' && P.t > [7, 62, 118][this.proxima] && P.resta > 45) { const k = this.plano[P.noite][this.proxima++]; j.caravana.chega({ ...CARAVANAS[k], k }); }
+    // A noite acaba no tempo certo; o Barqueiro só a pode atrasar um minuto.
+    if (ultima && (!this.chefe || this.chefe.hp <= 0 || P.t > N.duracaoNoite + N.tolerancia)) this.#amanhece();
+  }
+  #ondas(dt, no) {
+    const j = this.j, P = j.p; while (this.certos.length && P.t > this.certos[0][0]) { const [, t] = this.certos.shift(); if (t === 'barqueiro') { this.chefe = j.bestas.nasce(t, 0, 63, false); this.chefe.hp *= 1 - N.ermo.sino.barqueiro * P.ermo.sinos.length; this.avisa('O Barqueiro vem buscar o que lhe devem.', true); j.diz('chefe', {}); } else { const o = this.#escuro(t === 'casco' ? 58 : 0); j.bestas.nasce(t, o.x, o.z); if (t === 'sineiro') this.avisa('Um sineiro! As badaladas apagam os fogos.', true); } }
+    if ((this.ondaT -= dt) > 0) return; const acesos = P.fogos.slice(1).filter((f) => f > 0).length; this.ondaT = no.ritmo * (1 + N.ermo.sino.ritmo * P.ermo.sinos.length) * (0.62 + acesos * 0.13) * sorte(0.75, 1.25) * (P.t < 30 ? 1.5 : 1) * (this.chefe?.hp > 0 ? 2.4 : 1);
+    const n = P.t > 60 && Math.random() < 0.4 ? 2 : 1; for (let i = 0; i < n; i++) { const o = this.#escuro(); j.bestas.nasce(escolhe(no.tipos), o.x, o.z); }
+  }
+  /** Escolhe um ponto da berma fora da luz: é por isso que os fogos valem a pena. */
+  #escuro(min = 0) { const x = () => (Math.random() < 0.5 ? -1 : 1) * (N.calcada.meia + 0.7); for (let i = 0; i < 14; i++) { const o = { x: x(), z: sorte(Math.max(7, min), 62) }; if (!this.j.bestas.aLuz(o)) return o; } return { x: x(), z: sorte(56, 62) }; }
+
+  // ---------- Grade ----------
+  ordenaGrade() { const P = this.j.p; if (P.gradeHp <= 0) return this.avisa('O porteiro ainda está a endireitar a grade.'); P.gradeAlvo = P.gradeAlvo ? 0 : 1; this.j.diz(P.gradeAlvo ? 'gradeSobe' : 'gradeCai', {}); }
+  #grade(dt) {
+    const P = this.j.p, G = N.grade, antes = P.gradeAlt; this.batidaT += dt;
+    if (P.gradeHp <= 0) { this.quebrada -= dt; if (this.quebrada <= 0) { P.gradeHp = this.gradeMax * 0.5; P.gradeAlvo = 0; this.avisa('O porteiro voltou a pôr a grade de pé.'); this.j.diz('gradeCai', {}); } }
+    else if (this.batidaT > 6) P.gradeHp = Math.min(this.gradeMax, P.gradeHp + G.reparo * dt);
+    P.gradeAlt = prende(P.gradeAlt + (P.gradeAlvo ? dt / (G.subir * (P.melhorias.has('grade') ? 0.7 : 1)) : -dt / G.cair), 0, 1); this.j.cena.tranca.on = P.gradeAlt < 0.55 && P.gradeHp > 0;
+    if (antes > 0.05 && P.gradeAlt <= 0.05 && P.gradeHp > 0) { this.j.diz('gradeBate', {}); let n = 0; for (const b of this.j.bestas.vivas) if (Math.abs(b.p.z + 0.55) < 1 && Math.abs(b.p.x) < 2.6 && this.j.bestas.fere(b, 8, { x: b.p.x, z: b.p.z - 0.3 }, 4)) n++; if (n) this.avisa(n > 1 ? `A grade esmagou ${n}.` : 'A grade esmagou um.'); }
+  }
+  batemNaGrade(n) { const P = this.j.p; if (P.gradeHp <= 0 || P.gradeAlt > 0.6) return; P.gradeHp -= n; this.batidaT = 0; this.j.cena.tremor = 1; this.j.diz('gradeFerida', {}); if (P.gradeHp <= 0) { P.gradeHp = 0; P.gradeAlvo = 1; this.quebrada = N.grade.refazer; this.avisa('A grade cedeu!', true); this.j.diz('gradeRompe', {}); } }
+  /** A porta do abrigo aguenta umas pancadas antes de levarem alguém: há tempo de voltar atrás. */
+  atacamAbrigo(n) {
+    const P = this.j.p; if (this.fim) return; this.j.diz('abrigo', {}); if ((this.portaAbrigo -= n) > 0) { if (P.t - this.avisoAbrigo > 12) { this.avisoAbrigo = P.t; this.avisa('Estão a forçar a porta do abrigo!', true); } return; }
+    this.portaAbrigo = N.abrigo.entre; P.gente = Math.max(0, P.gente - 1); P.perdidos++; this.avisa(P.gente ? `Entraram no abrigo. Restam ${P.gente}.` : 'O abrigo ficou em silêncio.', true); if (!P.gente) this.perde('vazio');
+  }
+  alimenta(i) { const P = this.j.p, novo = P.fogos[i] <= 0; P.fogos[i] = Math.min(N.fogo.max, P.fogos[i] + N.fogo.porTurfa); this.j.diz('fogo', { i, novo, p: FOGOS[i] }); }
+
+  // ---------- Caravanas ----------
+  observa(luz) { const c = this.j.caravana; if (!c.chamavel) return; c.visto = luz ? 2 : Math.max(1, c.visto); this.j.diz('observa', { p: c.p, longe: this.j.heroi.noAlto }); if (!luz) this.avisa('Com o fogo do marco aceso verias melhor.'); }
+  chama() { const c = this.j.caravana; if (!c.chamavel || this.fim) return; this.j.diz('trompa', {}); if (c.d.falsa) { c.fase = 'anda'; this.avisa('A romaria põe-se a caminho.'); return; } c.fase = 'anda'; this.avisa('Vêm a caminho. Mantém a calçada limpa.'); }
+  recusa(tempo = false) { const c = this.j.caravana; if (!c.chamavel || this.fim) return; if (!tempo) this.j.diz('trompa', { nao: true }); if (c.d.falsa) { this.avisa('A romaria não volta para trás. Desfaz-se em água e avança.', true); this.livroNoite.push(['Recusaste a romaria afogada.', 'Ninguém ficou lá fora.', 1]); this.#solta(c, 3); return; } c.fase = 'volta'; this.avisa(tempo ? 'Cansaram-se de esperar.' : 'Apagam a lanterna e voltam para trás.'); }
+  #solta(c, n) { for (let i = 0; i < n; i++) { const a = c.g[i % c.g.length].p; this.j.bestas.nasce('afogado', a.x + (i - n / 2) * 0.5, a.z + (i % 2) * 0.6, false); this.j.diz('salpico', { p: a }); } c.limpa(false); }
+  /** Fecho único de cada caravana; depois dele `caravana.d` é nulo e nada se repete. */
+  fecha(como) {
+    const j = this.j, c = j.caravana, P = j.p, d = c.d; if (!d) return; const n = c.g.length, total = d.gente.length;
+    if (como === 'entrou' && d.falsa) { this.avisa('Não eram romeiros!', true); this.livroNoite.push(['Abriste a porta à romaria afogada.', 'Entraram no pátio.', -1]); this.#solta(c, 4); j.diz('traicao', {}); return; }
+    if (como === 'entrou') {
+      P.entraram += n; const ganho = []; if (!d.passa) { P.gente += n; ganho.push(`+${n} pessoas`); } if (d.turfa) { P.turfa += d.turfa; P.pao += d.pao; ganho.push(`+${d.turfa} turfa, +${d.pao} pão`); } if (d.ervas) { P.ervas += d.ervas; ganho.push(`+${d.ervas} ervas`); }
+      if (d.besta) { P.melhorias.add('besta'); ganho.push('duas besteiras na muralha'); } if (d.febre) P.febre = (P.febre ?? 0) + 1; if (d.roubo) P.roubo = true; this.livroNoite.push([`${d.nome}: entraram${n < total ? ` ${n} de ${total}` : ''}.`, `${ganho.join(', ')}.`, 1]); this.avisa(`${d.nome} a salvo.${P.gradeAlvo ? ' Fecha a grade!' : ''}`); if (!d.passa) c.acolhe(); j.diz('entrou', { p: { x: 0, y: 0, z: -5 } });
+    } else if (como === 'perdida') { P.perdidos += total; this.livroNoite.push([`${d.nome}: morreram na calçada.`, 'O paul ficou com eles.', -1]); this.avisa('Ninguém daquela caravana chegou à porta.', true); }
+    else this.livroNoite.push([`${d.nome}: ficaram lá fora.`, c.visto === 2 || d.passa ? 'Foi decisão tua.' : 'Nunca soubeste quem eram.', 0]);
+    c.limpa(false);
+  }
+
+  // ---------- Manhã ----------
+  #amanhece() {
+    const j = this.j, P = j.p, L = this.livroNoite; j.ermo.limpa(); j.saque.recolhe(); j.saque.calado = true; for (const b of j.bestas.vivas) j.bestas.fere(b, 999, { x: b.p.x, z: b.p.z - 1 }, 0.5); j.saque.calado = false; j.saque.xp(XP.noite * (1 + P.noite * 0.4)); if (j.caravana.d) { if (j.caravana.d.falsa) j.caravana.limpa(false); else { j.caravana.fase = 'anda'; this.fecha('entrou'); } }
+    j.cena.paleta('aurora'); P.densidade = 0.2; if (!P.gente) return; const linha = (a, b, s) => L.push([a, b, s]);
+    if (P.febre) { if (P.ervas > 0) { P.ervas--; linha('A febre foi tratada com ervas.', 'Ninguém morreu.', 1); } else { const m = Math.min(P.gente - 1, 2); P.gente -= m; P.perdidos += m; linha('A febre passou para o abrigo.', `-${m} pessoas. Faltaram ervas.`, -1); } P.febre = 0; }
+    if (P.roubo) { const t = Math.min(P.turfa, 9), a = Math.min(P.pao, 2); P.turfa -= t; P.pao -= a; P.gente = Math.max(1, P.gente - 2); linha('Os soldados fugiram antes da luz.', `-2 pessoas, -${t} turfa, -${a} pão.`, -1); P.roubo = false; }
+    if (P.noite === N.noites - 1) { this.#desfecho(); return; }
+    const come = Math.ceil(P.gente / 3), falta = Math.max(0, come - P.pao); P.pao = Math.max(0, P.pao - come); if (falta) { P.gente = Math.max(1, P.gente - falta); P.perdidos += falta; } linha(`O abrigo comeu ${come} de pão.`, falta ? `Faltaram ${falta}. -${falta} pessoas.` : `Sobram ${P.pao}.`, falta ? -1 : 0);
+    const cava = 8 + P.gente; P.turfa += cava; linha(`${P.gente} pessoas cavaram turfa.`, `+${cava} turfa.`, 1); P.fase = 'livro'; j.diz('livro', { linhas: L, noite: P.noite, opcoes: mistura(Object.keys(MELHORIAS).filter((m) => !P.melhorias.has(m))).slice(0, 3) });
+  }
+  escolhe(m) { const P = this.j.p; if (P.fase !== 'livro') return; if (m) P.melhorias.add(m); P.noite++; this.#dia(); }
+
+  // ---------- Fim ----------
+  perde(porque) { if (this.fim || this.desmaio > 0) return; const f = this.j.p.fase; if (porque === 'caiu' && (f === 'dia' || f === 'preparo')) { this.desmaio = 2; this.j.diz('desmaio', {}); return; } const T = { caiu: ['A Sentinela caiu', 'O nevoeiro passou por cima da calçada e ninguém tocou a trompa.'], vazio: ['Abrigo vazio', 'A muralha ficou de pé, sem ninguém a quem guardar.'] }[porque]; this.fim = { t: 1.8, ganhou: false, titulo: T[0], texto: T[1], repetir: true }; this.j.diz('derrota', {}); }
+  #desfecho() {
+    const P = this.j.p, g = P.gente, n = P.ermo.sinos.length, ok = g >= N.metaGente; this.fim = ok ? { t: 2.6, ganhou: true, titulo: n === 3 ? 'Os sinos de Santa Cinza' : 'A maré voltou', texto: n === 3 ? `Os três sinos tocaram até o mar recuar. O Barqueiro não volta a esta margem, e ${g} pessoas abrem as portas de casa.` : `O Barqueiro partiu sem passageiros. ${g} pessoas acordam na Portagem, mas ${n ? `só ${n === 1 ? 'um sino tocou' : 'dois sinos tocaram'}` : 'a Sé continua muda'} e ele há de voltar.` } : { t: 2.6, ganhou: false, titulo: 'Pouca gente na manhã', texto: `Aguentaste as cinco noites, mas só restam ${g} pessoas. Eram precisas ${N.metaGente} para manter os fogos no inverno.`, repetir: true };
+    if (ok) escrever(null); this.j.diz(ok ? 'vitoria' : 'derrota', {});
+  }
+}
