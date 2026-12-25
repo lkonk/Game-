@@ -22,7 +22,7 @@ const NOITES = [
   { nome: 'Noite do Barqueiro', ritmo: 6.2, tipos: ['afogado', 'afogado', 'rastejo'], certos: [[35, 'sineiro'], [70, 'casco'], [105, 'sineiro'], [138, 'barqueiro']], dens: 0.8 },
 ];
 
-export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.5 });
+export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22 });
 
 export class Vigilia {
   constructor(jogo) { this.j = jogo; this.plano = null; this.guardada = null; this.fila = []; }
@@ -31,14 +31,14 @@ export class Vigilia {
 
   // ---------- Começos ----------
   nova() {
-    this.j.p = partidaNova(); const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
+    this.j.p = partidaNova(); this.j.p.ervas += this.j.heroi.s.ervas; const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
     this.plano = [['refugiados', 'mercador', h[0]], mistura(['cortejo', 'ervanaria', h[1]]), mistura(['salineiros', 'cortejo', 'refugiados'])]; this.#prepara();
   }
   /** Volta ao começo da noite em que se perdeu, com o que havia nessa altura. */
   repete() { if (!this.guardada) return this.nova(); const g = structuredClone(this.guardada); this.j.p = g; this.#prepara(true); }
   #prepara(repetida = false) {
-    const j = this.j, P = j.p; P.fase = 'preparo'; P.resta = N.preparo; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.gradeHp = this.gradeMax; P.gradeAlt = P.gradeAlvo = 0; P.densidade = 0.45; this.fim = null; this.proxima = 0; this.ondaT = 5; this.certos = [...NOITES[P.noite].certos]; this.chefe = null; this.quebrada = 0; this.livroNoite = []; this.batidaT = 9;
-    if (!repetida) this.guardada = structuredClone(P); j.bestas.limpa(); j.caravana.limpa(P.noite === 0 || repetida || !this.seguida); this.seguida = true; j.heroi.renova(); j.camara.renova(); j.entrada.limpa(); j.cena.paleta('entardecer', P.noite === 0); j.diz('preparo', { noite: P.noite }); this.avisa(P.noite ? `${NOITES[P.noite].nome}. Acende os fogos antes que escureça.` : 'Carrega turfa e acende os fogos da calçada antes que escureça.');
+    const j = this.j, P = j.p; P.fase = 'preparo'; P.resta = N.preparo; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.gradeHp = this.gradeMax; P.gradeAlt = P.gradeAlvo = 0; P.densidade = 0.2; this.fim = null; this.proxima = 0; this.ondaT = 5; this.certos = [...NOITES[P.noite].certos]; this.chefe = null; this.quebrada = 0; this.livroNoite = []; this.batidaT = 9;
+    if (!repetida) this.guardada = structuredClone(P); j.bestas.limpa(); j.caravana.limpa(P.noite === 0 || repetida || !this.seguida); this.seguida = true; j.heroi.renova(); j.cavalo.renova(); j.camara.renova(); j.entrada.limpa(); j.cena.paleta('entardecer', P.noite === 0); j.diz('preparo', { noite: P.noite }); this.avisa(P.noite ? `${NOITES[P.noite].nome}. Acende os fogos antes que escureça.` : 'Carrega turfa e acende os fogos da calçada. O cavalo está junto ao estábulo.');
   }
   apressa() { if (this.j.p.fase === 'preparo') this.j.p.resta = 0; }
 

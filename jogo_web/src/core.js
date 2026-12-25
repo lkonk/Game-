@@ -2,13 +2,21 @@
 
 /** Metros e segundos. Afinar aqui; os outros módulos não têm números de equilíbrio. */
 export const N = {
-  noites: 3, preparo: 32, duracaoNoite: 200, tolerancia: 60,
+  noites: 3, preparo: 42, duracaoNoite: 200, tolerancia: 60,
   gente: 4, pao: 5, turfa: 24, metaGente: 10, bolsa: 4,
   muro: { h: 4.4, z0: -2.6, z1: 0, x: 17, vao: 2.4, alto: 3.5 },
   calcada: { meia: 3.7, fim: 66 },
   fogo: { raio: 8.5, porTurfa: 55, max: 110, dura: 95, chuva: 1.35 },
   grade: { hp: 90, subir: 3.2, cair: 0.35, reparo: 2, refazer: 14, voz: 24 },
   heroi: { hp: 120, folego: 100, vel: 5.8, raio: 0.42, alcance: 2.9, golpe: 0.5, janela: 0.42, custoGolpe: 12, calor: 2.5, custoEmpurrao: 20, custoEsquiva: 18, recupera: 30, empurrao: 0.42, alcanceEmpurrao: 2.1, esquiva: 0.36, velEsquiva: 12 },
+  /** Quem guarda a porta. `golpe` em segundos, `bolsa` e `dano` somam ao normal, `luz` é o raio que trava os afogados. */
+  sentinelas: {
+    brites: { hp: 120, vel: 5.8, alcance: 2.9, golpe: 0.5, custo: 12, dano: 0, bolsa: 0, recupera: 1.25, calor: 1, ervas: 0, luz: 0 },
+    fernao: { hp: 145, vel: 5.2, alcance: 2.5, golpe: 0.64, custo: 16, dano: 1, bolsa: 0, recupera: 1, calor: 1, ervas: 0, luz: 0 },
+    mecia: { hp: 100, vel: 6.5, alcance: 3.5, golpe: 0.44, custo: 11, dano: 0, bolsa: 0, recupera: 1, calor: 1, ervas: 0, luz: 0 },
+    gaspar: { hp: 112, vel: 5.6, alcance: 2.8, golpe: 0.52, custo: 12, dano: 0, bolsa: 2, recupera: 1, calor: 1.8, ervas: 1, luz: 4.5 },
+  },
+  cavalo: { vel: 9.6, carga: 13, acelera: 7, trava: 13, custoCarga: 34, tempoCarga: 0.9, pisa: 5.2, raio: 0.62, casa: { x: -4.7, z: -8.4, r: 0.5 } },
   bestas: {
     afogado: { h: 1.75, hp: 3, vel: 2.1, dano: 8, ritmo: 2, alcance: 1.5, aviso: 0.5, grade: 3, raio: 0.42, recuo: 1 },
     rastejo: { h: 1.0, hp: 2, vel: 4.1, dano: 7, ritmo: 1.7, alcance: 1.6, aviso: 0.38, grade: 1, raio: 0.45, recuo: 1.25 },
