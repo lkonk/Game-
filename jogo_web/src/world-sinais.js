@@ -4,15 +4,15 @@ import { FOGOS } from './core.js';
 import { CORES } from './entities-magia.js';
 import { MARCA } from './entities-especies.js';
 
-const AGUA = [0.55, 0.72, 0.68], LODO = [0.12, 0.3, 0.22], BRASA = [2.2, 0.9, 0.22], PO = [0.42, 0.37, 0.29], FUMO = [0.1, 0.09, 0.085], OURO = [2, 1.4, 0.5], FAISCA = [2.8, 2, 1], PISO = { neve: [0.8, 0.86, 0.92], cinza: [0.2, 0.18, 0.17], lama: [0.17, 0.14, 0.1], erva: [0.25, 0.28, 0.14], terra: PO, pedra: [0.4, 0.38, 0.34], madeira: PO };
+const AGUA = [0.55, 0.72, 0.68], LODO = [0.12, 0.3, 0.22], BRASA = [2.2, 0.9, 0.22], PO = [0.42, 0.37, 0.29], FUMO = [0.1, 0.09, 0.085], OURO = [2, 1.4, 0.5], FAISCA = [2.8, 2, 1], PISO = { neve: [0.8, 0.86, 0.92], cinza: [0.2, 0.18, 0.17], lama: [0.17, 0.14, 0.1], erva: [0.24, 0.225, 0.16], terra: PO, pedra: [0.4, 0.38, 0.34], madeira: PO };
 const PEGA = { fogo: 'Arde', gelo: 'Gelado', veneno: 'Veneno' };
 
 /** `h` são as mãos do HUD: aviso, centro, numero, ganhou, acha, pisca, ferida(v), limpaMemo, toque(). */
 export function sinais(jogo, h, calmo) {
   const S = (p, y, n, c, o) => jogo.cena.solta(p.x, (p.y ?? 0) + y, p.z, n, c, o), E = jogo.cena.efe, abala = (n) => { if (!calmo) jogo.camara.abalo = Math.max(jogo.camara.abalo, n); }, piso = (p) => PISO[jogo.cena.piso(p, jogo.heroi.noAlto)] ?? PO;
-  const poeira = (p, n, f = 2.4, c = piso(p)) => S(p, 0.15, n, c, { f, tam: 0.42, a: 0.4, sobe: 0.35, vida: 0.9, g: 0.4, forma: 2, trava: 2.5 }), faiscas = (p, n, c = FAISCA, f = 7) => S(p, 0, n, c, { f, tam: 0.06, vida: 0.38, forma: 1, sobe: 0.6, g: 9 });
+  const poeira = (p, n, f = 2.4, c = piso(p)) => S(p, 0.15, n, c, { f, tam: 0.5, a: 0.34, sobe: 0.35, vida: 1.1, g: 0.4, forma: 2, trava: 2.5 }), faiscas = (p, n, c = FAISCA, f = 7) => S(p, 0, n, c, { f, tam: 0.06, vida: 0.38, forma: 1, sobe: 0.6, g: 9 });
   const rumoDe = (d) => { if (!d.o) return null; const x = d.p.x - d.o.x, z = d.p.z - d.o.z, n = Math.max(0.1, Math.hypot(x, z)); return [x / n, z / n]; };
-  const MM = (b) => MARCA[b?.t] ?? { c: LODO }, larga = (p, y, n, M, r, f = 3.4) => { const F = M.forma ?? 0; S(p, y, n, M.c, { f, tam: F === 2 ? 0.5 : F === 1 ? 0.07 : 0.12, forma: F, rumo: r, sobe: 0.9, vida: F === 2 ? 0.8 : 0.6, g: F === 2 ? -0.2 : F === 3 ? 12 : 8, a: F === 2 ? 0.6 : 1 }); if (M.agua) S(p, y, n * 0.6, AGUA, { f: f * 0.9, tam: 0.08, rumo: r, sobe: 1.3 }); };
+  const MM = (b) => MARCA[b?.t] ?? { c: LODO }, larga = (p, y, n, M, r, f = 3.4) => { const F = M.forma ?? 0; S(p, y, n, M.c, { f, tam: F === 2 ? 0.5 : F === 1 ? 0.07 : F === 0 ? 0.06 : 0.12, forma: F, rumo: r, sobe: 0.9, vida: F === 2 ? 0.8 : 0.6, g: F === 2 ? -0.2 : F === 3 ? 12 : 8, a: F === 2 ? 0.6 : 1 }); if (M.agua) S(p, y, n * 1.1, AGUA, { f: f * 1.15, tam: 0.034, rumo: r, sobe: 1.2, a: 0.75, forma: 1, vida: 0.5 }); };
   return {
     // ---------- A guarda, as obras e as histórias ----------
     soldadoFerido: (d) => { S(d.p, 1.1, 7, FAISCA, { f: 4, tam: 0.06, forma: 1, vida: 0.35 }); }, soldadoCai: (d) => { poeira(d.p, 10, 2.4); }, guardaBate: (d) => { S(d.p, 1.1, 8, FAISCA, { f: 5, tam: 0.05, forma: 1, vida: 0.3 }); }, estaca: (d) => { S(d.p, 0.6, 12, [0.42, 0.3, 0.18], { f: 3, tam: 0.09, forma: 3, g: 12 }); },

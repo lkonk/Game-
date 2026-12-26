@@ -119,7 +119,7 @@ const FIG_LUZ = `outgoingLight+=fulgor*olhoG*2.6;vec3 Vv=normalize(vViewPosition
       #if NUM_HEMI_LIGHTS > 0
       { float pl3=1.-min(1.,vMt.x+vMt.y+vMt.z+vMt.w);outgoingLight+=pl3*oC*hemisphereLights[0].skyColor*smoothstep(.2,-.8,normal.y)*.16; }
       #endif
-      if(est.x>0.)outgoingLight+=vec3(2.6,.9,.22)*smoothstep(est.x*1.12+.05,est.x*1.12-.06,dn)*step(.001,est.x);if(est.y>0.)outgoingLight+=vec3(1.9,.55,.1)*est.y*smoothstep(.52,.8,rd(vec2(vG.x*9.+vG.z*7.,vG.y*6.-tv*2.6)));`;
+      if(est.x>0.)outgoingLight+=vec3(2.6,.9,.22)*smoothstep(est.x*1.12+.05,est.x*1.12-.06,dn)*step(.001,est.x);if(est.y>0.){float bz=rd(vec2(vG.x*7.+vG.z*6.,vG.y*5.-tv*.5)),fr=abs(rd(vec2(vG.x*11.-vG.z*8.,vG.y*9.+tv*.15))-.5);outgoingLight+=vec3(1.5,.36,.05)*est.y*(smoothstep(.085,.0,fr)*(.35+bz)+.16*smoothstep(.45,.9,bz));}`;
 /** Material com grão gerado no shader. `figura` troca o grão de pedra por trama de pano e junta contraluz. */
 export function materia({ figura = false, vento = 0, folhas = false, ...o } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, ...o }); if (figura) { m.userData.est = { value: new T.Vector4(0, 0, 0, 0) }; m.userData.cara = { olho: { value: new T.Vector4(1, 0, 1, 0) }, labio: { value: new T.Vector4(0.3, 0.1, 0.08, 1) }, iris: { value: new T.Color(0x3a2616) }, pelo: { value: new T.Color(0x2a1c12) }, boca: { value: 0 }, fulgor: { value: new T.Color(0, 0, 0) } }; }
@@ -136,6 +136,7 @@ export function materia({ figura = false, vento = 0, folhas = false, ...o } = {}
       ${folhas ? 'if(vF.z>.5){vec2 fo=texture2D(ramoT,vF.xy).rg;if(fo.g<mix(.5,.3,smoothstep(8.,60.,length(vViewPosition))))discard;diffuseColor.rgb*=fo.r*2.2;}' : ''}${figura ? FIG_COR
       : 'float gr=(rd(vG.xz*5.+vG.y*3.)+rd(vG.xy*5.7+vG.z*2.))*.5,gm=rd(vG.xz*.55+vG.y*.4);float gf=(rd(vG.xz*23.)+rd(vG.xy*23.))*.5;diffuseColor.rgb*=.5+.42*gr+.34*gf+.24*gm;diffuseColor.rgb*=1.-.3*molha;altF=gr*.6+gf*.4;altK=.07*(1.-smoothstep(14.,46.,length(vViewPosition)));brilhaF=.05*gf;'}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${vento ? '\nfloat pd=length(vViewPosition);if(pd<5.4&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(2.6,5.4,pd))discard;' : ''}`)
+      .replace('#include <emissivemap_fragment>', figura ? 'totalEmissiveRadiance*=.05+1.5*pow(1.-abs(dot(normalize(vViewPosition),normal)),2.2);' : '#include <emissivemap_fragment>')
       .replace('#include <opaque_fragment>', `${figura ? FIG_LUZ : ''}${folhas ? '\n#if NUM_DIR_LIGHTS > 0\nif(vF.z>.5)outgoingLight+=diffuseColor.rgb*directLight.color*pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.)*.5;\n#endif' : ''}\n#include <opaque_fragment>`);
     comAr(s);
   }; m.customProgramCacheKey = () => `m${figura}${vento}${folhas}`; return m;

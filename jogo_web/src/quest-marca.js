@@ -7,6 +7,7 @@ import { Figura, lanca } from './entities.js';
 import { comTraje } from './entities-guarda-roupa.js';
 import { SOLDADO } from './entities-tropa.js';
 import { gera } from './quest-itens.js';
+import { DOM_DE } from './quest-dons.js';
 import { partidaNova } from './quest.js';
 import './entities-hoste.js';
 
@@ -212,9 +213,12 @@ export class Marca {
 
   // ---------- Ensaio ----------
   /** Experimentar a região sem ter chegado lá: a partida guardada não é tocada. */
-  ensaia() {
+  /** `novo` larga a Sentinela à porta de um fundo com todos os dons e a terra aberta; sem ele, vai a Penhalta. */
+  ensaia(novo = false) {
     const j = this.j, v = j.vigilia, g = v.cofre.le(), P0 = g ? g.vivo?.p ?? g.p : null; if (g) j.heroi.veste(g.quem); v.ensaio = true; const P = { ...partidaNova(), ...(P0 ? structuredClone(P0) : {}) }; P.melhorias = new Set(P0?.melhorias ?? []); P.dif = j.dif ?? 1; Object.assign(P, { fase: 'dia', livre: true, marca: marcaNova(), noite: max(P.noite, 7) }); const R = P.rpg, antes = P0 ? R.nivel : 0; if (!P0) R.quem = j.heroi.quem;
-    if (R.nivel < 12) { R.pontos += 12 - R.nivel; R.nivel = 12; } P.ermo.ferro = max(P.ermo.ferro, 14); P.marca.tabuas = 26; P.ervas = max(P.ervas, 4); P.jornada.dentro = 0; if (P.cripta) P.cripta = null; v.guardada = P; v.plano ??= []; v.repete(); if (antes < 12) for (const s of ['arma', 'peito', 'elmo', 'amuleto']) { const i = gera(j.p.rpg, 6.5, { min: 2, s }); j.saque.calado = true; j.saque.guarda(i); j.saque.equipa(i.id); j.saque.calado = false; } j.terras.retoma(); j.heroi.recalcula(); j.heroi.hp = j.heroi.max; this.entra();
+    if (R.nivel < 12) { R.pontos += 12 - R.nivel; R.nivel = 12; } P.ermo.ferro = max(P.ermo.ferro, 14); P.marca.tabuas = 26; P.ervas = max(P.ervas, 4); P.jornada.dentro = 0; if (P.cripta) P.cripta = null; v.guardada = P; v.plano ??= []; v.repete(); if (antes < 12) for (const s of ['arma', 'peito', 'elmo', 'amuleto']) { const i = gera(j.p.rpg, 6.5, { min: 2, s }); j.saque.calado = true; j.saque.guarda(i); j.saque.equipa(i.id); j.saque.calado = false; } j.terras.retoma(); j.heroi.recalcula(); j.heroi.hp = j.heroi.max; if (!novo) return this.entra();
+    const Q = j.p, b = j.cena.bocas.find((q) => q.reg === 'papoila'); for (const q of j.cena.bocas) { Q.dons.sabe[DOM_DE[q.reg]] = 1; Q.fundos.vistos[q.reg] = 1; Q.ermo.abertas[q.reg] = 1; } Object.assign(Q.dons.sabe, { raio: 1 }); Object.assign(Q.dons, { uso: 'salto', f: 3 }); Object.assign(Q.jornada.sabe, { centelha: 1, mare: 1 }); Q.jornada.uso ??= 'centelha'; Q.acasos.prox = 14; j.terras.retoma();
+    const x = b.p.x + Math.sin(b.ry) * 5, z = b.p.z + Math.cos(b.ry) * 5, h = j.heroi; Object.assign(h.p, { x, z, y: j.cena.sol.alt(x, z) }); h.rumo = b.ry + Math.PI; h.f.rumo = null; j.camara.renova(h.rumo); j.diz('legenda', { nome: 'Ensaio', texto: 'Mantém o botão das duas setas para escolher o dom. A boca à tua frente desce a um fundo.', dur: 11 });
   }
 }
 void T; void cos; void MURO;

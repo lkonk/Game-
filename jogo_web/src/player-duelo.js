@@ -17,11 +17,12 @@ export class Duelo {
   ouve(n, d) { if (n === 'acerto') { if (d.tipo !== 'empurrao') this.f += (d.certeiro ? LUME.certeiro : LUME.acerto) * (this.j.ares?.fulgor ?? 1); } else if (n in LUME) { this.f += LUME[n]; if (n === 'aparou' && d.b?.hp > 0) this.abala(d.b, 'pesado', 1.35); } }
 
   // ---------- Aprumo ----------
-  resiste(b) { return b.c.nome ? 3.4 : b.elite ? 1.9 : 0.75 + Math.min(1.1, (b.c.h - 1.6) * 0.9 + (b.c.escudo ? 0.3 : 0)); }
+  /** Um senhor aprende: cada vez que verga, a próxima custa mais. */
+  resiste(b) { return b.c.nome ? 3.4 * (1 + 0.35 * (b.vergou ?? 0)) : b.elite ? 1.9 : 0.75 + Math.min(1.1, (b.c.h - 1.6) * 0.9 + (b.c.escudo ? 0.3 : 0)); }
   /** Uma pancada passou. Cheio o aprumo, a besta verga e fica à mercê. */
   abala(b, tipo, k = 1) {
     if (b.hp <= 0 || b.verg > 0 || b.inv > 0 || b.some || b.m?.canta || b.est === 'sobe') return; b.apr = (b.apr ?? 0) + ((ABALA[tipo] ?? 0.08) * k * (1 + (this.j.heroi.a.recuo ?? 0) * 0.25)) / this.resiste(b); b.aprT = b.c.nome ? 4 : 2.6; if (b.apr < 1) return;
-    b.apr = 1; b.verg = b.c.nome ? 4.4 : 3.6; const t = b.verg; this.j.bestas.atordoa(b, t); b.zanga = 14; this.j.diz('verga', { p: b.p, b }); if (!this.j.p.rpg.dicas.verga) { this.j.p.rpg.dicas.verga = 1; this.j.vigilia.avisa('Perdeu o aprumo. Golpeia de perto para o golpe de misericórdia.'); }
+    b.apr = 1; b.vergou = (b.vergou ?? 0) + 1; b.verg = b.c.nome ? 3.8 : 3.6; const t = b.verg; this.j.bestas.atordoa(b, t); b.zanga = 14; this.j.diz('verga', { p: b.p, b }); if (!this.j.p.rpg.dicas.verga) { this.j.p.rpg.dicas.verga = 1; this.j.vigilia.avisa('Perdeu o aprumo. Golpeia de perto para o golpe de misericórdia.'); }
   }
   /** Atira a besta ao ar. As pesadas e as que voam não saem do chão. */
   ergue(b, v = 7.4) { if (b.hp <= 0 || b.c.nome || (b.voa > 0.1 && !b.sus) || b.c.recuo < 0.3 || b.c.h > 2.7 || b.est === 'sobe' || b.inv > 0) return false; b.sus = true; b.sv = Math.max(b.sv ?? 0, v / Math.max(1, b.c.h / 1.9)); b.voa = Math.max(b.voa ?? 0, 0.02); b.est = 'tonta'; b.k = 1; b.ato = null; b.magia = null; b.afunda = 0; if (this.j.heroi.preso?.b === b) this.j.heroi.solta(); this.j.diz('levanta', { p: b.p, b }); return true; }
@@ -43,7 +44,7 @@ export class Duelo {
   }
   /** O instante em que o ferro entra. */
   #crava() {
-    const j = this.j, { b } = this.final, h = j.heroi; if (b.hp <= 0) return; b.aberta = 0; b.verg = 0; b.apr = 0; const forte = b.c.nome ? b.c.hp * 0.16 + 3 + h.a.dano * 2 : b.elite ? b.c.hp * 0.42 + 4 : 999; j.lento = Math.max(j.lento ?? 0, 0.55); j.pausaDeImpacto = 0.13; j.diz('final', { p: b.p, b });
+    const j = this.j, { b } = this.final, h = j.heroi; if (b.hp <= 0) return; b.aberta = 0; b.verg = 0; b.apr = 0; const forte = b.c.nome ? b.c.hp * 0.12 + 3 + h.a.dano * 2 : b.elite ? b.c.hp * 0.42 + 4 : 999; j.lento = Math.max(j.lento ?? 0, 0.55); j.pausaDeImpacto = 0.13; j.diz('final', { p: b.p, b });
     if (forte > 200) j.bestas.fere(b, forte, h.p, 7, 'pesado'); else { b.hp -= Math.min(b.hp - 0.01, forte * 0.6); j.diz('dano', { b, n: Math.round(forte * 6), certeiro: true }); j.bestas.fere(b, forte * 0.2, h.p, 6, 'pesado'); if (b.hp > 0) j.bestas.atordoa(b, 1.2); }
     h.folego = h.a.folego; h.hp = Math.min(h.max, h.hp + h.max * 0.07); this.f += LUME.final; j.saque.conta?.('final');
   }

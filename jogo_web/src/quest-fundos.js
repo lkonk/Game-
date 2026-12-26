@@ -54,7 +54,7 @@ export class Fundos {
   #acorda(s) {
     const j = this.j, F = FUNDOS[this.reg], S = this.S; if (s.tipo === 'combate') { for (const t of F.gente) this.#nasce(t, s); } else if (s.tipo === 'tesouro') { this.#nasce(escolhe(F.gente), s, { elite: { nome: 'Quem Não Quis Sair' } }); }
     else if (s.tipo === 'enigma') { if (!S.enigma) j.vigilia.avisa(`${DIZ[F.enigma]}.`); } else if (s.tipo === 'guarda' && !S.guarda) {
-      const q = F.guarda, b = j.bestas.nasce(q.t, s.x, s.z + 5, false, { id: 'fundo', sala: s.i, x: s.x, z: s.z + 2, r: 5, y: 0, nv: this.nv, elite: { nome: q.nome } }); if (!b) return; b.c.nome = q.nome; b.c.poderes = q.poderes; b.c.hp = (52 + this.nv * 15) * [0.75, 1, 1.3][j.p.dif ?? 1]; b.hp = b.c.hp; b.zanga = 40; b.pod = 3; b.rumo = Math.PI; this.chefe = j.ermo.chefe = b; }
+      const q = F.guarda, b = j.bestas.nasce(q.t, s.x, s.z + 5, false, { id: 'fundo', sala: s.i, x: s.x, z: s.z + 2, r: 5, y: 0, nv: this.nv, elite: { nome: q.nome } }); if (!b) return; { const k = q.k ?? 1.45, c = b.c; b.f.no.scale.setScalar(k); b.f.mat.color.set(q.cor ?? 0xffffff); if (b.f.aura) b.f.aura.visible = false; c.h *= k; c.raio *= k ** 0.7; c.alcance *= k ** 0.6; } b.c.nome = q.nome; b.c.poderes = q.poderes; b.c.hp = (52 + this.nv * 15) * [0.75, 1, 1.3][j.p.dif ?? 1]; b.hp = b.c.hp; b.zanga = 40; b.pod = 3; b.rumo = Math.PI; this.chefe = j.ermo.chefe = b; }
   }
   morreu(b) {
     const i = b.casa?.sala; if (!this.o || i === undefined) return; const j = this.j, S = this.S, s = this.o.P.S[i];

@@ -73,7 +73,7 @@ export class Bestas {
     this.l.push(b); if (daAgua) j.diz(casa?.y === undefined && y0 < 0.4 ? 'salpico' : 'desperta', { p: { x, y: y0, z } }); return b;
   }
   /** As bestas com nome trazem uma brasa por cima da cabeça. */
-  #aura(f, on) { if (on && !f.aura) { f.aura = brilhoDe(0xff5a2a, 0.9); f.aura.position.y = f.h * 1.02 + 0.2; f.no.add(f.aura); } if (f.aura) f.aura.visible = !!on; }
+  #aura(f, on) { if (on && !f.aura) { f.aura = brilhoDe(0xff6a30, 0.34); f.aura.position.y = f.h * 1.02 + 0.2; f.no.add(f.aura); } if (f.aura) f.aura.visible = !!on; }
   aLuz(p) { const g = this.jogo.p.fogos; for (let i = 1; i < 5; i++) if (g[i] > 0 && Math.hypot(FOGOS[i].x - p.x, FOGOS[i].z - p.z) < N.fogo.raio) return true; if (p.z > 20 || p.z < 0) for (const f of this.jogo.cena.ermos) if (f.k > 0.5 && Math.hypot(f.x - p.x, f.z - p.z) < N.fogo.raio) return true; return false; }
   /** Está virada para `o`? Serve para os escudos. */
   #defronte(b, o) { const d = Math.max(0.1, longe(b.p, o)); return ((o.x - b.p.x) * Math.sin(b.rumo) + (o.z - b.p.z) * Math.cos(b.rumo)) / d > 0.2; }
