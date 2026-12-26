@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { pinta, caixa, tubo, funde, macio, molda, materia, MATE, RUIDO, CONTRALUZ, TEMPO, JANELA, SINOS, AR } from './world-oficina.js';
 export { pinta, caixa, tubo, funde, macio, molda, materia, MATE, CONTRALUZ, TEMPO } from './world-oficina.js';
-import { N, FOGOS, Solidos, prende, sorte } from './core.js';
+import { N, FOGOS, Solidos, prende, sorte, ceuDe } from './core.js';
 import { LUGARES, MAPA, alt, regiao, suave, aEstrada } from './core-mapa.js';
 import { Terra } from './world-terra.js';
 import { Cidade } from './world-cidade.js';
@@ -42,6 +42,11 @@ const CEUS = {
   2: { alto: 0x1a2426, baixo: 0x5a6e66, luz: 0xc8e0d0, nev: 0x4b5f58, forca: 0.95, amb: 1.05, chuva: 0, veu: 0.019, astro: 0.2, dir: [-0.3, 0.4, 1], foco: [-11, 21, -9] },
   3: { alto: 0x06123c, baixo: 0x2c5a96, luz: 0x9ab8f0, nev: 0x204068, forca: 1.35, amb: 0.95, chuva: 0.5, veu: 0.011, astro: 0.7, dir: [-0.1, 0.3, 1], foco: [-9, 21, -10] },
   4: { alto: 0x1c0d16, baixo: 0x84402b, luz: 0xff9c78, nev: 0x5c3631, forca: 1.1, amb: 1, chuva: 0, veu: 0.011, astro: 0.55, dir: [0.18, 0.26, 1], foco: [11, 21, -9] },
+  // Noite dos lobos: lua gorda e violeta. Noite das asas: tempestade seca, verde-azul.
+  5: { alto: 0x150d3a, baixo: 0x7a5a9c, luz: 0xe2ccff, nev: 0x4a3c72, forca: 1.35, amb: 1, chuva: 0, veu: 0.0095, astro: 0.9, dir: [-0.25, 0.32, 1], foco: [-10, 21, -9] },
+  6: { alto: 0x04222e, baixo: 0x3f8f84, luz: 0xb4f0dc, nev: 0x265a5c, forca: 1.15, amb: 1, chuva: 0.35, veu: 0.012, astro: 0.3, dir: [0.4, 0.3, 1], foco: [11, 21, -9] },
+  dia5: { alto: 0x1a2f7c, baixo: 0xf0b4a4, luz: 0xffdcc4, nev: 0xa88898, forca: 3, amb: 1.8, chuva: 0, veu: 0.0024, astro: 1, dir: [-0.6, 0.3, 0.7], foco: [-15, 14, 11] },
+  dia6: { alto: 0x1c4a5a, baixo: 0xb8c89a, luz: 0xe8f0c8, nev: 0x7e9488, forca: 2.2, amb: 1.9, chuva: 0.4, veu: 0.0038, astro: 0.5, dir: [0.45, 0.4, 0.7], foco: [13, 17, 11] },
   cripta: { alto: 0x0a0e14, baixo: 0x141a22, luz: 0x8fa6c8, nev: 0x0c1016, forca: 0.0, amb: 3.6, chuva: 0, veu: 0.012, astro: 0, dir: [0.2, 0.9, 0.3], foco: [3, 21, 4] },
   aurora: { alto: 0x6f9fc0, baixo: 0xffdba6, luz: 0xffeccb, nev: 0xe6d6be, forca: 3.2, amb: 2, chuva: 0, veu: 0.004, astro: 0.9, dir: [0.5, 0.16, 1], foco: [15, 13, 8] },
 };
@@ -252,7 +257,7 @@ export class Cena {
     this.u.noite.value += (((p.fase === 'noite' || p.fase === 'preparo') ? 1 - cob : QR?.lua ? QR.lua * 0.9 : 0) - this.u.noite.value) * k; this.u.nub.value = cob; this.u.fla.value = C.fla; const D = this.densa ??= new T.Vector2(foco.y, 0.004); D.x += (foco.y - D.x) * Math.min(1, dt * 0.8); D.y += ((cave ? 0.02 : (reg === 'paul' || reg === 'lagoa' ? 0.012 : reg === 'lumes' ? 0.016 : 0.0045) + C.bruma * 0.03 + (dia ? (1 - C.s) * 0.006 : 0.004)) - D.y) * Math.min(1, dt * 0.4); AR.arN.value.set(D.x - 0.6, 0.15, D.y, 1); AR.arS.value.copy(P.dir).normalize(); AR.arL.value.copy(this.u.luzc.value).multiplyScalar(P.astro * 0.62); AR.ceuC.value.copy(P.baixo).lerp(P.alto, 0.45).multiplyScalar(0.9).addScalar(C.fla * 0.5); this.luz.target.position.set(foco.x, foco.y, foco.z); this.luz.position.set(foco.x + P.foco.x, foco.y + P.foco.y, foco.z + P.foco.z);
     const chama = (f, alvo) => { f.k += (alvo - f.k) * Math.min(1, dt * 5); f.u.k.value = f.k; const longe = Math.hypot(f.x - cam.position.x, f.z - cam.position.z); f.m.visible = longe < 160; f.ch.visible = f.k > 0.02 && longe < 300; f.ch.rotation.y = Math.atan2(cam.position.x - f.x, cam.position.z - f.z); if (f.k > 0.1 && longe < 60 && Math.random() < dt * 7 * f.k) this.solta(f.x + sorte(-0.2, 0.2), f.y + 1.85, f.z, 1, [1, 0.42, 0.1], { f: 0.8, tam: 0.035, vida: 1.6, sobe: 3, g: -0.6, forma: 1, luz: 6 }); if (f.k > 0.1 && longe < 90 && Math.random() < dt * 3.2 * f.k) this.solta(f.x, f.y + 2.7, f.z, 1, [0.11, 0.1, 0.1], { f: 0.5, tam: 0.8, vida: 3.6, sobe: 2.6, g: -0.35, forma: 2, a: 0.3 }); };
     this.fogos.forEach((f, i) => { chama(f, p.fogos[i] > 0 ? 0.45 + 0.55 * prende(p.fogos[i] / 55, 0, 1) : 0); this.u.fogos.value[i].z = f.k * (i ? 1 : 0.6); }); for (const f of this.ermos) chama(f, p.ermo?.acesos[f.id] ? 0.95 : 0); this.#reparte(dt, foco);
-    SINOS.value = p.ermo?.sinos.length ?? 0; this.agua.position.y += ((p.fase === 'noite' && p.noite === 3 ? -0.24 : -0.75) - this.agua.position.y) * Math.min(1, dt * 0.2);
+    SINOS.value = p.ermo?.sinos.length ?? 0; this.agua.position.y += ((p.fase === 'noite' && ceuDe(p.noite) === 3 ? -0.24 : -0.75) - this.agua.position.y) * Math.min(1, dt * 0.2);
     this.grade.position.y = p.gradeAlt * (ALTO - 0.35) + (this.tremor > 0 ? Math.sin(t * 70) * 0.05 * this.tremor : 0); this.grade.rotation.x = p.gradeHp <= 0 ? 0.22 : 0; this.tremor = Math.max(0, this.tremor - dt * 4); this.roda.rotation.x = p.gradeAlt * 14;
     this.torroes.count = Math.min(60, p.turfa);
     this.efe.passo(dt);

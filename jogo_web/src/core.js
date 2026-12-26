@@ -2,8 +2,8 @@
 
 /** Metros e segundos. Afinar aqui; os outros módulos não têm números de equilíbrio. */
 export const N = {
-  noites: 5, dia: 420, preparo: 55, duracaoNoite: 200, tolerancia: 60,
-  gente: 4, pao: 5, turfa: 24, metaGente: 18, bolsa: 4,
+  noites: 7, dia: 480, preparo: 55, duracaoNoite: 200, tolerancia: 60,
+  gente: 4, pao: 5, turfa: 24, metaGente: 24, bolsa: 4,
   muro: { h: 4.4, z0: -2.6, z1: 0, x: 17, vao: 2.4, alto: 3.5 },
   calcada: { meia: 3.7, fim: 66 },
   fogo: { raio: 8.5, porTurfa: 55, max: 110, dura: 95, chuva: 1.35 },
@@ -181,3 +181,5 @@ export class Entrada {
   pediu(a) { return this.pedidos.delete(a); }
   limpa() { this.pedidos.clear(); }
 }
+/** Que céu tem cada noite (e o seu dia): a última é sempre a do Barqueiro; depois dela os céus vão rodando. */
+export const ceuDe = (n) => [0, 1, 2, 3, 5, 6, 4][n] ?? [2, 5, 3, 6][n % 4];

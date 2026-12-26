@@ -204,6 +204,7 @@ export const OFICIOS = {
   boticaria: { nome: 'Irmã Aldonça, boticária', p: { x: -13.7, z: -17.1, r: PI / 2 }, forma: () => ({ mulher: true, h: 1.64, roupa: 0x4a5a46, saia: 0.9, chapeu: ['capuz', 0xd9d3bd], lanterna: 0x86ffd0 }) },
   deao: { nome: 'O deão da Sé', p: { x: 2.6, z: -83.4, r: 0 }, forma: () => ({ h: 1.78, pele: 0xd9b08f, cabelo: ['tonsura', 0xb8b2a6], barba: 0xc9c4b8, barbaL: 1.5, roupa: 0x5a1f22, roupa2: 0x2a1718, saia: 0.95, barra: 0xa88a45, gola: 0xa88a45, mao: cajado }) },
   mercador: { nome: 'Mestre Gil, mercador', p: { x: 9.6, z: -52, r: -0.8 }, forma: () => ({ h: 1.7, pele: 0xb98a64, barba: 0x6b4a30, barbaL: 0.8, chapeu: ['capuz', 0x4a2430], roupa: 0x5a2a34, roupa2: 0x2c2028, saia: 0.8, barra: 0xb8953f, gola: 0xb8953f }) },
+  mestre: { nome: 'Mestre Bento, das obras', p: { x: 11.4, z: -9.4, r: -0.7 }, forma: () => ({ h: 1.76, ombros: 1.12, barriga: 0.27, pele: 0xc08a64, barba: 0x8a8478, barbaL: 0.9, cabelo: ['calvo', 0x8a8478], roupa: 0x8a6a48, roupa2: 0x3a3028, saia: 0.42, manguito: 0x4d3120, mao: martelo, tronco: () => [macio(new T.CylinderGeometry(0.2, 0.25, 0.44, 14, 1, true, -1.05, 2.1).scale(1, 1, 0.85).translate(0, 0.2, 0.02), 0x6a4a30, 0.35)] }) },
   taberneiro: { nome: 'Tomé, da taberna', p: { x: -9.6, z: -50.2, r: 0.6 }, forma: () => ({ h: 1.72, barriga: 0.31, pele: 0xd0956e, barba: 0x5a3520, cabelo: ['calvo', 0x5a3520], roupa: 0x8a6a3a, roupa2: 0x3b3027, saia: 0.4 }) },
 };
 export class Povo {

@@ -1,6 +1,6 @@
 // quest-cripta.js — a descida à cripta: velas dos mortos, salas que acordam, espigões, arcas e o Bispo Emparedado. Uma descida por dia; lá em baixo o relógio para.
 import * as T from 'three';
-import { N, escolhe, longe, sorte } from './core.js';
+import { N, escolhe, longe, sorte, ceuDe } from './core.js';
 import { CAVE, semente } from './core-mapa.js';
 import { planta, ergue, G, L } from './world-cripta.js';
 import { gera, XP } from './quest-itens.js';
@@ -34,7 +34,7 @@ export class Cripta {
   }
   #desfaz() { if (!this.o) return; const C = this.j.cena; for (const a of this.arcas) { a.g.removeFromParent(); C.sol.tira(a.c); } const q = new Set(this.luzes.map((l) => l.b)); C.brasas = C.brasas.filter((b) => !q.has(b)); for (const l of this.luzes) { l.m.removeFromParent(); l.m.geometry.dispose(); } this.o.desfaz(); this.o = this.pl = null; this.arcas = []; this.luzes = []; }
   /** Volta à luz do dia, ao lado da Sé. */
-  sai(poe = true) { if (!this.o) return; const j = this.j; j.ermo.limpa(); this.#desfaz(); this.E.dentro = false; j.cena.paleta(`dia${j.p.noite}`, true); if (poe) { this.#poe(ENTRADA.x, ENTRADA.z + 3.2, 0); j.diz('viagem', {}); } }
+  sai(poe = true) { if (!this.o) return; const j = this.j; j.ermo.limpa(); this.#desfaz(); this.E.dentro = false; j.cena.paleta(`dia${ceuDe(j.p.noite)}`, true); if (poe) { this.#poe(ENTRADA.x, ENTRADA.z + 3.2, 0); j.diz('viagem', {}); } }
   /** Outra partida ou outro dia: desmonta sem mexer em quem joga. */
   limpa() { this.#desfaz(); if (this.E) this.E.dentro = false; }
   retoma() { this.#desfaz(); if (this.E?.dentro && this.E.andar) this.ergue(); }

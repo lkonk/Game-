@@ -20,9 +20,10 @@ const RELIQUIAS = { arma: ['Voto de Sal', 'Quebra-Nevoeiro', 'Última Badalada',
 const EXTRAS = { arma: [['critico', 0.08], ['sorve', 2], ['recuo', 0.6], ['dano', 0.4]], peito: [['folego', 14], ['vida', 14], ['vel', 0.03], ['cura', 0.25]], elmo: [['folego', 12], ['critico', 0.05], ['vida', 10], ['sorte', 0.2]], amuleto: [['vida', 14], ['folego', 12], ['critico', 0.06], ['dano', 0.3]] };
 /** O que cada senhor do ermo guardava. */
 export const TESOUROS = { abade: { t: 'osso', r: 3, n: 'Dedo do Abade', x: [['vida', 25], ['cura', 0.4]] }, mae: { t: 'lanca', r: 3, n: 'Espinho do Breu', x: [['sorve', 4], ['critico', 0.12]] }, alcaide: { t: 'montante', r: 3, n: 'Montante do Alcaide', x: [['dano', 0.5], ['recuo', 0.6]] }, barqueiro: { t: 'coroa', r: 3, n: 'Coroa dos Afogados', x: [['vida', 30], ['critico', 0.1]] },
-  viuva: { t: 'capuz', r: 3, n: 'Véu da Viúva', x: [['folego', 22], ['critico', 0.1]] }, fundidor: { t: 'couraca', r: 3, n: 'Peito do Fundidor', x: [['vida', 30], ['recuo', 0.5]] }, rei: { t: 'espada', r: 3, n: 'Espada do Rei Debaixo', x: [['critico', 0.14], ['sorve', 4], ['dano', 0.4]], e: 'gelo' }, bispo: { t: 'pedraluz', r: 3, n: 'Olho do Bispo', x: [['vida', 22], ['critico', 0.08]] }, cavaleiro: { t: 'montante', r: 2, n: 'Montante sem Senhor', x: [['critico', 0.08]] } };
+  viuva: { t: 'capuz', r: 3, n: 'Véu da Viúva', x: [['folego', 22], ['critico', 0.1]] }, fundidor: { t: 'couraca', r: 3, n: 'Peito do Fundidor', x: [['vida', 30], ['recuo', 0.5]] }, rei: { t: 'espada', r: 3, n: 'Espada do Rei Debaixo', x: [['critico', 0.14], ['sorve', 4], ['dano', 0.4]], e: 'gelo' }, bispo: { t: 'pedraluz', r: 3, n: 'Olho do Bispo', x: [['vida', 22], ['critico', 0.08]] }, cavaleiro: { t: 'montante', r: 2, n: 'Montante sem Senhor', x: [['critico', 0.08]] },
+  serpe: { t: 'alabarda', r: 3, n: 'Língua de Urrasca', x: [['critico', 0.12], ['sorve', 5], ['dano', 0.5]], e: 'fogo' }, reflexo: { t: 'espada', r: 3, n: 'A Outra Mão', x: [['critico', 0.22], ['dano', 0.4]], e: 'gelo' }, centuriao: { t: 'celada', r: 3, n: 'Elmo das Papoilas', x: [['vida', 26], ['folego', 18]] }, lenhador: { t: 'machado', r: 3, n: 'Fome do Lenhador', x: [['sorve', 7], ['recuo', 0.6]], e: 'veneno' } };
 /** Runa que cada senhor larga. */
-export const RUNA_DE = { viuva: 'gelo', fundidor: 'fogo', bispo: 'veneno', rei: 'fogo', mae: 'veneno' };
+export const RUNA_DE = { viuva: 'gelo', fundidor: 'fogo', bispo: 'veneno', rei: 'fogo', mae: 'veneno', serpe: 'fogo', reflexo: 'gelo', centuriao: 'fogo', lenhador: 'veneno' };
 export const INICIAIS = { brites: ['alabarda', 'Alabarda da porta'], fernao: ['martelo', 'Martelo da forja'], mecia: ['lanca', 'Lança do paul'], gaspar: ['cajado', 'Cajado do guardião'] };
 
 export const rpgNovo = (quem = 'brites') => ({ nivel: 1, xp: 0, pontos: 0, forca: 0, vigor: 0, folego: 0, saco: [], eq: { arma: { id: 1, t: INICIAIS[quem][0], r: 0, nv: 1, m: 0, n: INICIAIS[quem][1], x: [] }, elmo: null, peito: null, amuleto: null }, seq: 1, enc: {}, feitas: {}, conta: {}, dicas: {}, tal: {}, lume: 0, runas: { fogo: 0, gelo: 0, veneno: 0 } });
@@ -62,7 +63,7 @@ export const melhor = (quem, R, mel, i) => nota(atributos(quem, R, mel, { ...R.e
 
 // ---------- Experiência ----------
 export const falta = (nivel) => 45 + nivel * 45;
-export const XP = { afogado: 5, rastejo: 5, sineiro: 14, casco: 18, enforcado: 8, lanceiro: 12, abade: 160, mae: 170, alcaide: 200, barqueiro: 250, arqueiro: 10, escudeiro: 14, brasido: 9, carpideira: 13, gelado: 12, cavaleiro: 120, viuva: 280, fundidor: 320, rei: 420, bispo: 220, evento: 35, lugar: 20, limpo: 25, salvou: 25, noite: 60, fogo: 10, arca: 6 };
+export const XP = { afogado: 5, rastejo: 5, sineiro: 14, casco: 18, enforcado: 8, lanceiro: 12, abade: 160, mae: 170, alcaide: 200, barqueiro: 250, arqueiro: 10, escudeiro: 14, brasido: 9, carpideira: 13, gelado: 12, lobo: 9, tecedeira: 14, vulto: 14, semeador: 15, gargula: 20, ramudo: 20, draco: 18, alferes: 22, serpe: 620, reflexo: 560, centuriao: 540, lenhador: 640, cronica: 260, cavaleiro: 120, viuva: 280, fundidor: 320, rei: 420, bispo: 220, evento: 35, lugar: 20, limpo: 25, salvou: 25, noite: 60, fogo: 10, arca: 6 };
 /** Habilidade de cada Sentinela: `raio` em metros, `dano` multiplica o golpe. */
 export const HABIL = {
   brites: { nome: 'Varrimento', diz: 'Roda a arma e atinge tudo à volta.', dur: 0.62, bate: 0.42, raio: 3.9, dano: 1.8, forca: 10, espera: 12 }, fernao: { nome: 'Abalo', diz: 'Bate no chão e deixa as bestas tontas.', dur: 0.78, bate: 0.52, raio: 5, dano: 1.5, forca: 6, tonta: 1.8, espera: 14 },
@@ -87,6 +88,7 @@ export const ENCOMENDAS = {
 };
 /** Bestas com nome: a mais forte de cada lugar sem senhor. */
 export const VETERANOS = { cruz: 'O Enforcado Velho', moinho: 'O Moleiro Afogado', areal: 'O Pai de Areal', valas: 'O Coveiro', carvao: 'O Carvoeiro Negro', lancas: 'O Alferes', dentes: 'O Rei da Corda', nau: 'O Contramestre', ermida: 'O Ermitão de Quatro Patas',
-  estalagem: 'O Estalajadeiro', farol: 'O Faroleiro', lumes: 'A Colhedora', mina: 'O Capataz', colosso: 'O Último Canteiro', corvos: 'O Dono dos Corvos', aldeia: 'O Regedor Afogado', gigante: 'O Roedor de Ossos', brasal: 'O Vidreiro' };
-/** Perigo de cada lugar, de 1 a 5. */
-export const PERIGO = { cruz: 1, moinho: 1, ermida: 1, valas: 1, areal: 2, carvao: 2, nau: 2, dentes: 3, lancas: 3, breu: 3, abadia: 3, torre: 4, estalagem: 2, farol: 2, lumes: 3, aldeia: 3, mina: 3, corvos: 4, colosso: 4, gigante: 4, brasal: 4, convento: 5, fornalha: 5, reis: 5 };
+  estalagem: 'O Estalajadeiro', farol: 'O Faroleiro', lumes: 'A Colhedora', mina: 'O Capataz', colosso: 'O Último Canteiro', corvos: 'O Dono dos Corvos', aldeia: 'O Regedor Afogado', gigante: 'O Roedor de Ossos', brasal: 'O Vidreiro',
+  urzes: 'A Loba das Urzes', covil: 'A Ninhada Velha', corrente: 'O Mestre das Correntes', legiao: 'O Porta-Estandarte', cerco: 'O Sapador', cabana: 'A Sombra do Mago', nome: 'O Sem-Nome', velas: 'O Lobo Moleiro', estrela: 'A Guarda da Estrela', lobos: 'O Pai da Alcateia', folhas: 'O Primeiro Folheado', escada: 'O Penitente de Pedra' };
+/** Perigo de cada lugar, de 1 a 7. */
+export const PERIGO = { cruz: 1, moinho: 1, ermida: 1, valas: 1, areal: 2, carvao: 2, nau: 2, dentes: 3, lancas: 3, breu: 3, abadia: 3, torre: 4, estalagem: 2, farol: 2, lumes: 3, aldeia: 3, mina: 3, corvos: 4, colosso: 4, gigante: 4, brasal: 4, convento: 5, fornalha: 5, reis: 5, urzes: 4, corrente: 5, covil: 5, castelo: 6, legiao: 5, cerco: 5, arco: 6, cabana: 5, nome: 6, espelho: 6, lobos: 6, velas: 6, estrela: 7, folhas: 6, escada: 7, carvalho: 7 };

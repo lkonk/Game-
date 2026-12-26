@@ -1,6 +1,6 @@
 // world-clima.js — o tempo que faz: caminho do sol, chuva, trovoada, bruma, neve, cinza, estrelas e o que anda no ar em cada região.
 import * as T from 'three';
-import { N, prende, sorte } from './core.js';
+import { N, ceuDe, prende, sorte } from './core.js';
 import { MAPA } from './core-mapa.js';
 import { AR, RUIDO } from './world-oficina.js';
 
@@ -57,7 +57,7 @@ export class Clima {
     const dia = p.fase === 'dia', dentro = reg === 'cripta', k = 1 - Math.exp(-dt * 0.35), E = EFEITO[dia ? this.nome : 'limpo']; if (dia && (this.t -= dt) <= 0) this.muda(); if (this.fase !== p.fase + p.noite) { this.fase = p.fase + p.noite; if (dia) { this.muda(p.noite ? null : 'nuvens'); } }
     const frio = reg === 'neve', seco = reg === 'brasa', ch = dentro ? 0 : Math.max(E[0], P.chuva); this.chuva += ((frio || seco ? 0 : ch) - this.chuva) * k; this.neve += ((frio ? 0.55 + ch * 0.45 : 0) - this.neve) * k; this.bruma += ((dentro ? 0 : E[1]) - this.bruma) * k; this.nuvens += ((dentro ? 0 : E[2]) - this.nuvens) * k; this.vento += ((dentro ? 0 : 0.35 + ch * 0.6 + (frio ? 0.35 : 0)) - this.vento) * k;
     // Caminho do sol: nasce a leste (-x), passa a norte e põe-se a oeste. No quinto dia o eclipse fica onde está.
-    if (dia && p.noite < 4) { const q = prende(1 - p.resta / N.dia, 0, 1), s = Math.sin(Math.PI * (0.08 + q * 0.86)); this.v.set(-1 + 2 * q, 0.14 + 0.62 * s, 0.75); P.dir.copy(this.v).normalize(); P.foco.copy(P.dir).multiplyScalar(21); this.s = s; } else this.s = 1;
+    if (dia && ceuDe(p.noite) !== 4) { const q = prende(1 - p.resta / N.dia, 0, 1), s = Math.sin(Math.PI * (0.08 + q * 0.86)); this.v.set(-1 + 2 * q, 0.14 + 0.62 * s, 0.75); P.dir.copy(this.v).normalize(); P.foco.copy(P.dir).multiplyScalar(21); this.s = s; } else this.s = 1;
     if (this.fla > 0) { this.fT += dt; const f = this.fT; this.fla = f < 0.07 ? 1 : f < 0.12 ? 0.15 : f < 0.2 ? 0.85 : Math.max(0, 0.7 - (f - 0.2) * 2); this.faisca.visible = f < 0.24 && !(f > 0.07 && f < 0.11); } if (this.trovao > 0 && (this.trovao -= dt) <= 0) this.aoTrovejar(this.dT);
     if (!dentro && ch > 0.75 && !frio && !seco && (this.nome === 'trovoada' || !dia) && (this.raioT -= dt) <= 0) { this.raioT = sorte(6, 19); this.relampago(cam, foco); }
     this.uA.cam.value.copy(cam.position); this.uS.foco.value.copy(foco); this.uC.o.value = this.chuva * 0.42; this.gotas.visible = this.chuva > 0.03; this.gotas.geometry.setDrawRange(0, ((this.nG * this.densa * this.chuva) | 0) * 2); this.uC.vt.value.set(1 + this.vento * 3, -18, 0.5 + this.vento); this.sal.visible = this.chuva > 0.1; this.uS.o.value = this.chuva * 0.7; this.uS.agua.value = this.cena.agua.position.y;
