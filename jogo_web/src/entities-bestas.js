@@ -88,6 +88,11 @@ export class Bestas {
     const tira = (dano + (luz && tipo !== 'empurrao' && dano < 90 ? 0.8 + dano * 0.2 : 0)) * (certeiro ? 2 : 1); b.hp -= tira; b.visto = 5; if (tira > 0 && tira < 90) j.diz('dano', { b, n: Math.round(tira * 10), certeiro }); b.f.brilho = 1; const d = Math.max(0.2, longe(b.p, o)), k = forca * b.c.recuo; b.f.tranco?.((b.p.x - o.x) / d, (b.p.z - o.z) / d, prende(forca * (0.35 + b.c.recuo * 0.5), 0, 6)); b.kx += ((b.p.x - o.x) / d) * k; b.kz += ((b.p.z - o.z) / d) * k;
     if (b.hp > 0) { if (!(b.aberta > 0) && !(b.preso > 0) && (b.c.recuo > 0.5 || ((tipo === 'empurrao' || tipo === 'pesado') && b.c.recuo > 0))) { if (b.ato && !['rola', 'costas', 'caiu', 'pica', 'salta'].includes(b.ato.n)) b.ato = null; b.est = 'tonta'; b.k = tipo === 'empurrao' || tipo === 'pesado' ? 0.75 : 0.36; } if (b.c.nome && !b.furia && b.hp < b.c.hp * 0.5) { b.furia = true; b.pod = 0.4; b.magia = null; j.diz('furia', { p: b.p, b }); } j.diz('acerto', { p: b.p, b, luz, tipo, certeiro, o }); } else this.#morre(b, tipo); return true;
   }
+  /** Some e aparece a `d` metros de `o`, no rumo `g`. Só onde caiba e sem parede pelo meio; senão fica onde está. */
+  salta(b, o, g, d, degrau) {
+    const sol = this.jogo.cena.sol, q = { x: o.x + Math.sin(g) * d, y: o.y, z: o.z + Math.cos(g) * d, raio: b.p.raio }; sol.afasta(q); if (Math.abs(alt(q.x, q.z) - o.y) > degrau || sol.dentro(q.x, o.y + 1, q.z) || sol.vista({ x: o.x, y: o.y + 1, z: o.z }, { x: q.x, y: o.y + 1, z: q.z }) < 0.99) return false;
+    b.p.x = q.x; b.p.z = q.z; return true;
+  }
   /** Para as manhas: andar à maneira da besta e pousá-la no chão. */
   mover(b, a, k, dt) { this.#move(b, a, k * (b.pressa > 0 ? 1.35 : 1), dt, this.jogo, false); }
   #morre(b, como) { const j = this.jogo; b.hp = 0; b.est = 'morta'; b.k = 0; b.como = como; b.magia = null; j.p.abates++; if (j.heroi.preso?.b === b) j.heroi.solta(); MANHAS[b.t]?.morre?.(this, b, como); b.ato = null; b.afunda = 0; j.diz('morre', { b, p: b.p, como }); j.saque.morreu(b); j.ermo.morreu(b); j.cripta?.morreu(b); j.heroi.abateu(b); if (b.c.estoura && como !== 'agua') { b.rebenta = 0.7; j.cena.efe.avisa(b.p, b.c.estoura, 0.7, [1.8, 0.6, 0.12]); } }
@@ -95,8 +100,9 @@ export class Bestas {
   #rebenta(b) { const j = this.jogo, r = b.c.estoura, h = j.heroi; j.cena.efe.onda(b.p, r * 1.25, CORES.fogo, 0.5); j.diz('explode', { p: b.p }); for (const x of this.vivas) if (x !== b && longe(x.p, b.p) < r + x.c.raio) { this.fere(x, 3 + b.c.dano * 0.12, b.p, 8, 'fogo'); if (x.hp > 0) this.pega(x, 'fogo', 1); } if (longe(h.p, b.p) < r && Math.abs(h.p.y - b.p.y) < 2) h.sofre(b.c.dano, b.p, 11, { chao: true, efe: 'fogo' }); }
   passo(dt) {
     const j = this.jogo, P = j.p; if (this.l.some((b) => b.pisado > 0)) for (const b of this.l) b.pisado = Math.max(0, (b.pisado ?? 0) - dt); this.atacam = this.batem = 0; for (const b of this.l) if (b.est === 'arma') b.alvo === 'heroi' ? this.atacam++ : this.batem++;
-    for (const b of this.l) if (b.hp > 0) this.#vive(b, dt, j, P); this.tiros.passo(dt); this.zonas.passo(dt);
+    for (const b of this.l) if (b.hp > 0) this.#vive(b, dt, j, P);  this.tiros.passo(dt); this.zonas.passo(dt);
     const v = this.vivas; for (let i = 0; i < v.length; i++) for (let k = i + 1; k < v.length; k++) { const a = v[i].p, b = v[k].p, dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), r = a.raio + b.raio; if (d < r && d > 1e-4 && Math.abs(a.y - b.y) < 1.5) { const q = ((r - d) / d) * 0.3; a.x += dx * q; a.z += dz * q; b.x -= dx * q; b.z -= dz * q; } }
+    if (j.cripta?.dentro) for (const b of v) j.cripta.segura(b);
     for (let i = this.l.length - 1; i >= 0; i--) { const b = this.l[i]; if (b.est !== 'morta') continue; b.k += dt; if (b.rebenta > 0 && (b.rebenta -= dt) <= 0) { this.#rebenta(b); b.k = 9; } if (b.como === 'agua') { b.p.x += b.kx * dt; b.vy = (b.vy ?? 2) - 16 * dt; b.p.y += b.vy * dt; if (b.p.y < -0.75 && !b.ch) { b.ch = true; j.diz('salpico', { p: b.p, forte: true }); } } if (b.k > (b.c.nome ? 4.2 : 2.4)) this.tira(i); }
   }
   #pensa(b, j, P) {

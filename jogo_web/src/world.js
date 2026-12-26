@@ -228,7 +228,7 @@ export class Cena {
   }
   /** 0 baixa, 1 média, 2 alta: camadas de névoa, erva, distância das árvores e sombras. */
   qualidade(n) {
-    this.camadas.forEach((m, i) => { m.visible = i < [2, 3, 5][n]; }); this.terra.qualidade(n); this.cidade.qualidade(n); this.clima.qualidade(n); this.luz.castShadow = n > 0; const m = [1024, 1536, 2048][n]; if (this.luz.shadow.mapSize.x !== m) { this.luz.shadow.mapSize.set(m, m); this.luz.shadow.map?.dispose(); this.luz.shadow.map = null; }
+    this.camadas.forEach((m, i) => { m.visible = i < [2, 3, 5][n]; }); this.terra.qualidade(n); this.cidade.qualidade(n); this.clima.qualidade(n); this.sombraCada = [3, 2, 1][n]; const m = [768, 1024, 2048][n]; if (this.luz.shadow.mapSize.x !== m) { this.luz.shadow.mapSize.set(m, m); this.luz.shadow.map?.dispose(); this.luz.shadow.map = null; }
   }
   #nevoeiro() {
     // Camadas horizontais: cada fogueira acesa abre um buraco. É a leitura visual da zona segura.

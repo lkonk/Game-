@@ -46,6 +46,13 @@ export class Cripta {
     for (const q of this.pl.armas) { const f = (this.t + q.t) % CICLO; if (f > FORA && f - dt <= FORA && longe(q, h.p) < 16) j.diz('espigao', { p: { x: q.x, y: 0, z: q.z } }); if (f > FORA && f < FORA + 0.35) { const dentro = (p) => Math.abs(p.x - q.x) < (q.h ? 1 : 2) && Math.abs(p.z - q.z) < (q.h ? 2 : 1) && p.y < 0.6; if (dentro(h.p) && h.hp > 0) h.sofre(16, { x: h.p.x - Math.sin(h.rumo), z: h.p.z - Math.cos(h.rumo) }, 2, { chao: true }); if (f - dt <= FORA + 0.1 && f > FORA + 0.1) for (const b of B.vivas) if (dentro(b.p)) B.fere(b, 2.4, { x: q.x, z: q.z }, 1, 'fogo'); } }
     if (this.selo > 0 && this.selo < 1) this.selo = Math.min(1, this.selo + dt * 0.35);
   }
+  /** Há chão da planta neste ponto? */
+  pisa(x, z) { return !!this.pl.g[Math.floor((z - CAVE.oz) / L + G / 2) * G + Math.floor((x - CAVE.ox) / L + G / 2)]; }
+  /** Nenhuma besta sai do chão da masmorra: se um passo, um empurrão ou um salto a leva para dentro da pedra, volta ao último sítio bom. */
+  segura(b) {
+    const p = b.p, u = (b.bom ??= { x: b.casa?.x ?? p.x, z: b.casa?.z ?? p.z }), n = Math.ceil(Math.hypot(p.x - u.x, p.z - u.z) / 0.5); let ok = this.pisa(p.x, p.z); if (b.solta) for (let i = 1; ok && i < n; i++) ok = this.pisa(u.x + ((p.x - u.x) * i) / n, u.z + ((p.z - u.z) * i) / n); b.solta = 1;
+    if (ok) { u.x = p.x; u.z = p.z; } else { p.x = u.x; p.z = u.z; b.kx = b.kz = 0; }
+  }
   #limpa(i) { return !!this.E.abertas[i] && !this.j.bestas.vivas.some((b) => b.casa?.sala === i); }
   #acorda(s) {
     const j = this.j, E = this.E, a = E.andar, nv = 1 + a + j.p.noite * 0.6, poe = (t, x, z, o = {}) => j.bestas.nasce(t, x, z, true, { id: 'cripta', sala: s.i, x: s.x, z: s.z, r: s.mx * 0.7, y: 0, nv, ...o }); if (s.tipo === 'subida') return;

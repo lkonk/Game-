@@ -116,7 +116,8 @@ export class Obra {
   constructor(r = Math.random, oca = false) { this.oca = oca; this.n = 0; this.cabe = 0; this.m = new T.Matrix4(); this.r = r; }
   em(x, y, z, ry = 0) { this.m.makeRotationY(ry).setPosition(x, y, z); return this; }
   #tom(c, j) { K.set(c); if (j) K.offsetHSL(0, 0, (this.r() - 0.5) * j); return K; }
-  #cresce(q) { if (this.n + q <= this.cabe) return; const c = (this.cabe = Math.max(4096, (this.n + q) * 2)); for (const [k, i] of [['P', 3], ['N', 3], ['C', 3], ['U', 2], ['K', 1]]) { const a = new Float32Array(c * i); if (this[k]) a.set(this[k].subarray(0, this.n * i)); this[k] = a; } }
+  /** O papel de rascunho passa de obra em obra, para não encher a memória de vetores que duram um instante. */
+  #cresce(q) { if (!this.cabe && Obra.papel?.length) { const p = Obra.papel.pop(); Object.assign(this, p); } if (this.n + q <= this.cabe) return; const c = (this.cabe = Math.max(16384, (this.n + q) * 2)); for (const [k, i] of [['P', 3], ['N', 3], ['C', 3], ['U', 2], ['K', 1]]) { const a = new Float32Array(c * i); if (this[k]) a.set(this[k].subarray(0, this.n * i)); this[k] = a; } }
   #ponto(k, u, v, pad) { const n = this.n++, i = n * 3, { P, N, C, U } = this; P[i] = VV.x; P[i + 1] = VV.y; P[i + 2] = VV.z; N[i] = VN.x; N[i + 1] = VN.y; N[i + 2] = VN.z; C[i] = k.r; C[i + 1] = k.g; C[i + 2] = k.b; U[n * 2] = u; U[n * 2 + 1] = v; this.K[n] = pad; }
   bloco(w, h, d, x, y, z, c, pad = 0, rx = 0, ry = 0, rz = 0) {
     if (this.oca) { this.r(); if (pad !== 1 && pad !== 3) this.r(); return this; }
@@ -137,7 +138,7 @@ export class Obra {
   /** Telhado de duas águas com a cumeeira ao longo de z; beiral `b`. */
   aguas(w, d, h, x, y, z, c, b = 0.4, pad = 3) { const hw = w / 2 + b, hh = (h * hw) / (w / 2), l = Math.hypot(hw, hh), a = Math.atan2(hh, hw); for (const s of [-1, 1]) this.bloco(d + b * 2, 0.16, l, x + (s * hw) / 2, y + h - hh / 2 + 0.07, z, c, pad, a, (s * Math.PI) / 2); return this.bloco(0.2, 0.2, d + b * 2 + 0.1, x, y + h + 0.08, z, 0x2a2622, 4); }
   fim(cena, o = {}) {
-    const g = aperta(this.n, this.P ?? [], this.N, this.C, this.U ?? [], this.K); this.P = this.N = this.C = this.U = this.K = null;
+    const g = aperta(this.n, this.P ?? [], this.N, this.C, this.U ?? [], this.K); const { P, N, C, U, K, cabe } = this; if (cabe) { (Obra.papel ??= []).push({ P, N, C, U, K, cabe }); if (Obra.papel.length > 2) Obra.papel.shift(); } this.P = this.N = this.C = this.U = this.K = null; this.cabe = 0;
     const m = new T.Mesh(g, (Obra.mat ??= materiaObra())); m.castShadow = o.sombra ?? true; m.receiveShadow = true; m.matrixAutoUpdate = false; cena.s.add(m); return m;
   }
 }

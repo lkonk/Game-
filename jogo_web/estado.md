@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-26, Build 5. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 5 com otimização e correções da masmorra. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -54,6 +54,15 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 - **Moedas e runas:** o mercador da cidade e o da estrada mudam de peças todos os dias.
 - **Encomendas:** 12, dadas pelo taberneiro, pela boticária, pela ferreira e pelo deão. Cada uma faz-se uma só vez.
 - **Perigo de 1 a 5** em cada lugar: sobe a vida, o dano e o nível dos itens.
+
+## Otimização (26/12, depois da Build 5)
+- **Mundo gerado ao chegar perto:** cidade e lugares guardam só a planta e as colisões; a pedra é erguida quando a Sentinela se aproxima e desfeita ao longe (`src/world-cidade.js`, `src/world-terras.js`).
+- **Terreno, floresta e relva na placa gráfica:** grelhas em instâncias, três versões por árvore, relva por casas (`src/world-terra.js`).
+- **Corpos moldados em segundo plano** (Worker, com recurso a fatias de tempo), com três versões por distância (`src/entities-molde.js`, `src/entities-escultor.js`).
+- **Qualidade que se ajusta sozinha** à fluidez medida (`src/core-fluidez.js`).
+- Memória numa volta pelos cenários, no Chromium: pico de 844–963 MB para 537 MB. Viagens: pior travagem de 920 ms para 44 ms.
+- **Recarregar sozinho:** a causa provável é o iPhone fechar a página por memória; não foi possível confirmar num iPhone real. Se a placa gráfica se perder, o jogo salva e reabre.
+- **Bestas dentro da pedra:** a carpideira fugia para trás da parede e a sala nunca ficava limpa. Os saltos exigem agora caminho livre e `Cripta.segura` impede qualquer besta de sair do chão. O vulto leva sempre algum dano.
 
 ## Guardar e qualidade
 - **Salvamento automático:** a cada 5 segundos, logo a seguir a ganhos importantes, ao pausar e quando a página se esconde ou fecha. "Continuar" volta ao mesmo instante: sítio, vida, relógio, fogos, bestas com a vida que tinham, caravana, itens no chão, cavalo e livro da manhã.

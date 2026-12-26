@@ -50,9 +50,11 @@ export class Lente {
   /** Larga e volta a criar as telas intermédias. */
   mede(w, h) { this.w = w; this.h = h; this.#larga(); }
   qualidade(n) { this.nivel = n; this.#larga(); }
+  /** Compila os materiais já para a tela onde vão ser usados; de outro modo cada um seria feito duas vezes. */
+  async aquece() { if (!this.ok) return; const r = this.r, tom = r.toneMapping; r.toneMapping = T.NoToneMapping; if (!this.telas) this.#monta(); r.setRenderTarget(this.telas[0]); const p = r.extensions.has('KHR_parallel_shader_compile') ? r.compileAsync(this.cena.s, this.cam) : r.compile(this.cena.s, this.cam); r.setRenderTarget(null); r.toneMapping = tom; await Promise.race([p, new Promise((ok) => setTimeout(ok, 9000))]); }
   #larga() { for (const t of [...(this.telas ?? []), ...(this.desce ?? []), ...(this.sobe ?? []), this.tAO, this.tRa]) { t?.depthTexture?.dispose(); t?.dispose(); } this.telas = null; this.novo = true; }
   #monta() {
-    const { w, h, nivel: n } = this, tela = () => { const z = new T.DepthTexture(w, h, T.UnsignedIntType); z.minFilter = z.magFilter = T.NearestFilter; return this.#alvo(w, h, { depthBuffer: true, depthTexture: z, samples: Math.min(this.amostras, [0, 2, 4][n]) }); }; this.telas = n > 1 ? [tela(), tela()] : [tela()];
+    const { w, h, nivel: n } = this, tela = () => { const z = new T.DepthTexture(w, h, T.UnsignedIntType); z.minFilter = z.magFilter = T.NearestFilter; return this.#alvo(w, h, { depthBuffer: true, depthTexture: z, samples: Math.min(this.amostras, [0, 2, 2][n]) }); }; this.telas = n > 1 ? [tela(), tela()] : [tela()];
     this.desce = []; this.sobe = []; for (let i = 0, a = w / 2, b = h / 2; i < [3, 4, 5][n] && b > 6; i++, a /= 2, b /= 2) { this.desce.push(this.#alvo(a, b)); this.sobe.push(this.#alvo(a, b)); } this.tAO = n > 0 ? this.#alvo(w / 2, h / 2, { type: T.UnsignedByteType }) : null; this.tRa = n > 0 ? this.#alvo(w / 4, h / 4) : null; this.olhos ??= [this.#alvo(1, 1, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }), this.#alvo(1, 1, { minFilter: T.NearestFilter, magFilter: T.NearestFilter })];
   }
   #passa(m, alvo) { this.tela.material = m; this.r.setRenderTarget(alvo); this.r.render(this.s2, this.c2); }
