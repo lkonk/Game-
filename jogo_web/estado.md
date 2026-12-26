@@ -74,7 +74,7 @@ Abre ao vencer a sétima noite (`P.livre`). Um estafeta, Lopo, espera na praça 
 | O Porta-Torre | traz a torre às costas, pisa, varre com o tronco e atira pedras | pela frente trava tudo; dar a volta e bater-lhe nos calcanhares |
 | O Marechal da Ferrugem | âncora em roda, íman, chuva de lâminas, três fases | sair do círculo antes de rebentar |
 
-Verificado em Chromium sem GPU, zero erros na consola: as cinco noites simuladas até ao fim, a sexta, a derrota pelo farol, a viagem pelo estafeta, guardar e reabrir de dia e a meio da noite, o ensaio sem tocar na partida, partidas antigas, a campanha da escola, e o HUD a 772 × 257, 844 × 390 e 390 × 844. Peso: cerca de 180 a 210 mil triângulos, como a cidade. Um robô de nível 12 ganha a maior parte das noites 1 a 3 com defesas, mas perdeu sempre com o Marechal; a dificuldade com pessoas está por medir.
+Verificado em Chromium sem GPU, zero erros na consola: as cinco noites simuladas até ao fim, a sexta, a derrota pelo farol, a viagem pelo estafeta, guardar e reabrir de dia e a meio da noite, o ensaio sem tocar na partida, partidas antigas, a campanha da escola, e o HUD a 772 × 257, 844 × 390 e 390 × 844. Peso: cerca de 180 a 210 mil triângulos, como a cidade. Um robô de nível 12 ganha cerca de metade das noites 2 a 4 e todas as que fez com as defesas melhoradas na terceira, mas perdeu sempre com o Marechal; a dificuldade com pessoas está por medir.
 
 ## Personagens (Build 7)
 Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do resto do jogo; 52 imagens só como referência, nada copiado.
