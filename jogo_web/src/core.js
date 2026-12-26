@@ -9,7 +9,7 @@ export const N = {
   fogo: { raio: 8.5, porTurfa: 55, max: 110, dura: 95, chuva: 1.35 },
   grade: { hp: 120, subir: 3.2, cair: 0.35, reparo: 2, refazer: 14, voz: 24 },
   abrigo: { porta: 24, entre: 8 },
-  heroi: { hp: 120, folego: 100, vel: 5.8, raio: 0.42, alcance: 2.9, golpe: 0.5, janela: 0.42, custoGolpe: 12, calor: 2.5, custoEmpurrao: 20, custoEsquiva: 18, recupera: 30, empurrao: 0.42, alcanceEmpurrao: 2.1, esquiva: 0.36, velEsquiva: 12, corre: 1.5, custoCorre: 13, custoPasseio: 4, salto: 7.3, custoSalto: 10, queda: 14.5,
+  heroi: { hp: 120, folego: 100, vel: 5.8, raio: 0.42, alcance: 2.9, golpe: 0.5, janela: 0.42, custoGolpe: 12, calor: 2.5, custoEmpurrao: 20, custoEsquiva: 18, recupera: 30, empurrao: 0.42, alcanceEmpurrao: 2.1, esquiva: 0.48, livre: 0.38, velEsquiva: 9.6, corre: 1.5, custoCorre: 13, custoPasseio: 4, salto: 7.3, custoSalto: 10, queda: 14.5,
     /** Guarda e golpe carregado. `apara` é a janela em segundos para devolver um golpe; `gasta` é o fôlego que custa cada ponto de dano defendido. */
     apara: 0.24, gasta: 1.5, velGuarda: 0.5, contra: 2.2, carrega: 0.75, forte: 0.62, custoForte: 20, danoForte: [1.5, 3.4] },
   /** Dificuldades: vida e dano das bestas e experiência ganha. */

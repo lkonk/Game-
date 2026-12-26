@@ -235,6 +235,7 @@ Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do 
 | `src/quest-saque.js` | saque no chão, equipar, forja, experiência |
 | `src/quest-guardar.js` | salvamento automático |
 | `src/audio.js`, `src/audio-musica.js` | som procedural e música que muda com o que se passa |
+| `src/world-arcano.js`, `src/entities-gestos.js` | motor de efeitos; poses-chave do combate |
 | `index.html` | HUD, bússola, conversas, ecrãs, ciclo de quadros |
 
 ## Verificado (Build 5)
@@ -254,6 +255,14 @@ Zero erros na consola em todas as execuções.
 - Escola completa, ciclo de Penhalta com gravação, partidas da Build 3 em quatro fases.
 - Peso: 137 a 180 mil triângulos nos cinco fundos medidos, 165 a 289 mil no mundo; quatro entradas seguidas em Penhalta sem crescer.
 - Robô sem batota contra Ausenda: vence 7 de 8, em cerca de 40 s, com companheiros. Contra o Marechal perde ainda, com 36 % de vida por tirar.
+
+## Efeitos e combate novos (26/12, 16:15)
+Pedido: efeitos refeitos do zero e animações de combate melhores, com Hogwarts Legacy e Elden Ring só como referência.
+- **Motor de efeitos** (`src/world-arcano.js`): uma malha de quadros com onze desenhos próprios (chama, jorro, selo com runas, vórtice, raio, coluna, nuvem...), fitas atrás de tudo o que voa, rasto largo das lâminas, paredes de choque, cristais e ar a tremer (desligado com movimento reduzido). Tudo criado no arranque. A luz é dobrada antes de sair, para não estourar.
+- **Feitiços:** a luz junta-se na mão, abre-se um selo no chão e outro à frente, e cada arte tem o seu gesto. Os oito têm coreografia nova.
+- **Esgrima** (`src/entities-gestos.js`): poses-chave com preparação, descarga, seguimento e recomposição. Golpes por família de arma (leve, pesada, de haste, cajado), pulso articulado, golpe carregado, golpe final e esquiva em cambalhota (0,48 s, 0,38 s sem dano, a mesma distância).
+- **Bestas com ferro na mão:** cinco golpes que variam (quatro nos chefes), com a pancada no mesmo instante de antes e rasto da arma.
+- **Verificado** (Chromium sem GPU, zero erros do jogo na consola): os oito feitiços, os onze dons, seis armas, golpe final, esquiva, a escola completa, Ausenda e o Marechal vencidos 4 em 4 pelo robô, uma noite de Rubral simulada até ao fim (o robô cai, com meia vida por tirar ao chefe), partidas antigas, ensaio, HUD a 772 × 257 e 844 × 390. 57 a 148 chamadas de desenho nas cenas medidas.
 
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.

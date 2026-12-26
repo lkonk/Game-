@@ -291,7 +291,7 @@ export class Cena {
   refaz() { if (this.fechado) { this.#fecha(false); this.#fecha(true); } }
   #fecha(sim) { this.fechado = sim; if (sim) { this.foraDeCena = this.s.children.filter((o) => o.visible && (o === this.ceu || o === this.agua || this.mundo.has(o))); for (const o of this.foraDeCena) o.visible = false; } else { for (const o of this.foraDeCena ?? []) o.visible = true; } }
   /** Tudo o que a cena já tem é mundo de fora; o que vier depois (figuras, cripta) fica sempre. */
-  sela() { this.mundo = new Set(this.s.children.filter((o) => o.isMesh || o.isPoints || o.isInstancedMesh)); for (const o of [this.efe.fita, ...this.efe.discos.map((d) => d.m)]) this.mundo.delete(o); this.s.traverse((o) => { if (o === this.clima.ar || (o.isPoints && o.material.uniforms === this.uf && o.geometry === this.efe.g)) this.mundo.delete(o); }); }
+  sela() { this.mundo = new Set(this.s.children.filter((o) => o.isMesh || o.isPoints || o.isInstancedMesh)); for (const o of [...this.arc.malhas, ...this.efe.discos.map((d) => d.m)]) this.mundo.delete(o); this.s.traverse((o) => { if (o === this.clima.ar || (o.isPoints && o.material.uniforms === this.uf && o.geometry === this.efe.g)) this.mundo.delete(o); }); }
   /** Entrega as luzes às chamas mais próximas; quem muda de dono apaga-se primeiro. */
   #reparte(dt, o) {
     if ((this.focoT -= dt) <= 0) { this.focoT = 0.3; for (const b of this.brasas) b.d = Math.hypot(b.x - o.x, b.z - o.z) - b.forca * 0.12 + (b.f() > 0.02 ? 0 : 1e4); this.eleitas = [...this.brasas].sort((a, b) => a.d - b.d).slice(0, this.focos.length).filter((b) => b.d < 70); }

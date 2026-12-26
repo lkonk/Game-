@@ -8,6 +8,7 @@ import { pinta, macio, molda, caixa, tubo, ABRIGO } from './world.js';
 import { Figura, torno, ovo, haste, chapa, aro, lanca, brilhoDe } from './entities.js';
 import { ARMAS, escudo } from './entities-armas.js';
 import { Fera } from './entities-feras.js';
+import { gestoDaBesta, cortaAgora } from './entities-gestos.js';
 import { Zonas } from './entities-zonas.js';
 import { JEITO, FORMAS, MANHAS } from './entities-especies.js';
 import './entities-hoste.js';
@@ -15,6 +16,7 @@ import './entities-senhores.js';
 import { semente } from './core-mapa.js';
 import { Tiros, conjura, pega, sente, dispara, CORES } from './entities-magia.js';
 
+const RB = new T.Vector3(), RP = new T.Vector3();
 const CM = N.calcada.meia, PI = Math.PI;
 const algas = (n, h) => () => Array.from({ length: n }, () => { const a = sorte(0, 6.28); return caixa(0.035, sorte(0.15, h), 0.02, Math.cos(a) * 0.23, sorte(0.1, 0.42) - h / 3, Math.sin(a) * 0.17, escolhe([0x4c5f33, 0x5f7040, 0x37492c]), sorte(-0.3, 0.3)); });
 /** Peças antigas que continuam por cima do traje novo. */
@@ -63,6 +65,10 @@ export class Bestas {
   get vivas() { return this.l.filter((b) => b.hp > 0); }
   limpa() { for (const b of this.l) this.#arruma(b); this.l = []; this.jogo.duelo?.limpa(); this.tiros.limpa(); this.zonas.limpa(); }
   tira(i) { this.#arruma(this.l[i]); this.l.splice(i, 1); }
+  /** Quem traz ferro esgrime com golpes variados; quem não traz, agarra. */
+  #esgrime(b, f, q, ch) { if (!f.arma || !f.pulso || f.fera || f.estilo === 'quatro' || !f.arma.children.length) return f.age(ch && f.estilo === 'heroi' ? 'esmaga' : 'agarra', q * (ch ? 1.05 : 1)); if (q < (b.qG ?? 9)) b.nG = (b.nG ?? ((Math.random() * 5) | 0)) + 1; b.qG = q; f.age('nada', 0); gestoDaBesta(f, b.nG, q, ch); if (cortaAgora(q)) this.#risco(b, f); }
+  /** O ferro da besta também corta o ar. */
+  #risco(b, f) { if (longe(b.p, this.jogo.heroi.p) > 40) return; f.pz ??= (() => { let z = 1; f.arma.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); z = Math.max(z, o.geometry.boundingBox.max.z); } }); return z; })(); f.arma.updateWorldMatrix(true, false); this.jogo.cena.arc.fere(b, RB.set(0, 0, f.pz * 0.55).applyMatrix4(f.arma.matrixWorld), RP.set(0, 0, f.pz).applyMatrix4(f.arma.matrixWorld), b.c.toque ? CORES[b.c.toque] : b.furia ? [2.2, 0.6, 0.3] : [0.8, 0.74, 0.68], b.c.raio > 0.6 ? 2 : 0); }
   #arruma(b) { if (this.jogo.heroi.preso?.b === b) this.jogo.heroi.solta(); b.f.no.visible = false; b.f.gira = null; if (b.f.corpo) b.f.corpo.rotation.x = b.f.corpo.position.z = 0; (this.livres[b.t] ??= []).push(b.f); }
   /** Sobe da água na berma, ou aparece ao fundo da calçada. Com `casa` é uma besta do ermo: guarda um sítio e só persegue até certa distância. */
   nasce(t, x, z, daAgua = true, casa = null) {
@@ -171,7 +177,7 @@ export class Bestas {
   anima(dt0) {
     const o = this.jogo.heroi.p, t = this.jogo.cena.t; for (const b of this.l) {
       const dt = b.hp > 0 ? dt0 * this.jogo.dons.tempo(b) : dt0, f = b.f, ve = longe(b.p, o) < 130, mn = MANHAS[b.t]; f.gira = null; f.no.visible = ve; if (!ve) continue; const ch = !!b.c.nome || b.t === 'barqueiro'; if (b.inv > 0) f.age('empurrar', 0.35); else if (b.est === 'morta') { f.voo = 0; f.age('morto', b.k); if (b.voa > 0.05) f.gira = { x: -Math.min(0.9, b.voa * 0.7), y: 0, z: 0 }; } else if (b.sus) { f.age('ferido', 0); f.gira = { x: -Math.min(1.2, b.voa * 0.75), y: Math.min(0.5, b.voa * 0.3), z: 0 }; } else if (b.verg > 0) f.age(f.fera ? 'ferido' : 'verga', 0); else if (mn?.parada?.(b)) mn.pose(b, f, dt); else if (b.ato && mn?.pose) { f.anda(dt, b.v); mn.pose(b, f, dt); } else if (b.magia) { const m = b.magia, q = m.deu ? 1 : 1 - m.t / m.t0; f.age(m.n === 'anel' ? 'esmaga' : m.n === 'investe' ? 'carrega' : 'conjura', m.n === 'anel' ? q * 0.8 : q); }
-      else if (b.est === 'arma') { const q = b.g / (b.c.aviso * 1.7); b.c.tiro && b.alvo === 'heroi' ? f.age(b.c.tiro.tipo === 'virote' ? 'besta' : 'conjura', 1) : f.age(ch && f.estilo === 'heroi' ? 'esmaga' : 'agarra', q * (ch ? 1.05 : 1)); } else if (b.est === 'tonta') { if (!(b.preso > 0)) f.age('ferido', 0); } else { f.anda(dt, b.est === 'sobe' ? 1.5 : b.v); mn?.corpo?.(b, f); if (b.c.escudo && b.alvo === 'heroi') f.age('escudo', 0); }
+      else if (b.est === 'arma') { const q = b.g / (b.c.aviso * 1.7); b.c.tiro && b.alvo === 'heroi' ? f.age(b.c.tiro.tipo === 'virote' ? 'besta' : 'conjura', 1) : this.#esgrime(b, f, q, ch); } else if (b.est === 'tonta') { if (!(b.preso > 0)) f.age('ferido', 0); } else { f.anda(dt, b.est === 'sobe' ? 1.5 : b.v); mn?.corpo?.(b, f); if (b.c.escudo && b.alvo === 'heroi') f.age('escudo', 0); }
       if (f.mancha) f.mancha.visible = b.casa ? b.est !== 'sobe' : b.p.y > -0.2; f.no.userData.v = b.v; f.anima(b.preso > 0 || mn?.parada?.(b) && f.quieta ? 0 : dt, b.p, b.rumo, b.est === 'arma' || b.magia ? 16 : 10); f.quieta = !!(b.t === 'gargula' && b.m.pedra && (b.m.pt = (b.m.pt ?? 0) + dt) > 0.35); if (!b.m.pedra) b.m.pt = 0; f.no.visible = !b.some && b.afunda < 0.97; if (b.afunda > 0) f.no.position.y -= b.afunda * b.c.h; if (f.corpo && !f.fera) { f.corpo.rotation.x = f.gira?.x ?? 0; f.corpo.position.z = f.gira?.z ?? 0; f.corpo.position.y = f.gira?.y ?? 0; } if (f.flutua && b.est !== 'morta') f.no.position.y += f.flutua + Math.sin(t * 2.1 + f.h * 7) * 0.07;
       f.terra = b.casa && !(b.voa > 0) && !(b.afunda > 0) && b.p.z > 4 && b.est !== 'morta' && longe(b.p, this.jogo.heroi.p) < 24; const s = b.estado ?? {}, B = f.base, des = b.est === 'morta' ? prende((b.k - (ch ? 1.4 : 0.55)) / (ch ? 2.7 : 1.75), 0, 1) : 0, pul = b.est === 'arma' && b.c.estoura ? b.g / b.c.aviso : b.rebenta > 0 ? 1.4 : 0; f.estado(des, Math.max(B[1] + (b.furia && b.t !== 'ausenda' ? 0.18 : 0), s.fogo > 0 ? 0.8 : 0, pul), Math.max(B[2], b.preso > 0 ? 1 : s.gelo > 0 ? 0.55 : 0), Math.max(B[3], s.veneno > 0 ? 0.8 : 0));
       if (des > 0 && des < 1 && Math.random() < dt * 40) this.jogo.cena.solta(b.p.x + sorte(-0.4, 0.4), b.p.y + sorte(0, 0.5), b.p.z + sorte(-0.6, 0.6), 1, [2, 0.8, 0.25], { f: 0.4, tam: 0.06, vida: 1.2, sobe: 3, g: -0.8, forma: 1 }); if (f.no.userData.des !== des) f.no.userData.des = des;
