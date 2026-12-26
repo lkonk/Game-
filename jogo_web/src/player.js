@@ -138,7 +138,7 @@ export class Sentinela {
   /** Montada: o cavalo tem inércia, pisa quem apanha a trote largo e a esquiva passa a desmontar. */
   #cavalga(dt, e, fx, fz, m) {
     const j = this.jogo, c = j.cavalo, p = this.p, g = this.guarda?.a, livre = !this.acao || this.k > 0.62;
-    if (g === 'esquivar') { this.guarda = null; this.desmonta(); return; } if (g === 'habil' || g === 'feitico' || g === 'dom') this.guarda = null; if (g === 'saltar' && !this.noAr && c.v > 2 && this.folego >= H.custoSalto) { this.guarda = null; this.folego -= H.custoSalto; this.vy = C.salto; this.noAr = true; j.diz('salto', { p, cavalo: true }); }
+    if (g === 'esquivar') { this.guarda = null; this.desmonta(); return; } if (g === 'dom' && !this.noAr) { const k = j.artes.montada; if (k && j.artes.pronta(k)) j.artes.solta(this, k); else j.diz('semFulgor', { p }); } if (g === 'habil' || g === 'feitico' || g === 'dom') this.guarda = null; if (g === 'saltar' && !this.noAr && c.v > 2 && this.folego >= H.custoSalto) { this.guarda = null; this.folego -= H.custoSalto; this.vy = C.salto; this.noAr = true; j.diz('salto', { p, cavalo: true }); }
     if (g === 'empurrar' && this.carga <= 0 && this.folego >= C.custoCarga) { this.guarda = null; this.folego -= C.custoCarga; this.carga = C.tempoCarga; j.diz('carga', { p }); } else if (g === 'golpe' && livre && this.folego >= Math.min(this.a.custo, this.a.folego)) this.#golpeia(fx, fz, m);
     this.carga = Math.max(0, this.carga - dt); const quer = m > 0.05 ? Math.atan2(fx, fz) : c.rumo, dif = Math.atan2(Math.sin(quer - c.rumo), Math.cos(quer - c.rumo)), va = (this.molhado ? 0.45 : 1) * (this.carga > 0 ? C.carga : m * C.vel * (this.corre ? C.galope : 1) * Math.max(m > 0.05 && Math.abs(dif) > 1.6 ? 0 : 0.25, Math.cos(dif)));
     c.rumo += prende(dif, -1, 1) * Math.min(Math.abs(dif), (4.4 - c.v * 0.17) * dt) / Math.max(0.001, Math.min(1, Math.abs(dif))); c.v += prende(va - c.v, -C.trava * dt, C.acelera * (this.carga > 0 ? 3 : 1) * dt);
@@ -152,7 +152,7 @@ export class Sentinela {
   desmonta(queda = false) { if (!this.sela) return; const c = this.jogo.cavalo, l = this.p.x > 0 && this.p.z > 0 && this.p.z < 80 ? -1 : 1; this.sela = false; this.noAr = false; this.vy = 0; this.acao = null; this.carga = 0; this.p.raio = H.raio; c.est = queda ? 'foge' : 'solto'; c.v = 0; this.rumo = c.rumo; this.p.x += Math.cos(c.rumo) * 0.95 * l; this.p.z -= Math.sin(c.rumo) * 0.95 * l; this.jogo.cena.sol.afasta(this.p, true); if (queda) this.jogo.diz('relincho', { p: this.p }); }
   #age(a) { this.acao = a; this.k = 0; this.deu = false; this.guarda = null; if (a === 'esquiva') this.perfeita = false; }
   #cai(dt) { const p = this.p, f = Math.exp(-7 * dt); this.kx *= f; this.kz *= f; this.jogo.cena.sol.afasta(p, true); const h = this.jogo.cena.sol.chao(p); if (this.noAr || p.y - h > 0.6) {
-      this.noAr = true; this.vy -= N.gravidade * dt; p.y += this.vy * dt; if (p.y > h || this.vy > 0) return; const q = -this.vy; p.y = h; this.vy = 0; this.noAr = false; this.jogo.diz('queda', { p, forte: q > 9 }); if (q > H.queda && this.hp > 0) this.sofre((q - H.queda) * 5, { x: p.x, z: p.z - 0.3 }, 0.1);
+      this.noAr = true; this.vy -= N.gravidade * dt; p.y += this.vy * dt; if (p.y > h || this.vy > 0) return; const q = -this.vy; p.y = h; this.vy = 0; this.noAr = false; this.jogo.diz('queda', { p, forte: q > 9 }); if (q > H.queda && this.hp > 0 && !(this.jogo.artes?.leve > 0)) this.sofre((q - H.queda) * 5, { x: p.x, z: p.z - 0.3 }, 0.1);
     } else { p.y += (h - p.y) * Math.min(1, dt * 18); this.vy = 0; } }
   /** Vira o golpe para quem está mais à mão; no telemóvel é o que dispensa mira. */
   #mira(fx, fz, m, r) { const f = this.alvo; if (f && longe(f.p, this.p) < r + 5) { this.rumo = Math.atan2(f.p.x - this.p.x, f.p.z - this.p.z); return; } if (m > 0.2) this.rumo = Math.atan2(fx, fz); let a = null, n = r; for (const b of this.jogo.bestas.vivas) { const d = longe(b.p, this.p) - b.c.raio - (m > 0.2 ? Math.max(0, Math.cos(Math.atan2(b.p.x - this.p.x, b.p.z - this.p.z) - this.rumo)) : 0); if (Math.abs(b.p.y - this.p.y) < 2 && d < n) { n = d; a = b; } } if (a) this.rumo = Math.atan2(a.p.x - this.p.x, a.p.z - this.p.z); }
@@ -169,7 +169,7 @@ export class Sentinela {
   }
   /** Um golpe chega à Sentinela. Devolve 'aparou', 'defendeu', 'passou' (esquivado) ou verdadeiro se doeu. `q.chao` não se defende. */
   sofre(dano, o, forca = 6, q = {}) {
-    if (this.hp <= 0) return 'passou'; const j = this.jogo, d = Math.max(0.2, longe(this.p, o)), p = this.p;
+    if (this.hp <= 0) return 'passou'; const j = this.jogo, d = Math.max(0.2, longe(this.p, o)), p = this.p; dano *= j.artes?.escudo ?? 1;
     if (this.veu > 0) { if (q.tiro) { this.veuBate = 1; j.escola.refletiu(); j.diz('veuBate', { p }); return 'aparou'; } dano *= 0.35; forca *= 0.4; this.veuBate = 0.6; }
     if (this.imune > 0) { if (this.acao === 'esquiva' && this.k < 0.7 && !this.perfeita && q.b) { this.perfeita = true; this.contra = H.contra; j.lento = Math.max(j.lento ?? 0, 0.22); j.diz('esquivou', { p }); } return 'passou'; }
     const frente = ((o.x - p.x) * Math.sin(this.rumo) + (o.z - p.z) * Math.cos(this.rumo)) / d > 0.05 || d < 0.6;

@@ -3,7 +3,7 @@ import * as T from 'three';
 import { semente } from './core-mapa.js';
 import { Obra, RUIDO_T, RUT } from './world-oficina.js';
 
-export const ESCOLA = { x: 2400, z: 200 }, CORO = { x: 2400, z: 460, r: 22 };
+export const ESCOLA = { x: 8400, z: 200 }, CORO = { x: 8400, z: 460, r: 22 };
 const PI = Math.PI, ALTO = 14, MX = 11, MZ = 23, FERRO = 0x2c3436, PAU = 0x43352b;
 /** Pedra da casa em que se está: cada cidade tem a sua escola, com a mesma planta. */
 let PEDRA = 0x68767a, CLARA = 0x8a9694, ESCURA = 0x46535a, BRONZE = 0x7a6238;

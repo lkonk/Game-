@@ -3,7 +3,7 @@ import * as T from 'three';
 import { pinta, caixa, tubo, cose, funde, macio, molda, materia, MATE, RUIDO, RUIDO_T, RUT, CONTRALUZ, TEMPO, JANELA, SINOS, AR } from './world-oficina.js';
 export { pinta, caixa, tubo, funde, macio, molda, materia, MATE, CONTRALUZ, TEMPO } from './world-oficina.js';
 import { N, FOGOS, Solidos, prende, sorte, ceuDe } from './core.js';
-import { LUGARES, MAPA, sitio, alt, regiao, suave, aEstrada } from './core-mapa.js';
+import { LUGAR, MAPA, CAVE, sitio, alt, regiao, suave, aEstrada } from './core-mapa.js';
 import { Terra } from './world-terra.js';
 import { Cidade } from './world-cidade.js';
 import { Rastos } from './world-rastos.js';
@@ -11,6 +11,8 @@ import { Efeitos } from './world-efeitos.js';
 import { Clima } from './world-clima.js';
 import { ergue } from './world-lugares.js';
 import { ergueTerras } from './world-terras.js';
+import { ergueLonge } from './world-longe.js';
+import { TODOS } from './core-longe.js';
 
 const { h: H, z0: Z0, z1: Z1, x: MX, vao: VAO, alto: ALTO } = N.muro, CM = N.calcada.meia, CF = N.calcada.fim;
 export const ABRIGO = { x: 0, y: 0, z: -18 }, TURFEIRA = { x: 8.5, y: 0, z: -9 };
@@ -19,7 +21,8 @@ const cor = new T.Color(), v3c = new T.Color(), v3 = new T.Vector3();
 
 /** O que cada região junta ao céu: bruma, cor e quanto pesa. */
 const TINTA = { paul: [0.0022, 0x5c6f60, 0.25], breu: [0.011, 0x1f2c26, 0.62], lancas: [0.0035, 0x6a4a38, 0.4], cinza: [0.002, 0x66707a, 0.3], serra: [0.001, 0x7d8288, 0.2], ermo: [0, 0x7d7a6c, 0.1], portagem: [0, 0x7d7a6c, 0.05],
-  neve: [0.0042, 0x5c6c82, 0.6], brasa: [0.0058, 0x3c2018, 0.7], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x6a5e46, 0.4], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1], escola: [0.006, 0x0c2a30, 1], coro: [0.004, 0x0a1622, 1], roxo: [-0.0008, 0x4e4468, 0.45], papoila: [-0.0014, 0x9fc0d8, 0.25], azul: [0.0022, 0x17525a, 0.6], lua: [-0.0004, 0x1d3c62, 0.4], outono: [-0.0006, 0xc89a5c, 0.4] };
+  neve: [0.0042, 0x5c6c82, 0.6], brasa: [0.0058, 0x3c2018, 0.7], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x6a5e46, 0.4], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1], escola: [0.006, 0x0c2a30, 1], coro: [0.004, 0x0a1622, 1], roxo: [-0.0008, 0x4e4468, 0.45], papoila: [-0.0014, 0x9fc0d8, 0.25], azul: [0.0022, 0x17525a, 0.6], lua: [-0.0004, 0x1d3c62, 0.4], outono: [-0.0006, 0xc89a5c, 0.4],
+  arcos: [-0.0006, 0x8aa0a8, 0.25], ossario: [0.0002, 0xc89a62, 0.5], olhos: [0.0012, 0x6a2018, 0.55], penedia: [-0.0006, 0xc08a68, 0.35], sorvedouro: [0.0018, 0x2c2248, 0.6], laminas: [0.0012, 0x6c7884, 0.4], cascatas: [0.0004, 0x7fa0a4, 0.35], fontes: [-0.0008, 0xa8b89a, 0.25], pontes: [0.002, 0x5e6a7c, 0.45], prumo: [0.0008, 0x4a6478, 0.45], geada: [0.0036, 0x8ea2ba, 0.55], ilhas: [0.0006, 0x8fc0c0, 0.4], bruma: [0.0032, 0x8a98a0, 0.5] };
 /** Céus próprios de algumas terras; `peso` é quanto mandam sobre a hora do dia. Nas Colinas da Lua nunca amanhece. */
 const CEU_DE = {
   roxo: { peso: 0.86, alto: 0x241a4c, baixo: 0x9a7cb4, luz: 0xe0c0e8, nev: 0x625478, forca: 2.3, amb: 1.7, veu: 0.0022, astro: 0.7, lua: 1, cum: 0.45, dir: [0.42, 0.3, 0.86] },
@@ -27,6 +30,18 @@ const CEU_DE = {
   azul: { peso: 0.9, alto: 0x06323e, baixo: 0x3faea8, luz: 0xbdf4ea, nev: 0x226a70, forca: 2.4, amb: 1.9, veu: 0.0044, astro: 0.45, lua: 0.7, cum: 0.5, dir: [-0.3, 0.5, 0.8] },
   lua: { peso: 0.95, alto: 0x050f3c, baixo: 0x2c6ca6, luz: 0xb8d4ff, nev: 0x1b3a62, forca: 2.2, amb: 2, veu: 0.0022, astro: 0.6, lua: 1, cum: 0.35, dir: [0.12, 0.44, 0.9] },
   outono: { peso: 0.8, alto: 0x243c78, baixo: 0xe89a54, luz: 0xffcf8c, nev: 0x9a6c4c, forca: 3.4, amb: 1.35, veu: 0.0021, astro: 1, lua: 0, cum: 0.85 },
+  ossario: { peso: 0.8, alto: 0x3a5a86, baixo: 0xe6b878, luz: 0xffdca4, nev: 0xb48a5c, forca: 3.7, amb: 1.4, veu: 0.0022, astro: 1, lua: 0, cum: 0.2, dir: [-0.5, 0.34, 0.8] },
+  olhos: { peso: 0.95, alto: 0x1c0408, baixo: 0xa02c1c, luz: 0xff9478, nev: 0x5c1c18, forca: 2.3, amb: 1.7, veu: 0.003, astro: 0.7, lua: 0.2, cum: 0.35, olhos: 1, dir: [0.2, 0.4, 0.9] },
+  penedia: { peso: 0.75, alto: 0x1e4276, baixo: 0xe09a6c, luz: 0xffcc98, nev: 0x9a6a50, forca: 3.5, amb: 1.35, veu: 0.0021, astro: 1, lua: 0, cum: 0.9, dir: [0.6, 0.28, 0.75] },
+  sorvedouro: { peso: 0.95, alto: 0x0a0620, baixo: 0x4a2c7a, luz: 0xc8b0ff, nev: 0x2a1c48, forca: 2, amb: 1.7, veu: 0.003, astro: 0.3, lua: 0, cum: 0.2, dir: [-0.2, 0.5, 0.8] },
+  laminas: { peso: 0.7, alto: 0x1c2a40, baixo: 0x8a9cae, luz: 0xd8e4f0, nev: 0x5c6a78, forca: 2.7, amb: 1.4, veu: 0.003, astro: 0.8, lua: 0, cum: 0.9, dir: [0.3, 0.36, 0.9] },
+  cascatas: { peso: 0.7, alto: 0x1a5080, baixo: 0xa8d0d4, luz: 0xf4f8e4, nev: 0x74989c, forca: 3.3, amb: 1.6, veu: 0.0024, astro: 1, lua: 0, cum: 1, dir: [-0.4, 0.45, 0.8] },
+  fontes: { peso: 0.8, alto: 0x2a4a8a, baixo: 0xf0c8b0, luz: 0xffe4bc, nev: 0xa8967c, forca: 3.4, amb: 1.6, veu: 0.002, astro: 1, lua: 0, cum: 1, dir: [-0.6, 0.24, 0.76] },
+  pontes: { peso: 0.75, alto: 0x182240, baixo: 0x7c86a4, luz: 0xccd4ec, nev: 0x4c5670, forca: 2.3, amb: 1.5, veu: 0.0036, astro: 0.6, lua: 0.6, cum: 0.7, dir: [0.1, 0.36, 0.93] },
+  prumo: { peso: 0.9, alto: 0x04141e, baixo: 0x3a8098, luz: 0xb0ecff, nev: 0x1e4454, forca: 2.3, amb: 1.7, veu: 0.0026, astro: 0.5, lua: 0.8, cum: 0.4, dir: [0.4, 0.42, 0.8] },
+  geada: { peso: 0.75, alto: 0x4a6484, baixo: 0xc4d4e4, luz: 0xeaf2ff, nev: 0x8ea0b4, forca: 2.7, amb: 1.7, veu: 0.0046, astro: 0.6, lua: 0, cum: 0.6, dir: [-0.3, 0.34, 0.9] },
+  ilhas: { peso: 0.85, alto: 0x145488, baixo: 0xf4d49c, luz: 0xfff0c8, nev: 0x88b0ac, forca: 3.5, amb: 1.7, veu: 0.0022, astro: 1, lua: 0, cum: 1, dir: [0.5, 0.26, 0.82] },
+  bruma: { peso: 0.7, alto: 0x30404e, baixo: 0xa8b4b8, luz: 0xe4e8e0, nev: 0x78868c, forca: 2.4, amb: 1.6, veu: 0.005, astro: 0.4, lua: 0, cum: 0.8 },
 };
 
 /** Paleta de cada hora: zénite, horizonte, luz, névoa; `astro` e `dir` são o sol ou a lua, `veu` a bruma ao longe. */
@@ -41,7 +56,7 @@ const CEUS = {
   marcaFim: { alto: 0x1a0a0c, baixo: 0xa8401e, luz: 0xff9a68, nev: 0x643428, forca: 1.35, amb: 1.12, chuva: 0, veu: 0.01, astro: 0.9, dir: [0.15, 0.24, 1], foco: [10, 21, -9] },
   entardecer: { alto: 0x1a2450, baixo: 0xd8703a, luz: 0xffb074, nev: 0x7a5058, forca: 2.3, amb: 1.15, chuva: 0, veu: 0.0028, astro: 1, dir: [-0.42, 0.13, 1], foco: [-15, 12, 9] },
   // Um céu por dia: cinza, chuva, bruma, ferrugem e eclipse.
-  dia0: { alto: 0x173a70, baixo: 0x8fabba, luz: 0xffe0b4, nev: 0x6d8494, forca: 3.5, amb: 1.45, chuva: 0, veu: 0.0021, astro: 0.95, dir: [-0.62, 0.42, 0.7], foco: [-15, 17, 11] },
+  dia0: { alto: 0x1e3650, baixo: 0x8fabba, luz: 0xffe0b4, nev: 0x6d8494, forca: 3.5, amb: 1.45, chuva: 0, veu: 0.0021, astro: 0.95, dir: [-0.62, 0.42, 0.7], foco: [-15, 17, 11] },
   dia1: { alto: 0x1a2636, baixo: 0x5d707c, luz: 0xcfdbe0, nev: 0x46565f, forca: 1.7, amb: 1.55, chuva: 1, veu: 0.005, astro: 0.1, dir: [-0.4, 0.5, 0.7], foco: [-12, 19, 11] },
   dia2: { alto: 0x22405e, baixo: 0x8d9c9c, luz: 0xf0ead6, nev: 0x68797d, forca: 1.8, amb: 1.6, chuva: 0, veu: 0.0068, astro: 0.35, dir: [0.5, 0.4, 0.7], foco: [13, 17, 11] },
   dia3: { alto: 0x2a1a36, baixo: 0xb0603a, luz: 0xffc08a, nev: 0x5f4044, forca: 2.4, amb: 1.3, chuva: 0, veu: 0.0036, astro: 0.9, dir: [0.7, 0.26, 0.6], foco: [16, 12, 10] },
@@ -67,10 +82,10 @@ const CEUS = {
 export class Cena {
   constructor() {
     this.s = new T.Scene(); this.nevoa = new T.Color(0x888888); this.escuro = 0; this.sol = new Solidos(alt); this.brasas = []; this.tinta = { v: 0, k: 0, c: new T.Color(0x777777) }; this.t = 0; this.tremor = 0;
-    this.u = { t: { value: 0 }, fogos: { value: FOGOS.map((f) => new T.Vector4(f.x, f.z, 0, 0)) }, nev: { value: new T.Color() }, alto: { value: new T.Color() }, baixo: { value: new T.Color() }, dens: { value: 0.6 }, olho: { value: new T.Vector3() }, sol: { value: new T.Vector3(0, 0.2, 1) }, luzc: { value: new T.Color() }, astro: { value: 1 }, veu: { value: 0.01 }, ini: AR.ini, ruT: RUT, noite: { value: 0 }, nub: { value: 0 }, fla: { value: 0 }, lua: { value: 0 }, cum: { value: 0.5 }, altT: { value: null }, chu: AR.molha, antC: { value: null }, antZ: { value: null }, antVP: { value: new T.Matrix4() }, tel: { value: new T.Vector2(1, 1) }, ref: { value: 0 } }; this.uf = { esc: { value: 600 }, t: this.u.t }; this.fechado = false; this.brilho = 1;
+    this.u = { t: { value: 0 }, fogos: { value: FOGOS.map((f) => new T.Vector4(f.x, f.z, 0, 0)) }, nev: { value: new T.Color() }, alto: { value: new T.Color() }, baixo: { value: new T.Color() }, dens: { value: 0.6 }, olho: { value: new T.Vector3() }, sol: { value: new T.Vector3(0, 0.2, 1) }, luzc: { value: new T.Color() }, astro: { value: 1 }, veu: { value: 0.01 }, ini: AR.ini, ruT: RUT, noite: { value: 0 }, nub: { value: 0 }, fla: { value: 0 }, lua: { value: 0 }, cum: { value: 0.5 }, olhos: { value: 0 }, buraco: { value: 0 }, buraD: { value: new T.Vector2(1, 0) }, altT: { value: null }, chu: AR.molha, antC: { value: null }, antZ: { value: null }, antVP: { value: new T.Matrix4() }, tel: { value: new T.Vector2(1, 1) }, ref: { value: 0 } }; this.uf = { esc: { value: 600 }, t: this.u.t }; this.fechado = false; this.brilho = 1;
     this.pal = { alto: new T.Color(), baixo: new T.Color(), luz: new T.Color(), nev: new T.Color(), forca: 1, amb: 1, chuva: 0, veu: 0.01, astro: 1, dir: new T.Vector3(0, 0.2, 1), foco: new T.Vector3(1, 2, 0) }; this.paleta('entardecer', true);
     this.s.fog = new T.FogExp2(0x888888, 0.02);
-    this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); ergueTerras(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.rastos = new Rastos(this); this.clima = new Clima(this); this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
+    this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); ergueTerras(this); ergueLonge(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.rastos = new Rastos(this); this.clima = new Clima(this); this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
   }
   /** Bruma da escola em que se está. */
   brumaDaCasa(casa) { TINTA.escola[1] = NEV_CASA[casa] ?? NEV_CASA[0]; }
@@ -85,8 +100,8 @@ export class Cena {
   #ceu() {
     this.ceu = new T.Mesh(new T.SphereGeometry(170, 20, 14), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: this.u,
       vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 d;uniform vec3 alto,baixo,nev,sol,luzc;uniform float t,astro,noite,nub,fla,lua,cum;${RUIDO_T}
-      float pufo(vec2 p){vec2 i=floor(p-.5);float m=9.;for(int k=0;k<4;k++){vec2 c=i+vec2(mod(float(k),2.),floor(float(k)*.5));vec2 d=c+.5+(vec2(h2(c),h2(c+7.7))-.5)*.7-p;m=min(m,dot(d,d));}return 1.-min(1.,m*1.35);}
+      fragmentShader: `varying vec3 d;uniform vec3 alto,baixo,nev,sol,luzc;uniform float t,astro,noite,nub,fla,lua,cum,olhos,buraco;uniform vec2 buraD;${RUIDO_T}
+      float pufo(vec2 p){vec2 i=floor(p-.5);float m=9.;for(int k=0;k<4;k++){vec2 c=i+vec2(mod(float(k),2.),floor(float(k)*.5));vec2 d=c+.5+(vec2(h2(c),h2(c+7.7))-.5)*.5-p;m=min(m,dot(d,d));}return 1.-min(1.,m*1.78);}
       float bola(vec2 p){p+=(rd(p*1.3)-.5)*.5;return pufo(p)*.55+pufo(p*2.3+4.)*.29+pufo(p*5.1+9.)*.16;}
       float cr(vec2 p){return 1.-abs(2.*rd(p)-1.);}
       void main(){vec3 v=normalize(d),S=normalize(sol);float y=max(v.y,0.),q=max(dot(v,S),0.);vec3 c=mix(baixo,alto,pow(smoothstep(0.,.5,y),.5));
@@ -102,6 +117,8 @@ export class Cena {
       if(cum>.02){vec2 nr=normalize(v.xz+1e-5),tg=vec2(nr.y,-nr.x);for(int i=0;i<2;i++){float f=float(i),k=1.+f*.55;vec2 p=nr*k*(3.2+v.y*6.2)+f*9.+t*.0016*(1.+f);float H=(.5-.25*f)*smoothstep(.42,.74,rd(nr*k*1.34+f*7.+2.+t*.0007))+.02;float b=bola(p*1.7),M=smoothstep(.0,.014,H*(.3+.85*b)-v.y)*smoothstep(-.03,.03,v.y);
         if(M>0.){float b2=bola((p+tg*dot(S.xz,vec2(v.z,-v.x))*-.13+nr*.13)*1.7),l=clamp((b-b2)*1.9+.4+v.y/max(H,.05)*.45,0.,1.);l*=l*(3.-2.*l);
         vec3 so=mix(alto,baixo,.42)*.72+luzc*.03,cl=mix(baixo,luzc+.12,.72)*(.62+.72*astro)*mix(1.,.5,lua)+luzc*astro*pow(q,4.)*.3;vec3 cc=mix(so,cl,l);cc=mix(cc,mix(so,nev,.5)*.8,nub*.7);cc=mix(cc,mix(baixo,nev,.4),smoothstep(.13,.0,v.y)*.7+f*.0);c=mix(c,cc,M*cum*(1.-nub*.4)*(.96-.25*(1.-f)*0.));}}}
+      if(olhos>.02&&v.y>.05){vec2 g=vec2(atan(v.x,v.z)*3.2+v.y*.6,v.y*5.4+.3),gi=floor(g);vec2 of=fract(g)-.5;float hs=h2(gi+11.);of+=(vec2(h2(gi+3.),h2(gi+7.))-.5)*.34;float ta=.2+.2*hs,ab=smoothstep(.12,.5,.5+.5*sin(t*(.13+hs*.2)+hs*40.))*step(.22,hs);vec2 m=of/ta;m.y*=1.5;float pal=1.-abs(m.x*.9)*abs(m.x*.9);float fen=pal*.62*ab;float dn=smoothstep(.08,-.03,abs(m.y)-fen)*step(abs(m.x),1.05);float au=exp(-dot(m,m)*1.6)*.5;vec2 ir=m-vec2(sin(t*.31+hs*9.)*.22,sin(t*.23+hs*5.)*.06);float r=length(ir),es=rd(vec2(atan(ir.y,ir.x)*5.,r*6.+hs*9.));vec3 oc=mix(vec3(.16,.05,.035),vec3(.62,.075,.02)*(.35+1.1*es),smoothstep(.46,.4,r));oc*=smoothstep(.05,.13,length(ir*vec2(2.4,.42)));oc*=.6+.5*smoothstep(fen,fen*.3,abs(m.y));float hz=smoothstep(.05,.2,v.y);c+=vec3(.5,.07,.03)*au*olhos*hz*(.3+ab);c=mix(c,oc,dn*olhos*hz*.92);}
+      if(buraco>.02){vec3 C=normalize(vec3(buraD.x,.42,buraD.y));vec3 X=normalize(cross(vec3(0.,1.,0.),C)),Y=cross(C,X);vec2 m=vec2(dot(v,X),dot(v,Y))/.3;float r=length(m);if(dot(v,C)>0.&&r<3.4){vec2 e=vec2(m.x,m.y*2.7+m.x*.5);float q2=length(e),g=atan(e.y,e.x);float br=rd(vec2(g*1.6-t*.16+3./max(q2,.2),q2*3.4))*.65+rd(vec2(g*4.-t*.3,q2*9.))*.35;float di=smoothstep(.62,.8,q2)*smoothstep(2.6,.9,q2)*(.35+1.2*br);vec3 dc=mix(vec3(1.5,.75,.35),vec3(.5,.3,1.2),smoothstep(.8,2.1,q2));float fr=step(0.,-(m.y*2.7+m.x*.5));c*=mix(1.,smoothstep(.0,2.8,r),buraco*.8);vec3 k=c;float ho=smoothstep(.6,.57,r);k=mix(k,vec3(0.),ho);k+=vec3(1.3,.9,.6)*exp(-abs(r-.62)*26.);k+=dc*di*max(1.-ho,fr);c=mix(c,k,buraco);}}
       if(v.y<.3){vec2 nr=normalize(v.xz+1e-5),tg=vec2(nr.y,-nr.x);float so2=smoothstep(.55,.95,dot(nr,normalize(S.xz+1e-4))),ls=clamp(dot(normalize(S.xz+1e-4),vec2(v.z,-v.x))*2.2,-1.,1.);for(int i=0;i<3;i++){float f=float(i),k=5.2+f*3.4;vec2 x=nr*k+f*13.;float h=(.215-f*.062)*(.18+.5*cr(x*.38+1.)+.24*cr(x+2.)+.08*cr(x*2.7+8.)+.035*cr(x*8.3+3.));float m=smoothstep(h+.0016,h-.0016,v.y);if(m<=0.)continue;
         float d=(h-v.y)*k,e=.05;vec2 p=nr*(k*1.25+d*1.5)+tg*d*.5*ls+f*17.;p+=(vec2(rd(p*5.+2.),rd(p*5.+9.))-.5)*.2+(vec2(rd(p*13.),rd(p*13.+5.))-.5)*.1;float a0=cr(p)*.6+cr(p*2.3+3.)*.28+cr(p*5.3)*.12,a1=cr(p+tg*e)*.6+cr(p*2.3+tg*e*2.3+3.)*.28+cr(p*5.3+tg*e*5.3)*.12;float li=clamp(.42+(a0-a1)*5.6*(abs(ls)<.15?.6:ls)+.5*(a0-.55),0.,1.);li=smoothstep(.18,.82,li);li*=1.-.9*so2;
         vec3 so=mix(alto*.2,mix(baixo,alto,.6)*.36,.5-f*.2),cl=mix(baixo*.3,luzc*vec3(1.,.84,.72)*(.08+.22*astro),.6)*(1.-.6*noite);float ne=smoothstep(.62,.8,v.y/max(h,.01)+.55*(a0-.55))*smoothstep(.09,.13,h)*(1.-f*.5);cl=mix(cl,luzc*(.24+.36*astro)*(1.-.55*noite)+.03,ne);so=mix(so,mix(alto,baixo,.4)*.5,ne);
@@ -113,10 +130,10 @@ export class Cena {
     this.ceu.frustumCulled = false; this.ceu.renderOrder = -2; this.s.add(this.ceu);
   }
   #agua() {
-    const { x0, z0, passo, n } = MAPA, m = new T.Mesh(new T.PlaneGeometry(1500, 1500, 24, 24).rotateX(-Math.PI / 2), new T.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false,
+    const { x0, z0, passo } = MAPA, m = new T.Mesh(new T.PlaneGeometry(1500, 1500, 24, 24).rotateX(-Math.PI / 2), new T.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false,
       vertexShader: 'varying vec3 w;varying vec4 e;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;e=projectionMatrix*viewMatrix*p;gl_Position=e;}',
       fragmentShader: `varying vec3 w;varying vec4 e;uniform vec3 alto,baixo,nev,olho,sol,luzc;uniform vec4 fogos[5];uniform float t,astro,veu,ini,chu,ref,fla;uniform highp sampler2D altT;uniform sampler2D antC;uniform highp sampler2D antZ;uniform mat4 antVP;${RUIDO_T}
-      float fundo(vec2 p){return texture2D(altT,((p-vec2(${x0}.,${z0}.))/${passo}.+.5)/${n}.).r;}
+      float fundo(vec2 p){return texelFetch(altT,ivec2(floor((p-vec2(${x0}.,${z0}.))/${passo}.+.5))&511,0).r;}
       vec3 onda(vec2 p,float k){float e=.12;float a=rd(p*.9+vec2(t*.25,t*.1))+.5*rd(p*2.3-vec2(t*.2,t*.3))+.22*rd(p*6.1+vec2(-t*.6,t*.4)),b=rd((p+vec2(e,0.))*.9+vec2(t*.25,t*.1))+.5*rd((p+vec2(e,0.))*2.3-vec2(t*.2,t*.3))+.22*rd((p+vec2(e,0.))*6.1+vec2(-t*.6,t*.4)),c=rd((p+vec2(0.,e))*.9+vec2(t*.25,t*.1))+.5*rd((p+vec2(0.,e))*2.3-vec2(t*.2,t*.3))+.22*rd((p+vec2(0.,e))*6.1+vec2(-t*.6,t*.4));return normalize(vec3((a-b)*k,1.,(a-c)*k));}
       float lin(float d){return .12*900./(900.-d*(900.-.12));}
       void main(){vec3 v=normalize(olho-w);float D=length(olho-w);vec2 p=w.xz;float pr=w.y-fundo(p),a=rd(p*.9+vec2(t*.25,t*.1)),b=rd(p*2.3-vec2(t*.2,t*.3));vec3 n=onda(p,.34*smoothstep(90.,8.,D)+.05);
@@ -231,7 +248,7 @@ export class Cena {
         }` })); ch.position.set(f.x, f.y + 1.15, f.z); this.s.add(ch);
       const o = { u, ch, m, k: 0, x: f.x, y: f.y, z: f.z }; this.poeBrasa(f.x, f.y + 2.3, f.z, 0xff8b42, 62, 20, () => o.k * (0.88 + 0.12 * Math.sin(this.t * 12 + i * 2) * Math.sin(this.t * 7.3 + i))); return o;
     };
-    this.fogos = FOGOS.map((f, i) => acende(f, i, false)); this.ermos = LUGARES.map((l, i) => { const x = l.x + l.fogo[0], z = l.z + l.fogo[1], o = acende({ x, y: l.fy ? -0.3 : alt(x, z), z }, i + 5, true); o.id = l.id; return o; });
+    this.fogos = FOGOS.map((f, i) => acende(f, i, false)); this.ermos = TODOS.map((l, i) => { const x = l.x + l.fogo[0], z = l.z + l.fogo[1], o = acende({ x, y: l.fy ? -0.3 : alt(x, z), z }, i + 5, true); o.id = l.id; return o; });
   }
   /** Fonte de luz quente: `f()` devolve a força, 0 a 1. */
   poeBrasa(x, y, z, c, forca, raio, f) { const b = { x, y, z, c, forca: forca * 0.62, raio, f }; this.brasas.push(b); return b; }
@@ -267,8 +284,8 @@ export class Cena {
 
   /** Desenho de um quadro a partir do estado da partida `p` (só leitura). */
   anima(dt, cam, foco, p) {
-    this.t += dt; const reg = (this.reg = regiao(foco.x, foco.z)), fora = foco.x > 1400, cave = fora; if (fora !== this.fechado) this.#fecha(fora); this.sobCeu = !cave; if (fora) this.ceu.visible = !cave; if (!fora) { this.terra.anima(cam, foco); this.cidade.anima(cam, dt); } this.veus.anima(dt, !fora && !this.semVeu); const R = this.tinta, tt = TINTA[reg], QR = CEU_DE[reg], kr = 1 - Math.exp(-dt * 0.8), dentro = 1 - suave(95, 150, foco.z); R.v += (tt[0] - R.v) * kr; R.k += (tt[2] - R.k) * kr; R.c.lerp(cor.setHex(tt[1]), kr); const t = (this.u.t.value = this.t), k = 1 - Math.exp(-dt * 0.55), P = this.pal, H = cave && !this.nomePal?.startsWith(reg) ? CEUS[reg] : this.alvoPal, noturno = p.fase === 'noite', w = QR ? QR.peso * (noturno ? 0.55 : 1) : 0, luaH = noturno ? 0.75 : p.fase === 'preparo' ? 0.15 : 0, U = this.u;
-    U.lua.value += ((QR ? luaH + (QR.lua - luaH) * w : cave ? 0 : luaH) - U.lua.value) * k; U.cum.value += ((QR?.cum ?? (cave ? 0 : 0.6)) - U.cum.value) * k; const kc = w ? 1 - Math.exp(-dt * 0.9) : k, A = H;
+    this.t += dt; const reg = (this.reg = regiao(foco.x, foco.z)), fora = foco.x > CAVE.x, cave = fora; if (fora !== this.fechado) this.#fecha(fora); this.sobCeu = !cave; if (fora) this.ceu.visible = !cave; if (!fora) { this.terra.anima(cam, foco); this.cidade.anima(cam, dt); this.longe.anima(cam, this.sinalDe); } this.veus.anima(dt, !fora && !this.semVeu); const R = this.tinta, tt = TINTA[reg], QR = CEU_DE[reg], kr = 1 - Math.exp(-dt * 0.8), dentro = 1 - suave(95, 150, foco.z); R.v += (tt[0] - R.v) * kr; R.k += (tt[2] - R.k) * kr; R.c.lerp(cor.setHex(tt[1]), kr); const t = (this.u.t.value = this.t), k = 1 - Math.exp(-dt * 0.55), P = this.pal, H = cave && !this.nomePal?.startsWith(reg) ? CEUS[reg] : this.alvoPal, noturno = p.fase === 'noite', w = QR ? QR.peso * (noturno ? 0.55 : 1) : 0, luaH = noturno ? 0.75 : p.fase === 'preparo' ? 0.15 : 0, U = this.u;
+    U.lua.value += ((QR ? luaH + (QR.lua - luaH) * w : cave ? 0 : luaH) - U.lua.value) * k; U.olhos.value += (((QR?.olhos ?? 0) * (noturno ? 1.2 : 1)) - U.olhos.value) * k; { const s = LUGAR.sorvo, a = s.x - foco.x, b = s.z - foco.z, d = Math.hypot(a, b) || 1; U.buraco.value = cave ? 0 : 1 - suave(420, 980, d); if (d > 60) U.buraD.value.set(a / d, b / d); } U.cum.value += ((QR?.cum ?? (cave ? 0 : 0.6)) - U.cum.value) * k; const kc = w ? 1 - Math.exp(-dt * 0.9) : k, A = H;
     for (const c of ['alto', 'baixo', 'luz', 'nev']) { cor.setHex(A[c]); if (w) cor.lerp(v3c.setHex(QR[c]), w); P[c].lerp(cor, kc); } for (const c of ['forca', 'amb', 'chuva', 'veu', 'astro']) { const a = w && QR[c] !== undefined ? A[c] + (QR[c] - A[c]) * w : A[c]; P[c] += (a - P[c]) * kc; } P.dir.lerp(v3.set(...A.dir), k); P.foco.lerp(v3.set(...A.foco), k); this.clima.passo(dt, cam, foco, p, P, reg); if (QR?.dir && !cave) { (this.rumoR ??= new T.Vector3()).copy(P.dir); this.kR = Math.min(1, (this.kR ?? 0) + dt * 0.7); P.dir.lerp(v3.set(...QR.dir).normalize(), this.kR).normalize(); P.foco.copy(P.dir).multiplyScalar(21); } else this.kR = 0; TEMPO.value = t; this.u.sol.value.copy(P.dir); this.u.luzc.value.copy(P.luz); this.u.astro.value = P.astro; CONTRALUZ.value.copy(P.baixo).multiplyScalar(0.35 + 0.35 * P.astro);
     this.u.alto.value.copy(P.alto); this.u.baixo.value.copy(P.baixo); this.nevoa.copy(P.nev).lerp(v3c.copy(R.c).multiplyScalar(0.25 + 0.75 * Math.min(1, P.amb * P.forca / 3.2)), R.k); this.u.nev.value.copy(this.nevoa); this.escuro = cave ? 1 : prende(1.55 - P.amb * 0.35 - P.forca * 0.42 + 0.45, 0, 1); JANELA.value = 0.12 + 1.5 * this.escuro; this.u.olho.value.copy(cam.position); this.ceu.position.copy(cam.position);
     this.u.dens.value += ((p.densidade ?? 0.6) - this.u.dens.value) * k; this.s.fog.color.copy(this.nevoa); this.#ar(cave, p.fase === 'dia', P.veu + R.v, dentro); this.camadas[0].parent.visible = !fora && foco.z < 170; this.agua.position.x = foco.x; this.agua.position.z = foco.z;
@@ -284,7 +301,7 @@ export class Cena {
   /** Em que se pisa aqui: é o que escolhe o som e o pó dos passos. */
   piso(p, alto = false) {
     if (alto) return 'madeira'; const r = this.reg; if (r === 'escola' || r === 'coro') return 'lama'; if (r === 'cripta') return 'pedra'; { const s = sitio(p.x, p.z); if (s && (p.z - s.z < 4 || p.y > alt(p.x, p.z) + 0.35)) return 'pedra'; } const h = alt(p.x, p.z); if (p.y > h + 0.35) return r === 'lagoa' || r === 'costa' ? 'madeira' : 'pedra'; if (r === 'portagem' || (p.z > 0 && p.z < 80 && Math.abs(p.x) < 5)) return 'pedra';
-    if (r === 'neve') return 'neve'; if (r === 'brasa' || r === 'cinza') return 'cinza'; if (r === 'paul' || r === 'lagoa') return h < 0.5 ? 'lama' : 'erva'; return aEstrada(p.x, p.z) < 2.6 ? 'terra' : 'erva';
+    if (r === 'neve' || r === 'geada') return 'neve'; if (r === 'brasa' || r === 'cinza' || r === 'ossario' || r === 'olhos') return 'cinza'; if (r === 'paul' || r === 'lagoa') return h < 0.5 ? 'lama' : 'erva'; return aEstrada(p.x, p.z) < 2.6 ? 'terra' : 'erva';
   }
   /** Debaixo da terra só fica o que é de lá: o céu, a água, a terra e a cidade saem de cena. */
   /** Esconde também o que o mundo lá de fora tenha erguido entretanto. */

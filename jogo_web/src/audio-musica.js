@@ -18,7 +18,7 @@ const MODOS = {
   senhor: { bpm: 126, ac: [[0, 7, 15], [1, 8, 13], [-4, 8, 12], [-5, 7, 13], [0, 7, 12], [6, 13, 18], [1, 8, 13], [-1, 6, 11]], cordas: 0.6, baixo: 1, tambor: 1.15, coro: 1 },
 };
 const ESCALA = [0, 2, 3, 5, 7, 8, 10], grau = (g) => ESCALA[((g % 7) + 7) % 7] + 12 * Math.floor(g / 7);
-const REGIAO = { portagem: 'cidade', neve: 'frio', serra: 'frio', brasa: 'ardida', lancas: 'ardida', breu: 'escuro', lumes: 'escuro', reis: 'escuro', paul: 'escuro', cripta: 'cripta', escola: 'escola', coro: 'coro', marca: 'frio' };
+const REGIAO = { portagem: 'cidade', neve: 'frio', serra: 'frio', brasa: 'ardida', lancas: 'ardida', breu: 'escuro', lumes: 'escuro', reis: 'escuro', paul: 'escuro', cripta: 'cripta', escola: 'escola', coro: 'coro', marca: 'frio', olhos: 'escuro', sorvedouro: 'escuro', prumo: 'escuro', bruma: 'frio', geada: 'frio', pontes: 'frio', laminas: 'ardida', ossario: 'ardida', penedia: 'ardida' };
 /** Motivos do alaúde: graus e durações em colcheias. Repetem-se com pequenas mudanças, para o ouvido os reconhecer. */
 const MOTIVOS = [[[0, 2], [2, 1], [3, 1], [4, 4]], [[4, 1], [3, 1], [2, 2], [0, 4]], [[7, 3], [6, 1], [4, 2], [3, 2]], [[2, 1], [4, 1], [5, 2], [4, 1], [2, 1], [1, 2]], [[0, 1], [4, 1], [7, 2], [6, 2], [4, 2]]], DANCA = [[[0, 1], [2, 1], [4, 1], [5, 1], [4, 2], [2, 2]], [[7, 1], [6, 1], [4, 1], [2, 1], [3, 2], [4, 2]], [[4, 2], [5, 1], [4, 1], [2, 1], [1, 1], [0, 2]]];
 

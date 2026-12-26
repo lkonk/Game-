@@ -125,5 +125,9 @@ export class Cidade {
       p.m.visible = d < l; if (p.dela.length) p.dela.forEach((m, i) => { m.visible = p.m.visible && (d < 45) === !i; }); if (p.gira && p.m.visible) p.m.rotation.z = (p.ang = (p.ang ?? 0) + p.gira * dt); }
     if (prox && (this.vez % 5 === 0 || this.pressa > 0)) this.#ergue(prox); if (this.pressa > 0) this.pressa--;
   }
+  /** Atrás do pano: ergue já o que rodeia um ponto, até gastar `ms`. */
+  apressa(x, z, ms) { const t0 = performance.now(), d = (p) => Math.hypot(p.x - x, p.z - z) - p.raio; for (const p of this.malhas.filter((q) => !q.m && d(q) <= Math.min(180, q.longe * this.k)).sort((a, b) => d(a) - d(b))) { this.#ergue(p); if (performance.now() - t0 > ms) break; } }
+  /** Já está de pé tudo o que se vê a menos de `r` metros? */
+  pronta(x, z, r = 180) { return this.malhas.every((p) => p.m || Math.hypot(p.x - x, p.z - z) - p.raio > Math.min(r, p.longe * this.k)); }
   qualidade(n) { this.k = [0.7, 0.9, 1.1, 1.3][n + 1]; }
 }

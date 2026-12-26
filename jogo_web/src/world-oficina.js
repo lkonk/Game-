@@ -1,6 +1,6 @@
 // world-oficina.js — bancada: pintar, fundir e moldar geometrias, materiais com grão e o construtor de obras de pedra e madeira.
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const cor = new T.Color();
 /** Pinta uma geometria com uma cor por vértice e devolve-a pronta a fundir. */
@@ -12,6 +12,8 @@ export function pinta(g, c, jeito = 0) {
 export const caixa = (w, h, d, x, y, z, c, rz = 0, ry = 0, rx = 0) => pinta(new T.BoxGeometry(w, h, d).rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z), c, 0.03);
 export const tubo = (r1, r0, h, x, y, z, c, l = 7) => pinta(new T.CylinderGeometry(r1, r0, h, l).translate(x, y, z), c, 0.03);
 export const funde = (l) => mergeGeometries(l);
+/** Junta os vértices iguais de uma geometria solta, para que `molda` lhe dê normais curvas. */
+export const solda = (g) => { g.deleteAttribute('normal'); g.deleteAttribute('uv'); return mergeVertices(g, 1e-4); };
 /** Como `pinta`, mas guarda as normais curvas e escurece para baixo: é o que dá volume às figuras e à folhagem. */
 export function macio(g, c, fundo = 0.18) {
   if (!g.attributes.normal) g.computeVertexNormals(); g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); g.computeBoundingBox(); const b = g.boundingBox, p = g.attributes.position, h = Math.max(1e-3, b.max.y - b.min.y), a = new Float32Array(p.count * 3); cor.set(c);
@@ -147,7 +149,7 @@ export const MATE = materia();
 /** Cor das janelas à noite (0 apagadas) e quantos sinos já tocam na Sé. */
 export const JANELA = { value: 0 }, SINOS = { value: 0 };
 /** Material das construções. O atributo `pad` escolhe o padrão, com `uv` em metros:
- *  0 liso, 1 silharia, 2 taipa, 3 telha, 4 tábua, 5 janela com luz, 6 vitral, 7 madeira queimada, 8 brasa viva, 9 gelo, 10 chapéu que brilha, 11 metal, 12 runa acesa, 13 pedra com neve. */
+ *  0 liso, 1 silharia, 2 taipa, 3 telha, 4 tábua, 5 janela com luz, 6 vitral, 7 madeira queimada, 8 brasa viva, 9 gelo, 10 chapéu que brilha, 11 metal, 12 runa acesa, 13 pedra com neve, 14 água funda, 15 rocha viva, 16 pedra talhada. */
 export function materiaObra() {
   const m = new T.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
@@ -167,10 +169,12 @@ export function materiaObra() {
       else if(P==9){float e=rd(vG.xz*2.+vG.y*2.),k=abs(rd(vG.xy*1.7+vG.z)-.5);c=mix(vec3(.2,.36,.46),vec3(.62,.78,.86),e)*(.7+.4*gx);c+=.35*smoothstep(.04,.0,k);brasa=vec3(.05,.14,.2)*(.5+e);}
       else if(P==10){float e=rd(vM*4.),k=smoothstep(.62,.74,rd(vM*2.3+3.));c*=.55+.6*gx;brasa=diffuseColor.rgb*(.16+1.7*k)*(.75+.25*sin(tv*1.3+vG.x*.7+vG.z*.4))*(.7+.4*e);}
       else if(P==11){c*=.5+.6*gx;c=mix(c,vec3(.16,.07,.035),smoothstep(.55,.85,gm+.3*gx)*.8);}
-      else if(P==12){vec2 g=vM/vec2(.42,.55);vec2 q=floor(g),f=fract(g)-.5;float t=h2(q),l=min(abs(f.x+(t-.5)*.3),min(abs(f.x*.6+f.y*(t>.5?1.:-1.)*.7),abs(f.y-(t-.5)*.5)));float r=smoothstep(.06,.02,l)*step(abs(f.x),.34)*step(abs(f.y),.38);c*=.6+.5*gx;brasa=vec3(.25,.95,.85)*r*(.55+.45*sin(tv*1.1+t*6.));}
+      else if(P==12){vec2 g=vM/vec2(.42,.55);vec2 q=floor(g),f=fract(g)-.5;float t=h2(q),l=min(abs(f.x+(t-.5)*.3),min(abs(f.x*.6+f.y*(t>.5?1.:-1.)*.7),abs(f.y-(t-.5)*.5)));float r=smoothstep(.06,.02,l)*step(abs(f.x),.34)*step(abs(f.y),.38)*step(.42,h2(q+19.));c*=.6+.5*gx;brasa=vec3(.25,.95,.85)*r*(.55+.45*sin(tv*1.1+t*6.));}
       else if(P==13){c*=(.68+.36*h2(floor(vM/vec2(.84,.4))))*(.78+.38*gx);c=mix(c,vec3(.62,.68,.74),smoothstep(.35,.7,gm+.35*gx+.4*max(vN.y,0.)));}
+      else if(P==14){vec2 p=vG.xz;float a=rd(p*.8+vec2(tv*.3,tv*.13)),b=rd(p*2.1-vec2(tv*.22,tv*.34)),e=smoothstep(.5,.62,a*.6+b*.45);c=mix(c*.34,c*.8,e*.6);brasa=c*.12+vec3(.32,.42,.46)*smoothstep(.6,.72,a*.55+b*.5)*.22;}
+      else if(P==15||P==16){float k=P==15?1.:.45;vec2 p=vG.xz+vG.y*vec2(.37,.61);float g1=rd(p*.23),g2=rd(p*.9+4.),g3=rd(p*3.7),es=rd(vec2(vG.y*1.15+g2*1.7,g1*3.)),fe=abs(rd(p*.62+vec2(0.,vG.y*.3))-.5),fi=abs(rd(p*1.9+9.)-.5);c*=.5+.42*g2+.3*(g3-.5)+k*.34*(es-.5);c*=1.-k*.55*smoothstep(.035,.0,fe)-nit*.4*k*smoothstep(.03,.0,fi);if(P==16)c*=1.-.35*smoothstep(.55,.9,rd(vec2((vG.x+vG.z)*1.7,vG.y*.12)));float mu=smoothstep(.35,.85,vN.y+.55*(g1-.5)+.3*(g2-.5));c=mix(c,vec3(.05,.066,.03)*(.7+.7*g3),mu*(P==15?.62:.4)*step(diffuseColor.r,diffuseColor.g*1.35));}
       else c*=.72+.4*gx;
-      c*=1.-.28*molha*step(-.5,vG.y);altF=dot(c,vec3(.33))/max(.02,dot(diffuseColor.rgb,vec3(.33)));altK=(P==5||P==6||P==8||P==10||P==12)?0.:.05*nit;brilhaF=P==11?.5*gx:P==1||P==3?.07*gx:P==9?.6:.0;diffuseColor.rgb=c; }`).replace('#include <opaque_fragment>', 'outgoingLight+=brasa;\n#include <opaque_fragment>'); comAr(s);
+      c*=1.-.28*molha*step(-.5,vG.y);altF=dot(c,vec3(.33))/max(.02,dot(diffuseColor.rgb,vec3(.33)));altK=(P==5||P==6||P==8||P==10||P==12||P==14)?0.:.05*nit;brilhaF=P==11?.5*gx:P==1||P==3?.07*gx:P==9||P==14?.6:.0;diffuseColor.rgb=c; }`).replace('#include <opaque_fragment>', 'outgoingLight+=brasa;\n#include <opaque_fragment>'); comAr(s);
   }; m.customProgramCacheKey = () => 'obra'; return m;
 }
 

@@ -1,7 +1,9 @@
 // quest-acasos.js — o que acontece sem aviso no mundo: estrelas que caem, fendas, invasores, fogos-fátuos e ecos; e as folhas do Livro Afogado.
 import * as T from 'three';
 import { escolhe, longe, mistura, prende, sorte } from './core.js';
-import { CAVE, LUGARES, alt, regiao } from './core-mapa.js';
+import { CAVE, alt, regiao, naCave } from './core-mapa.js';
+import { TODOS } from './core-longe.js';
+import { RONDA_LONGE } from './quest-longe.js';
 import { Figura, GENTE } from './entities.js';
 import { FUNDOS } from './world-fundos.js';
 import { CADERNOS, ECOS, FOLHAS, INVASORES } from './quest-livro.js';
@@ -34,7 +36,7 @@ export class Acasos {
   // ---------- Sorteio ----------
   /** Um sítio plano à frente de quem joga, fora de estradas de senhores e na mesma terra. */
   #sitio(d0, d1, de = this.j.heroi.p, abre = 1.1) {
-    const h = this.j.heroi, r = regiao(h.p.x, h.p.z), sol = this.j.cena.sol; for (let i = 0; i < 40; i++) { const a = h.rumo + sorte(-abre, abre) * (1 + i / 20), d = sorte(d0, d1), q = { x: de.x + Math.sin(a) * d, z: de.z + Math.cos(a) * d, raio: 1.4 }; q.y = alt(q.x, q.z); if (q.y < 0.12 || q.x > 1000 || regiao(q.x, q.z) !== r || Math.hypot(q.x, q.z) < 105) continue; if ([[2, 0], [-2, 0], [0, 2], [0, -2]].some(([x, z]) => Math.abs(alt(q.x + x, q.z + z) - q.y) > 1.3)) continue; if (LUGARES.some((l) => Math.hypot(l.x - q.x, l.z - q.z) < l.r * 0.8)) continue; const { x, z } = q; sol.afasta(q); if (Math.hypot(q.x - x, q.z - z) > 0.05) continue; return { x, y: q.y, z, reg: r }; } return null;
+    const h = this.j.heroi, r = regiao(h.p.x, h.p.z), sol = this.j.cena.sol; for (let i = 0; i < 40; i++) { const a = h.rumo + sorte(-abre, abre) * (1 + i / 20), d = sorte(d0, d1), q = { x: de.x + Math.sin(a) * d, z: de.z + Math.cos(a) * d, raio: 1.4 }; q.y = alt(q.x, q.z); if (q.y < 0.12 || naCave(q.x) || regiao(q.x, q.z) !== r || Math.hypot(q.x, q.z) < 105) continue; if ([[2, 0], [-2, 0], [0, 2], [0, -2]].some(([x, z]) => Math.abs(alt(q.x + x, q.z + z) - q.y) > 1.3)) continue; if (TODOS.some((l) => Math.hypot(l.x - q.x, l.z - q.z) < l.r * 0.8)) continue; const { x, z } = q; sol.afasta(q); if (Math.hypot(q.x - x, q.z - z) > 0.05) continue; return { x, y: q.y, z, reg: r }; } return null;
   }
   /** `k` serve aos testes e ao ensaio. */
   comeca(k = null) {
@@ -48,7 +50,7 @@ export class Acasos {
   #nasce(t, p, o = {}) { const j = this.j, a = sorte(0, 6.28), d = o.perto ?? sorte(1.2, 2.6), b = j.bestas.nasce(t, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, o.sobe ?? false, { id: 'acaso', x: p.x, z: p.z, r: 5, nv: this.nv + (o.mais ?? 0), elite: o.elite ?? null }); if (b) { b.zanga = 40; this.e.b.push(b); } return b; }
   get nv() { const P = this.j.p; return 1 + (P.rpg.nivel - 1) * 0.4 + P.noite * 0.25; }
   get #vivas() { return this.e.b.some((b) => b.hp > 0); }
-  #gente(reg) { return FUNDOS[reg]?.gente ?? ['afogado', 'enforcado', 'rastejo', 'lobo']; }
+  #gente(reg) { return FUNDOS[reg]?.gente ?? RONDA_LONGE[reg] ?? ['afogado', 'enforcado', 'rastejo', 'lobo']; }
   #fim(ok, texto) { const j = this.j, e = this.e; if (!e) return; if (ok) { this.A.feitos[e.k] = (this.A.feitos[e.k] ?? 0) + 1; j.saque.xp(XP.evento * (1.4 + j.p.noite * 0.3)); j.saque.conta('evento'); j.diz('acasoFim', { k: e.k, p: e.p }); } if (texto) j.vigilia.avisa(texto, !ok); this.#arruma(); this.A.prox = sorte(80, 165); }
   #arruma() { const e = this.e; if (e) { const B = this.j.bestas; for (let i = B.l.length - 1; i >= 0; i--) if (e.b.includes(B.l[i])) B.tira(i); if (e.b.includes(this.j.ermo?.chefe)) this.j.ermo.chefe = null; } this.e = null; this.fala = null; this.fenda.visible = this.astro.visible = false; this.uF.k.value = 0; for (const k in this.figs) for (const f of this.figs[k]) f.no.visible = false; }
   limpa() { this.#arruma(); }

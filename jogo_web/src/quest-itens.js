@@ -1,4 +1,6 @@
 // quest-itens.js — armas, armaduras e amuletos em números: tipos, raridades, sorteio, atributos da Sentinela, experiência e encomendas.
+import { BIOMAS } from './core-longe.js';
+import { VETERANOS_LONGE, PERIGO_LONGE } from './quest-longe.js';
 import { N, escolhe, prende } from './core.js';
 import { TALENTOS } from './quest-talentos.js';
 
@@ -41,7 +43,7 @@ export const SACO = 20, REFORCO = 5;
 
 /** Dureza de cada terra, pela ordem das cidades. As que não estão aqui valem 0, como a Portagem. */
 const ETAPA = { neve: 1, lumes: 1, roxo: 1, papoila: 2, reis: 2, azul: 3, brasa: 3, lua: 4, outono: 5 };
-export const etapaDe = (terra) => ETAPA[terra] ?? 0;
+export const etapaDe = (terra) => ETAPA[terra] ?? (BIOMAS[terra] ? Math.max(1, BIOMAS[terra].perigo - 2) : 0);
 export const ORIGEM = ['da Portagem', 'dos Cumes Brancos', 'de Rubral', 'de Vidral', 'de Altalua', 'de Carvalhosa'];
 /** Quantas terras uma arma ou armadura está atrás do sítio onde se luta, e quanto perde por isso: 12 % por terra, 45 % no máximo. */
 export const atraso = (R, i) => (!i || TIPOS[i.t].s === 'amuleto' ? 0 : Math.max(0, (R.etapa ?? 0) - (i.o ?? 0)));
@@ -109,6 +111,6 @@ export const ENCOMENDAS = {
 /** Bestas com nome: a mais forte de cada lugar sem senhor. */
 export const VETERANOS = { cruz: 'O Enforcado Velho', moinho: 'O Moleiro Afogado', areal: 'O Pai de Areal', valas: 'O Coveiro', carvao: 'O Carvoeiro Negro', lancas: 'O Alferes', dentes: 'O Rei da Corda', nau: 'O Contramestre', ermida: 'O Ermitão de Quatro Patas',
   estalagem: 'O Estalajadeiro', farol: 'O Faroleiro', lumes: 'A Colhedora', mina: 'O Capataz', colosso: 'O Último Canteiro', corvos: 'O Dono dos Corvos', aldeia: 'O Regedor Afogado', gigante: 'O Roedor de Ossos', brasal: 'O Vidreiro',
-  urzes: 'A Loba das Urzes', covil: 'A Ninhada Velha', corrente: 'O Mestre das Correntes', legiao: 'O Porta-Estandarte', cerco: 'O Sapador', cabana: 'A Sombra do Mago', nome: 'O Sem-Nome', velas: 'O Lobo Moleiro', estrela: 'A Guarda da Estrela', lobos: 'O Pai da Alcateia', folhas: 'O Primeiro Folheado', escada: 'O Penitente de Pedra' };
+  urzes: 'A Loba das Urzes', covil: 'A Ninhada Velha', corrente: 'O Mestre das Correntes', legiao: 'O Porta-Estandarte', cerco: 'O Sapador', cabana: 'A Sombra do Mago', nome: 'O Sem-Nome', velas: 'O Lobo Moleiro', estrela: 'A Guarda da Estrela', lobos: 'O Pai da Alcateia', folhas: 'O Primeiro Folheado', escada: 'O Penitente de Pedra', ...VETERANOS_LONGE };
 /** Perigo de cada lugar, de 1 a 7. */
-export const PERIGO = { cruz: 1, moinho: 1, ermida: 1, valas: 1, areal: 2, carvao: 2, nau: 2, dentes: 3, lancas: 3, breu: 3, abadia: 3, torre: 4, estalagem: 2, farol: 2, lumes: 3, aldeia: 3, mina: 3, corvos: 4, colosso: 4, gigante: 4, brasal: 4, convento: 5, fornalha: 5, reis: 5, urzes: 4, corrente: 5, covil: 5, castelo: 6, legiao: 5, cerco: 5, arco: 6, cabana: 5, nome: 6, espelho: 6, lobos: 6, velas: 6, estrela: 7, folhas: 6, escada: 7, carvalho: 7 };
+export const PERIGO = { cruz: 1, moinho: 1, ermida: 1, valas: 1, areal: 2, carvao: 2, nau: 2, dentes: 3, lancas: 3, breu: 3, abadia: 3, torre: 4, estalagem: 2, farol: 2, lumes: 3, aldeia: 3, mina: 3, corvos: 4, colosso: 4, gigante: 4, brasal: 4, convento: 5, fornalha: 5, reis: 5, urzes: 4, corrente: 5, covil: 5, castelo: 6, legiao: 5, cerco: 5, arco: 6, cabana: 5, nome: 6, espelho: 6, lobos: 6, velas: 6, estrela: 7, folhas: 6, escada: 7, carvalho: 7, ...PERIGO_LONGE };

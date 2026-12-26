@@ -34,7 +34,7 @@ export class Companhia {
   #poe(c, i, h) { const s = Math.sin(h.rumo), q = Math.cos(h.rumo), [x, z] = VAGA[i % 2]; c.p = { x: h.p.x + q * x + s * z, y: h.p.y, z: h.p.z - s * x + q * z, raio: 0.36 }; this.j.cena.sol.afasta(c.p); c.p.y = this.j.cena.sol.chao({ ...c.p, y: h.p.y + 0.5 }); c.f.rumo = null; c.r = h.rumo; c.v = 0; }
   /** Quem está de pé mais perto de uma besta. */
   perto(p, r) { let q = null; for (const k of this.J?.ativos ?? []) { const c = this.l[k]; if (!c?.p || c.est === 'caido' || c.longe) continue; const d = longe(c.p, p) - (k === 'bastiao' ? 1.6 : 0); if (d < r && Math.abs(c.p.y - p.y) < 2) { r = d; q = c; } } return q; }
-  sofre(c, n, o) { if (c.est === 'caido') return; c.hp -= (n * 0.55) / AMIGOS[c.k].hp; const d = Math.max(0.2, longe(c.p, o)); c.f.tranco?.((c.p.x - o.x) / d, (c.p.z - o.z) / d, 4); c.f.brilho = 1; this.j.diz('soldadoFerido', { p: c.p }); if (c.hp <= 0) { c.est = 'caido'; c.k0 = 0; c.a = 0; this.j.diz('soldadoCai', { p: c.p }); this.j.vigilia.avisa(`${AMIGOS[c.k].nome} caiu. Levanta-se daqui a pouco.`, true); } }
+  sofre(c, n, o) { if (c.est === 'caido') return; c.hp -= (n * 0.55 * this.j.artes.guarda(c)) / AMIGOS[c.k].hp; const d = Math.max(0.2, longe(c.p, o)); c.f.tranco?.((c.p.x - o.x) / d, (c.p.z - o.z) / d, 4); c.f.brilho = 1; this.j.diz('soldadoFerido', { p: c.p }); if (c.hp <= 0) { c.est = 'caido'; c.k0 = 0; c.a = 0; this.j.diz('soldadoCai', { p: c.p }); this.j.vigilia.avisa(`${AMIGOS[c.k].nome} caiu. Levanta-se daqui a pouco.`, true); } }
 
   passo(dt) {
     const j = this.j, J = this.J, h = j.heroi; if (!J || j.p.fase === 'menu') return; J.ativos.forEach((k, i) => {

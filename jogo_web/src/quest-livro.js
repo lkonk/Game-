@@ -45,3 +45,35 @@ export const ECOS = {
 };
 /** Quem veio de um ano que já passou para tirar a prova. */
 export const INVASORES = ['Sentinela de Outro Ano', 'A Vigia que Não Voltou', 'Quem Apagou o Quarto Fogo', 'O Último da Lista'];
+
+/** O códice: três camadas da mesma história. `v(P, j)` diz se a página já se pode ler; `como`, o que falta quando não. */
+const viu = (id) => (P) => !!P.ermo?.vistos[id], acende = (n) => (P) => Object.keys(P.ermo?.acesos ?? {}).length >= n;
+export const CODICE = [
+  { nome: 'Crónicas dos Reis', sub: 'Juramentos antigos, pontes e gigantes de pedra.', cor: '#c79a4a', p: [
+    { t: 'O juramento da água', v: () => true, x: 'Antes de haver Portagem havia um rio que não deixava passar ninguém. Sete reis juraram-lhe os filhos em troca de uma calçada. O rio aceitou, e desde então conta quem atravessa.' },
+    { t: 'Os dois da ponte', v: viu('guardioes'), como: 'Chega aos Guardiões da Ponte', x: 'Eram irmãos e guardavam margens rivais. No dia da paz ninguém lhes disse que já podiam baixar as armas. Quem cruza entre eles ainda sente dois juízos no pescoço.' },
+    { t: 'A Prometida', v: viu('prometida'), como: 'Chega à Prometida da Ponte', x: 'Esperou o rei no meio do vão para que nenhum dos reinos a pudesse chamar sua. Quando a pedra lhe subiu aos joelhos, mandou só acender mais uma vela.' },
+    { t: 'As três espadas', v: viu('espadas'), como: 'Chega ao Vale das Três Espadas', x: 'Não foram feitas para mãos. Caíram do céu na noite em que os reis faltaram à palavra, uma por cada mentira. A terra fechou-se à volta delas como carne à volta de um espinho.' },
+    { t: 'O que os ossos seguram', v: viu('ossada'), como: 'Chega à Ossada-Oásis', x: 'O Leviatã secou à procura do mar que os reis lhe roubaram para fazer campos. A água que ainda pinga das costelas é a única que o deserto não lhe conseguiu tirar.' },
+    { t: 'O rei que se deitou', v: viu('deitado'), como: 'Chega ao Rei Deitado', x: 'Foi o sétimo. Pediu uma noite de descanso antes de cumprir a sua parte. A noite ainda não acabou.' },
+    { t: 'A que verte', v: viu('vertedora'), como: 'Chega à Vertedora', x: 'Dizem que a taça tem fundo e que falta pouco. Os escribas da Portagem calculam esse pouco em mil anos, todos os anos.' },
+    { t: 'Cinco cidades, uma dívida', v: (P) => (P.marca?.feitas?.length ?? 0) > 0, como: 'Salva a primeira das cinco cidades', x: 'Penhalta, Rubral, Vidral, Altalua e Carvalhosa ergueram-se com pedra tirada da calçada. Por isso as marés as conhecem pelo nome.' },
+  ] },
+  { nome: 'O Selo das Fogueiras', sub: 'Sete noites, três badalos e o que volta.', cor: '#e0692e', p: [
+    { t: 'Porque se acende', v: () => true, x: 'Uma fogueira não afasta os mortos. Diz-lhes que alguém ainda está a contar. É por isso que param à beira da luz, como quem espera ouvir o próprio nome.' },
+    { t: 'O fio entre dois lumes', v: acende(2), como: 'Acende duas fogueiras', x: 'Quem se senta a uma fogueira pode levantar-se noutra. O corpo não anda: é a noite que se dobra. Convém não olhar para a dobra.' },
+    { t: 'Sete noites', v: (P) => P.noite >= 1, como: 'Passa a primeira noite', x: 'Uma por cada rei. A maré sobe na conta deles, não na nossa. Na sétima vem cobrar em pessoa.' },
+    { t: 'Os três badalos', v: (P) => (P.ermo?.sinos?.length ?? 0) + (P.ermo?.badalos?.length ?? 0) > 0, como: 'Acha um badalo da Sé', x: 'O sino da Sé foi calado para que os afogados não achassem o caminho. Também nós deixámos de achar o nosso. Três badalos, três toques: vem, fica, vai.' },
+    { t: 'Ressonância', v: (P, j) => j.artes.sabidos.length > 0 && !j.isTrainingArea, como: 'Desperta a primeira arte', x: 'Cada terra guarda o som do que lá foi quebrado. Uma arte lançada em casa ouve esse som e responde mais alto, mais depressa.' },
+    { t: 'O ciclo da Geada', v: (P) => !!P.artes?.sabe.inverno, como: 'Cumpre o ciclo da Geada', x: 'As muralhas do norte nunca foram tomadas. Foram esquecidas, que demora mais. Acender-lhes os fogos foi dizer: rendida está a neve, não vós.' },
+  ] },
+  { nome: 'Artes & Encantos', sub: 'O que a escola ensina e o que ela cala.', cor: '#7fa6ff', p: [
+    { t: 'As três disciplinas', v: () => true, x: 'Gravidade, barreira e transmutação. A Casa do Fundo ensinava-as por esta ordem: primeiro saber cair, depois saber parar, e só no fim saber mudar.' },
+    { t: 'Do feitiço', v: (P) => Object.keys(P.jornada?.sabe ?? {}).length > 0, como: 'Aprende o primeiro feitiço', x: 'Um feitiço é uma frase que o mundo já conhecia. O aluno não a inventa: lembra-lha, com boa pronúncia e a mão firme.' },
+    { t: 'Do dom', v: (P) => Object.keys(P.dons?.sabe ?? {}).length > 0, como: 'Bebe de uma fonte escondida', x: 'Um dom não se estuda. Bebe-se. Por isso custa Fulgor: a fonte empresta, e cobra em coragem.' },
+    { t: 'Da gravidade', v: (P) => ['singular', 'gravidade', 'galope'].some((k) => P.artes?.sabe[k]), como: 'Desperta a Singularidade, a Gravidade Invertida ou o Salto', x: 'Caderno rasgado: "O peso é um hábito. Pede-se licença ao chão e ele, por distração, deixa. O perigo é o chão reparar."' },
+    { t: 'Da barreira', v: (P) => ['aegis', 'inverno', 'sentenca', 'elo'].some((k) => P.artes?.sabe[k]), como: 'Desperta uma arte de barreira', x: 'Nota da mestra: "Toda a muralha é uma promessa. Deixai sempre passar quem prometestes proteger, ou será só uma cela com boa vista."' },
+    { t: 'Da transmutação', v: (P) => ['calice', 'leviata'].some((k) => P.artes?.sabe[k]), como: 'Desperta o Cálice ou o Leviatã', x: 'Osso em abrigo, água em fôlego. "Nada se cria", escreveu um aluno na margem, "mas quase tudo aceita ser outra coisa se lhe pedirem com jeito."' },
+    { t: 'O que o céu vê', v: viu('milolhos'), como: 'Chega à Torre dos Mil Olhos', x: 'O último caderno está em branco, exceto uma linha: "Não foi o céu que abriu os olhos. Fomos nós que deixámos de fechar os nossos."' },
+  ] },
+];

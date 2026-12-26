@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-26, Build 9: combate com aprumo, dons por região, masmorras secretas, acasos, tempo vivo, som por matéria e interface nova; depois dela, mais cinco cidades a defender em sequência no mapa, cada uma com a sua escola, e equipamento por terra. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 9: combate com aprumo, dons por região, masmorras secretas, acasos, tempo vivo, som por matéria e interface nova; depois dela, mais cinco cidades a defender em sequência no mapa, cada uma com a sua escola, e equipamento por terra; por fim o mundo de 6 × 6 km com 33 lugares novos e dez artes. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -9,11 +9,11 @@ Esta versão usa dois vídeos indicados pelo William só como referência de ní
 Abrir `http://localhost:8000`. Sem build nem backend. O Three.js 0.180.0 vem do CDN jsDelivr.
 
 ## O jogo
-Mundo aberto de cerca de 2 × 2 km em volta da Portagem, uma cidade murada à beira de um paul, com serras, gargantas e estradas em vala. São sete dias e sete noites. O objetivo é chegar à última manhã com 24 pessoas; devolver os três badalos da Sé dá o melhor final.
+Mundo aberto de 6 × 6 km em volta da Portagem, uma cidade murada à beira de um paul, com serras, gargantas e estradas em vala. São sete dias e sete noites. O objetivo é chegar à última manhã com 24 pessoas; devolver os três badalos da Sé dá o melhor final.
 
 0. **Sentinela:** Brites (recupera o fôlego depressa; Varrimento), Fernão (bate mais forte, é lento; Abalo), Mécia (corre mais, é frágil; Estocada) e Frei Gaspar (a lanterna trava os afogados, leva mais turfa; Clarão).
 1. **Guia do primeiro dia:** dez passos no terreiro, com o estafermo. O relógio espera até 210 s. Pode saltar-se, e desliga-se nas definições.
-2. **Dia (480 s):** explorar a pé ou a cavalo. 40 lugares com guardas, arcas, ferro, ervas e gente perdida.
+2. **Dia (480 s):** explorar a pé ou a cavalo. 73 lugares com guardas, arcas, ferro, ervas e gente perdida.
 3. **Estrada:** cinco a sete acontecimentos por dia, em sítios novos: carroça atacada, mercador, duelo com o Cavaleiro sem Senhor, altar com bênçãos, terra remexida, procissão dos mortos e alguém ferido.
 4. **Fogueiras de vigia:** acendem-se com turfa. Mostram o mapa à volta, são o sítio onde se acorda depois de cair e permitem viajar.
 5. **Cripta da Sé:** três andares sorteados a cada descida, uma vez por dia, com o relógio parado. Velas para abrir a descida, espigões, arcas e o Bispo Emparedado.
@@ -289,6 +289,20 @@ Pedido: uma arma fixa e um jogo próprio por personagem, o cavaleiro preso à se
 | topo | Adreno 750 e 830, Immortalis, Xclipse 940 | média nítida, 60 quadros, pode subir à alta |
 
 - **Verificado** (Chromium, sem telemóvel): desvio da anca à sela 0,000 m parado, a trote, a galope, em curva, a golpear, a saltar e a empinar; golpes, carregado, esquiva e aparo dos quatro heróis; 300 saques por herói; partida antiga convertida; 23 placas; ecrãs de 30 a 144 Hz; recuperação depois de uma queda; menu em nove tamanhos; zero erros. **Por verificar:** em Androids verdadeiros, o equilíbrio entre os quatro heróis com pessoas, e o passageiro na garupa.
+
+## Mundo de 6 × 6 km e dez artes (26/12, 17:31)
+Pedido do William: "Especificação Mestre Completa", numa só entrega. As 33 imagens de lugares são só referência livre.
+
+- **Mundo:** os 2 km do meio não mudaram; à volta há 13 terras novas (`core-longe.js`) e 33 lugares, LOC_041 a LOC_073, em quatro camadas (`world-longe.js`). De longe são silhuetas; o detalhe entra por setores ao chegar. `jogo.artes.catalogo()` devolve cada lugar com todos os campos pedidos. O que é da partida (`p.ermo`, `p.artes`) está separado do que é geometria.
+- **Sítios fechados:** criptas, masmorras, escola e coro passaram para x > 7400. `muda()` em `quest-guardar.js` converte partidas antigas; as novas levam `w: 6`.
+- **Artes (`quest-artes.js`):** Singularidade, Olhar, Gravidade, Sentença, Leviatã, Juramento da Ponte, Cálice, Aegis, Muralha de Inverno e Salto do Arquipélago (a cavalo, Galope Fantasma). Ganham-se por guardião (3), altar purificado (3), relíquias (3) ou ciclo da Geada (1). Na terra de origem ressoam: mais 30 % de força, menos 30 % de recarga. As barreiras só travam bestas e tiros. Peças em reserva fixa (`Reserva`).
+- **Mapa (`player-carta.js`):** cursor fixo ao centro, encaixe na fogueira mais próxima (58 px), cartão com Teleportar e Cancelar; não confirma durante o arraste. `jogo.viajar` fecha a cortina, espera chão e colisão do destino e só depois devolve câmara e combate.
+- **Área de ensaio:** `jogo.isTrainingArea`. Tudo aberto pelo contexto, nada escrito na partida.
+- **Avisos (`core-avisos.js`):** uma fila só, por prioridade, um de cada vez.
+- **Tetos (`core-fluidez.js`):** partículas por quadro, bestas com sombra e bestas por lugar baixam aos poucos quando falta velocidade.
+- **Códice:** Crónicas dos Reis, Selo das Fogueiras, Artes & Encantos, em Mochila, Histórias.
+
+Verificado, sem erros na consola: teletransporte 10 em 10 no toque, no rato e no comando; os dez gatilhos na história; ensaio com os 29 poderes e a partida guardada igual (só muda a hora); travessia de 4,8 km a cavalo e viagens nos perfis baixa, média e alta; 5 minutos simulados com lâmina, muralha e singularidade, a pé e a cavalo, sem ninguém preso; partidas antigas abertas no mundo, na cripta, na masmorra e na escola; as cinco cidades; uma noite inteira; ecrãs 772×257, 844×390, 390×844 e 360×800 sem botões sobrepostos. Tudo num navegador sem placa gráfica: a fluidez no telemóvel verdadeiro falta ver.
 
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.

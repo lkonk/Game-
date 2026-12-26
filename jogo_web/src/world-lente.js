@@ -1,4 +1,5 @@
 // world-lente.js — a lente: desenha a cena com alcance de luz completo e revela-a. Oclusão, clarão, raios de sol, reflexos na água, adaptação do olho e cor.
+import { alarga } from './quest-longe.js';
 import * as T from 'three';
 import { prende } from './core.js';
 
@@ -6,11 +7,12 @@ const VERT = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.
 const passe = (uniforms, fragmentShader, defines = {}) => new T.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: `varying vec2 v;\n${fragmentShader}`, depthTest: false, depthWrite: false, toneMapped: false, defines, blending: T.NoBlending });
 const V = (value) => ({ value });
 /** Cor de cada região: sombras, luzes, saturação e contraste. */
-const REVELA = {
+const REVELA = alarga({
   portagem: [0xeceeff, 0xfff4e2, 1.01, 1.03], ermo: [0xe2ebff, 0xfff4e0, 1.02, 1.03], paul: [0xdff2ea, 0xfbf4dc, 0.87, 1.05], breu: [0xd2f0f2, 0xeef6dc, 0.81, 1.1], lancas: [0xf4e6e4, 0xffe6cc, 0.87, 1.1], cinza: [0xe6ecfa, 0xfff4e6, 0.83, 1.06], serra: [0xe6eefc, 0xfff6ea, 0.89, 1.07],
   neve: [0xd6e6ff, 0xf6faff, 0.81, 1.06], brasa: [0xffe2dc, 0xffdcb4, 0.99, 1.14], lumes: [0xd4e2ff, 0xf2ecff, 1.02, 1.08], reis: [0xeee8f6, 0xfff0cc, 0.79, 1.08], lagoa: [0xd6eaee, 0xf0f6ea, 0.81, 1.08], costa: [0xdfeefc, 0xfff6e2, 0.96, 1.05], cripta: [0xe0e8ff, 0xffe8c8, 0.89, 1.14],
   escola: [0xd2f2f0, 0xffeccc, 0.98, 1.1], coro: [0xd4e6ff, 0xffe8c4, 0.95, 1.12], roxo: [0xe0d4ff, 0xffeedd, 1.02, 1.08], papoila: [0xdce8ff, 0xfff6e0, 1.02, 1.06], azul: [0xcfe0ff, 0xeef8ff, 1.02, 1.08], lua: [0xd0e0ff, 0xf6fbff, 1.02, 1.08], outono: [0xf0e4f4, 0xfff0d0, 1.02, 1.06],
-};
+  olhos: [0xffd0cc, 0xffd2b8, 0.96, 1.16], ossario: [0xf2e2d0, 0xfff0d0, 0.92, 1.08], sorvedouro: [0xd2ccff, 0xf0e4ff, 1.02, 1.14], laminas: [0xd6e2f2, 0xf6f2e8, 0.78, 1.12], cascatas: [0xd0ece6, 0xf4fbf0, 1, 1.07], fontes: [0xe2e6fa, 0xfff4e0, 1.04, 1.05], prumo: [0xcfe2ee, 0xeef6fa, 0.86, 1.12], ilhas: [0xd2ecf0, 0xfffbea, 1.05, 1.06], bruma: [0xdae6ee, 0xf4f4ee, 0.82, 1.08], penedia: [0xf0dcd8, 0xffe8cc, 1, 1.1], pontes: [0xd8e0f2, 0xf4f0ea, 0.82, 1.1],
+});
 
 export class Lente {
   constructor(r, cena, cam) {

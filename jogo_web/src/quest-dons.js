@@ -30,14 +30,16 @@ const VX = 'varying vec2 v;varying vec3 w;varying float b;void main(){v=uv;w=pos
 export class Dons {
   constructor(jogo) { this.j = jogo; this.l = []; this.m = {}; this.isco = null; this.parado = 0; this.luzT = 0; this.brasa = jogo.cena.poeBrasa(0, -90, 0, 0xffffff, 30, 15, () => this.luzT); }
   get D() { return this.j.p.dons; }
-  get sabidos() { const s = this.D?.sabe ?? {}; return ORDEM.filter((k) => s[k]); }
-  get uso() { const D = this.D; return D && D.sabe[D.uso] ? D.uso : null; }
-  get pronto() { const k = this.uso; return !!k && this.j.duelo.f >= DONS[k].custo - 1e-3; }
-  escolhe(k) { if (!this.D.sabe[k]) return; this.D.uso = k; this.j.diz('trocaDom', { k }); }
+  get sabidos() { return ORDEM.filter((k) => this.sabe(k)); }
+  get uso() { const D = this.D; return D && (this.sabe(D.uso) || this.j.artes?.sabe(D.uso)) ? D.uso : null; }
+  /** Na área de ensaio todos os dons se podem usar, sem que a partida os ganhe. */
+  sabe(k) { return ORDEM.includes(k) && (this.j.isTrainingArea || !!this.D?.sabe[k]); }
+  get pronto() { const k = this.uso; return !!k && (DONS[k].arte ? this.j.artes.pronta(k) : this.j.duelo.f >= DONS[k].custo - 1e-3); }
+  escolhe(k) { if (!this.sabe(k) && !this.j.artes.sabe(k)) return; this.D.uso = k; this.j.diz('trocaDom', { k }); }
   aprende(k) { const D = this.D; if (D.sabe[k]) return; D.sabe[k] = 1; D.uso = k; D.f = 3; this.j.diz('domNovo', { k, nome: DONS[k].nome, diz: DONS[k].diz, cor: DONS[k].luz }); }
   /** Quanto anda o tempo para uma besta: 1 é o normal. */
-  tempo(b) { return this.parado > 0 ? (b?.c?.nome ? 0.42 : 0.14) : 1; }
-  limpa() { for (const q of this.l) q.fim?.(true); this.l = []; for (const k in this.m) this.m[k].visible = false; if (this.isco) this.#desfazIsco(); this.parado = 0; this.luzT = 0; document.body?.classList.remove('parado'); }
+  tempo(b) { return (this.parado > 0 ? (b?.c?.nome ? 0.42 : 0.14) : 1) * (b?.vag > 0 ? b.vagK : 1); }
+  limpa() { this.j.artes?.limpa(); for (const q of this.l) q.fim?.(true); this.l = []; for (const k in this.m) this.m[k].visible = false; if (this.isco) this.#desfazIsco(); this.parado = 0; this.luzT = 0; document.body?.classList.remove('parado'); }
 
   /** Malha com chão ou volume próprio, feita na primeira vez que faz falta. */
   #malha(k, geo, frag, add = true) { if (this.m[k]) return this.m[k]; const C = this.j.cena, m = new T.Mesh(geo(), new T.ShaderMaterial({ uniforms: { t: C.u.t, k: { value: 1 }, q: { value: 0 } }, vertexShader: VX, fragmentShader: `varying vec2 v;varying vec3 w;varying float b;uniform float t,k,q;${RUIDO}void main(){${frag}${FIM}}`, transparent: true, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending })); m.frustumCulled = false; m.renderOrder = 7; m.visible = false; C.s.add(m); return (this.m[k] = m); }
@@ -46,7 +48,7 @@ export class Dons {
   #perto(c, r, dy = 2.6) { return this.j.bestas.vivas.filter((b) => longe(b.p, c) < r + b.c.raio && Math.abs(b.p.y - c.y) < dy && b.est !== 'sobe'); }
 
   solta(h) {
-    const j = this.j, k = this.uso; if (!k) return; const F = DONS[k], B = j.bestas, efe = j.cena.efe, ra = j.cena.rastos, D = j.duelo, p = h.p, dx = Math.sin(h.rumo), dz = Math.cos(h.rumo), f = 1 + h.a.dano * 0.55 + (j.p.rpg.nivel - 1) * 0.08; if (!j.livreDeCusto) D.f -= F.custo; j.diz('dom', { p, k }); this.#brilha(p, F.cor, 1.3);
+    const j = this.j, k = this.uso; if (!k) return; if (DONS[k].arte) return void j.artes.solta(h, k); const F = DONS[k], B = j.bestas, efe = j.cena.efe, ra = j.cena.rastos, D = j.duelo, p = h.p, dx = Math.sin(h.rumo), dz = Math.cos(h.rumo), f = 1 + h.a.dano * 0.55 + (j.p.rpg.nivel - 1) * 0.08; if (!j.livreDeCusto) D.f -= F.custo; j.diz('dom', { p, k }); this.#brilha(p, F.cor, 1.3);
     if (k === 'nevoa') {
       const foi = new Set(); h.imune = Math.max(h.imune, 0.5); this.j.heroi.some = true; this.l.push({ t: 0, dur: 0.28, passo: (dt) => { for (let i = 0; i < 2; i++) { const ax = p.x, az = p.z; p.x += dx * 13 * dt; p.z += dz * 13 * dt; j.cena.sol.limita(p, ax, az); j.cena.sol.afasta(p, true); } efe.solta(p.x, p.y + 1, p.z, 5, NEVOA, { f: 0.9, tam: 0.95, forma: 2, vida: 0.8, sobe: 0.5, g: -0.2, a: 0.55 }); efe.solta(p.x, p.y + 1, p.z, 3, [0.6, 1.8, 1.5], { f: 1.4, tam: 0.06, vida: 0.6, g: 0, sobe: 0.6 }); for (const b of this.#perto(p, 1.5)) if (!foi.has(b)) { foi.add(b); B.fere(b, 1.1 * f, p, 6, 'pesado'); D.abala(b, 'pesado', 0.8); b.molha = 8; } }, fim: () => { this.j.heroi.some = false; efe.onda(p, 3, NEVOA, 0.4); efe.solta(p.x, p.y + 1, p.z, 16, NEVOA, { f: 2.2, tam: 1, forma: 2, vida: 0.7, sobe: 0.3, g: -0.2, a: 0.5 }); } });
     } else if (k === 'jardim') {

@@ -35,3 +35,14 @@ export class Fluidez {
     if (this.bom >= 9 && this.i < teto && !(this.fecha.get(this.i + 1) > this.agora)) { this.#vai(this.i + 1); this.subiu = 1; } else if (this.cad > 1 && !this.leve && this.bom >= this.espera) { this.#cadencia(1); this.solto = 1; }
   }
 }
+
+/** Tetos por quadro: quando o tempo aperta, encolhem devagar as partículas novas, quem faz sombra, a frequência das sombras e quantas bestas podem nascer. Nada desaparece de repente. */
+export class Tetos {
+  constructor(jogo, N) { this.j = jogo; this.N = N; this.k = 1; this.base = { ermo: N.maxErmo, bestas: N.maxBestas }; this.vez = 0; this.sombras = 0; }
+  /** `ms` é a média do quadro e `alvo` o que ele devia demorar. */
+  passo(dt, ms, alvo) {
+    const j = this.j, C = j.cena, ap = Math.max(0, Math.min(1, (ms / alvo - 1.15) / 1.1)), quer = 1 - ap * 0.62; this.k += (quer - this.k) * Math.min(1, dt * (quer < this.k ? 1.6 : 0.35)); const k = this.k, n = j.lente?.nivel ?? 1;
+    C.efe.cota = Math.round([70, 120, 200, 320][n + 1] * k); C.sombraCada = Math.min(7, [5, 3, 2, 1][n + 1] + Math.round((1 - k) * 4)); this.N.maxErmo = Math.max(5, Math.round(this.base.ermo - (1 - k) * 6)); if ((this.vez += dt) < 0.3) return; this.vez = 0;
+    const h = j.heroi.p, l = j.bestas.vivas.slice().sort((a, b) => Math.hypot(a.p.x - h.x, a.p.z - h.z) - Math.hypot(b.p.x - h.x, b.p.z - h.z)), max = Math.round([2, 4, 8, 14][n + 1] * k); this.sombras = Math.min(max, l.length); l.forEach((b, i) => { const on = i < max; if (b.f.fazSombra === on) return; b.f.fazSombra = on; b.f.no.traverse((m) => { if (m.isMesh) { m.userData.cs ??= m.castShadow; m.castShadow = on && m.userData.cs; } }); });
+  }
+}

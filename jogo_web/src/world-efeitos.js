@@ -7,6 +7,8 @@ import { Arcano } from './world-arcano.js';
 const EX = new T.Vector3();
 /** `forma` das partículas: 0 bola macia, 1 faísca esticada na direção em que voa, 2 fumo, 3 pedaço sólido. */
 export class Efeitos {
+  /** `cota` é quantas partículas novas cabem num quadro; `sobra`, as que ainda restam neste. */
+  cota = 320; sobra = 320;
   constructor(cena) { this.cena = cena; this.densa = 1; this.arc = cena.arc = new Arcano(cena); this.#particulas(); this.#ondas(); this.#projeteis(); this.#linhas(); }
   #particulas() {
     const n = (this.n = 1500), g = (this.g = new T.BufferGeometry()); this.P = new Float32Array(n * 3); this.V = new Float32Array(n * 3); this.C = new Float32Array(n * 4); this.L = new Float32Array(n * 4); this.G = new Float32Array(n * 3); this.i = 0; for (const [k, a, t] of [['position', this.P, 3], ['vel', this.V, 3], ['c', this.C, 4], ['l', this.L, 4]]) g.setAttribute(k, new T.BufferAttribute(a, t).setUsage(T.DynamicDrawUsage));
@@ -20,7 +22,7 @@ export class Efeitos {
   }
   /** Solta `n` partículas. cor em rgb linear (acima de 1 brilha); `sobe` positivo contraria a gravidade; `rumo` [x,z] empurra o molho para um lado. */
   solta(x, y, z, n, c, { f = 3, tam = 0.12, vida = 0.6, sobe = 1, g = 8, a = 1, forma = 0, trava = 0, rumo = null, luz = 1, turva = null } = {}) {
-    if (this.densa < 1 && n > 2) n = Math.max(2, Math.round(n * this.densa)); for (let k = 0; k < n; k++) { const i = (this.i = (this.i + 1) % this.n), q = sorte(0, 6.28), v = f * sorte(0.25, 1); this.P.set([x, y, z], i * 3); this.V.set([Math.cos(q) * v + (rumo ? rumo[0] * v * 1.6 : 0), sobe * f * sorte(0.2, 1), Math.sin(q) * v + (rumo ? rumo[1] * v * 1.6 : 0)], i * 3); this.C.set([c[0] * luz, c[1] * luz, c[2] * luz, a], i * 4); const d = vida * sorte(0.6, 1.3); this.L.set([d, d, tam * sorte(0.6, 1.4), forma], i * 4); this.G.set([g, trava, turva ?? (forma < 2 && g <= 1.2 ? 1 : 0)], i * 3); }
+    if (this.densa < 1 && n > 2) n = Math.max(2, Math.round(n * this.densa)); if (n > 1 && n > this.sobra) n = Math.max(1, this.sobra); this.sobra -= n; for (let k = 0; k < n; k++) { const i = (this.i = (this.i + 1) % this.n), q = sorte(0, 6.28), v = f * sorte(0.25, 1); this.P.set([x, y, z], i * 3); this.V.set([Math.cos(q) * v + (rumo ? rumo[0] * v * 1.6 : 0), sobe * f * sorte(0.2, 1), Math.sin(q) * v + (rumo ? rumo[1] * v * 1.6 : 0)], i * 3); this.C.set([c[0] * luz, c[1] * luz, c[2] * luz, a], i * 4); const d = vida * sorte(0.6, 1.3); this.L.set([d, d, tam * sorte(0.6, 1.4), forma], i * 4); this.G.set([g, trava, turva ?? (forma < 2 && g <= 1.2 ? 1 : 0)], i * 3); }
   }
 
   /** `b` e `p` são a base e a ponta da arma no mundo; `viva` diz se o golpe está a cortar. */
@@ -67,6 +69,7 @@ export class Efeitos {
   /** Risco de luz que se vê um instante: cortes cruzados, estocadas. */
   risca(a, b, cor, w = 0.06, dur = 0.2) { this.arc.q('talho', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, { w: w * 9, h: Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 1.25, dir: [b.x - a.x, b.y - a.y, b.z - a.z], cor, dur: dur * 1.3, x: 0.12, g0: 0.8 }); }
   passo(dt) {
+    this.sobra = this.cota;
     for (const m of this.voa) if (m.position.y > -400) this.arc.leva(m.userData.f, m.position.x, m.position.y, m.position.z); this.arc.passo(dt);
     for (const l of this.linhas) if (l.t > 0 && (l.t -= dt) <= 0) { l.m.visible = false; l.chave = null; }
     const { P, V, L, G } = this; for (let i = 0; i < this.n; i++) if (L[i * 4] > 0) { const j = i * 3; L[i * 4] -= dt; V[j + 1] -= G[i * 3] * dt; const f = G[i * 3 + 1] ? Math.exp(-G[i * 3 + 1] * dt) : 1; if (G[i * 3 + 2]) { const q = G[i * 3 + 2] * 7 * dt, x = P[j] * 1.9, y = P[j + 1] * 1.7, z = P[j + 2] * 1.9, w = this.cena.t * 1.3; V[j] += (Math.sin(y * 1.3 + w) + Math.cos(z * 0.9 - w)) * q; V[j + 1] += Math.sin(x * 0.8 + z + w) * q * 0.6; V[j + 2] += (Math.cos(y * 1.1 - w) + Math.sin(x * 1.2 + w)) * q; } for (let c = 0; c < 3; c++) { V[j + c] *= f; P[j + c] += V[j + c] * dt; } } for (const k of ['position', 'vel', 'c', 'l']) this.g.attributes[k].needsUpdate = true;

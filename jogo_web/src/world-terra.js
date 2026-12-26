@@ -1,14 +1,24 @@
 // world-terra.js — o chão do mundo aberto: relevo, erva e juncos à volta de quem joga, árvores por parcelas, rochas e o mapa desenhado.
 import * as T from 'three';
-import { MAPA, CIDADE, LUGARES, ESTRADAS, ALT, PESO, FECHAVEIS, ZONA, alt, aEstrada, bosque, eBreu, muralha, zona, semente, ruido, SITIOS, COLUNAS } from './core-mapa.js';
+import { MAPA, CIDADE, LUGARES, ESTRADAS, PESO, FECHAVEIS, ZONA, alt, aEstrada, bosque, eBreu, muralha, zona, noMiolo, regiao, semente, ruido, SITIOS, COLUNAS } from './core-mapa.js';
+import { JAN, BIOMAS, BIDS, VIAS, LONGES, centra, avanca, viasDe, lugaresDe } from './core-longe.js';
 import { folha, pinta, macio, molda, materia, funde, cose, coseFolhas, sombraFolhas, Retratos, comAr, RUIDO, RUIDO_T, RUT, TEMPO, AR } from './world-oficina.js';
 
-const { x0: X0, z0: Z0, lado: L, passo: PS, n: NN } = MAPA, PARCELA = 64, FINA = 136;
+const { x0: X0, z0: Z0, lado: L, passo: PS, n: NN } = MAPA, PARCELA = 64, FINA = 136, JN = 512;
 /** Tinta de cada terra: chão e força, erva e altura, flores e quantas. */
 const TERRAS = { '': [0x4e5638, 0.3, 0x7c7c4c, 1.15, 0x9d8fb0, 0.22], breu: [0x2c4238, 0.55, 0x3f6650, 1.05, 0x6fb0a0, 0.1], neve: [0, 0, 0x9aa6a0, 0.35, 0xffffff, 0], brasa: [0, 0, 0x4a3a30, 0.4, 0xff7a30, 0], lumes: [0, 0, 0x3a7f88, 1.05, 0x58e0c8, 0.3], reis: [0, 0, 0xc0a055, 1.35, 0xe8dcb0, 0.12],
-  roxo: [0x4a4552, 0.74, 0x9a8a64, 1.6, 0x8a5cae, 0.62], papoila: [0x4e6236, 0.78, 0x6e8446, 1.25, 0xb82a22, 1], azul: [0x24444c, 0.84, 0x3a7a80, 1.35, 0x7fa4e0, 0.66], lua: [0x38564a, 0.8, 0x587e64, 1.1, 0xdfe8f4, 0.34], outono: [0x63503a, 0.78, 0x97743e, 1.25, 0xd8a03c, 0.3] };
+  roxo: [0x4a4552, 0.74, 0x9a8a64, 1.6, 0x8a5cae, 0.62], papoila: [0x4e6236, 0.78, 0x6e8446, 1.25, 0xb82a22, 1], azul: [0x24444c, 0.84, 0x3a7a80, 1.35, 0x7fa4e0, 0.66], lua: [0x38564a, 0.8, 0x587e64, 1.1, 0xdfe8f4, 0.34], outono: [0x63503a, 0.78, 0x97743e, 1.25, 0xd8a03c, 0.3],
+  // Terras de fora do miolo. Força de 0.95 para cima também tinge a rocha.
+  arcos: [0x5c6650, 0.7, 0x84885a, 0.95, 0xd8d4b8, 0.2], ossario: [0xa07c4c, 1, 0xa08a54, 0.34, 0xffffff, 0], olhos: [0x5c241e, 0.98, 0x7a3428, 0.8, 0xd84030, 0.5], penedia: [0x7c4028, 1, 0x8a6a3c, 0.7, 0xe0a060, 0.16], sorvedouro: [0x342c40, 0.96, 0x54486a, 0.6, 0x9a70e0, 0.24], laminas: [0x4c5048, 0.82, 0x6a7450, 1.1, 0x9aa4b4, 0.16], cascatas: [0x2c4c36, 0.84, 0x4a7a48, 1.3, 0xb8dcf0, 0.4],
+  fontes: [0x4a6238, 0.82, 0x7a9450, 1.3, 0xf0c8d8, 0.85], pontes: [0x48504a, 0.8, 0x66745a, 1, 0xc0b0d8, 0.2], prumo: [0x3c4854, 0.96, 0x58707c, 0.8, 0x80d0e8, 0.24], geada: [0, 0, 0x9aa6a0, 0.35, 0xffffff, 0], ilhas: [0x2c5850, 0.84, 0x4a9080, 1.35, 0xe8e0a0, 0.5], bruma: [0x3a4840, 0.8, 0x56685a, 1.15, 0xa8b8c8, 0.18] };
+/** Miolo dos marcos de fora na máscara do chão: vermelho terra batida, verde calçada, azul cinza. */
+const PATIO = { olho: '#300050', vortice: '#200070', monolito: '#205000', ossada: '#200000', deitado: '#200000', espadas: '#300010', serpe: '#400040', montante: '#308000', prometida: '#306000', guardioes: '#309000', vertedora: '#209000', santo: '#104000', dragoes: '#304000', penhasco: '#408000', castelo: '#209000', barbas: '#303000', ermida: '#304000', bandeiras: '#404000', esporao: '#500000', pendentes: '#304020', porta: '#406000', boca: '#500020', muralhas: '#207000', ilhas: '#202000', saloes: '#307000', poco: '#300040', ninfeu: '#207000', cais: '#404000' };
+/** Tinta, erva e flores já em bytes, por nome de terra. */
+const TINTAS = (() => { const A = {}, cc = new T.Color(); for (const k in TERRAS) { const q = TERRAS[k]; A[k] = [...cc.setHex(q[0]).toArray(), q[1], ...cc.setHex(q[2]).toArray(), q[3] / 2, ...cc.setHex(q[4]).toArray(), q[5]].map((v) => v * 255); } return A; })();
 
 const cor = new T.Color(), c2 = new T.Color();
+/** Número de uma parcela de 64 m. No miolo é o de sempre, para as árvores não mudarem de sítio. */
+const cv = (i, k) => (i >= 0 && k >= 0 && i < 32 && k < 32 ? k * 64 + i : 100000 + (k + 128) * 512 + i + 128);
 // Folhagem: cartões recortados com o desenho de um molho de folhas, deitados à volta da copa. Os de dentro são escuros.
 export const tufos = (l, r, x, y, z, R, k, c0, c1, n, q) => {
   const p = [], N = [], C = [], U = [], a = new T.Color(c0), b = new T.Color(c1), v = new T.Vector3(), u = new T.Vector3(), w = new T.Vector3(), m = new T.Color(), e = new T.Vector3();
@@ -22,44 +32,56 @@ export const tufos = (l, r, x, y, z, R, k, c0, c1, n, q) => {
 export const copa = (l, r, fim, x, y, z, R, k, c0, c1) => tufos(l, r, x, y, z, R, k, c0, c1, fim ? 13 : Math.round(20 + R * 9), R * (fim ? 0.62 : 0.4) + 0.12);
 
 export class Terra {
-  constructor(cena) { this.cena = cena; this.foco = { value: new T.Vector3() }; this.longe = 230; this.perto = 62; this.#mascara(); this.#relevo(); this.#erva(); this.#arvores(); }
+  constructor(cena) { this.cena = cena; this.foco = { value: new T.Vector3() }; this.V2d = new T.Vector2(); this.pintado = new Map(); for (let k = 0; k < 16; k++) for (let i = 0; i < 16; i++) this.pintado.set(k * 16 + i, k * 1000 + i); this.longe = 230; this.perto = 62; this.#mascara(); this.#relevo(); this.#erva(); this.#arvores(); }
 
   /** Textura do chão: vermelho terra batida, verde calçada, azul cinza queimada. */
   #mascara() {
-    const n = 2048, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), e = n / L, px = (v) => (v - X0) * e, pz = (v) => (v - Z0) * e; x.fillStyle = '#000'; x.fillRect(0, 0, n, n); x.globalCompositeOperation = 'lighter'; x.lineCap = x.lineJoin = 'round';
-    const risca = (p, w, s) => { x.strokeStyle = s; x.lineWidth = w * e; x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(px(a), pz(b)) : x.moveTo(px(a), pz(b)))); x.stroke(); }, roda = (a, b, r, s) => { const g = x.createRadialGradient(px(a), pz(b), 0, px(a), pz(b), r * e); g.addColorStop(0, s); g.addColorStop(0.7, s); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(px(a - r), pz(b - r), r * 2 * e, r * 2 * e); };
-    for (const p of ESTRADAS) { risca(p, 6.4, '#500000'); risca(p, 4.4, '#500000'); risca(p, 2.8, '#600000'); }
-    for (const l of LUGARES.slice(0, 24)) roda(l.x, l.z, l.r * 0.95, { areal: '#4000c8', estalagem: '#900000', farol: '#600000', lumes: '#300040', mina: '#700040', colosso: '#400000', convento: '#405000', corvos: '#600020', aldeia: '#700000', gigante: '#300010', brasal: '#4000d0', fornalha: '#3000f0', reis: '#307000', breu: '#5000a0', carvao: '#3000e0', lancas: '#700050', valas: '#900020', abadia: '#406000', torre: '#505000', cruz: '#a00000', moinho: '#800000', dentes: '#500030', nau: '#000000', ermida: '#602000' }[l.id]);
-    for (const l of LUGARES.slice(24)) roda(l.x, l.z, l.r * 0.9, { urzes: '#900000', castelo: '#309000', covil: '#4000d0', corrente: '#505000', legiao: '#a00010', arco: '#605000', cerco: '#900040', cabana: '#500000', nome: '#305000', velas: '#500000', estrela: '#307000', lobos: '#600000', folhas: '#800000', carvalho: '#300000', escada: '#405000', espelho: '#000000' }[l.id]);
-    // Cidades a defender: pátio calçado, os três caminhos batidos e pouca erva no campo de batalha.
-    for (const s of SITIOS) { x.fillStyle = '#340000'; x.fillRect(px(s.x - 40), pz(s.z + 5), 80 * e, 110 * e); x.fillStyle = '#00c000'; x.fillRect(px(s.x - 30), pz(s.z - 37), 60 * e, 41 * e); for (const l of COLUNAS) { const q = [...l, [l.at(-1)[0], 3]].map(([a, b]) => [s.x + a, s.z + b]); risca(q, 7, '#500000'); risca(q, 4, '#700000'); } }
+    const n = 2048, c = document.createElement('canvas'); c.width = c.height = n; this.#marca(c.getContext('2d'), X0, Z0, n);
     // Cidade, numa folha à parte com 25 cm por ponto: terra por baixo, calçada nas ruas e na praça.
     const c2 = document.createElement('canvas'); c2.width = c2.height = 544; const y = c2.getContext('2d'), r = (a, b, w, d, s) => { y.fillStyle = s; y.fillRect((a - w / 2 + 68) * 4, (b - d / 2 + 130) * 4, w * 4, d * 4); }; y.fillStyle = '#000'; y.fillRect(0, 0, 544, 544); y.globalCompositeOperation = 'lighter'; r(0, -60, CIDADE.x * 2 + 2, 124, '#b00000');
     this.fina = new T.CanvasTexture(c2); this.fina.flipY = false; this.fina.anisotropy = 4;
     for (const [a, b, w, d] of [[0, -14, 8, 30], [0, -28, 100, 6.5], [0, -40, 7.5, 24], [0, -61, 46, 30], [0, -81, 100, 6.5], [-24, -46, 6, 78], [24, -46, 6, 78], [-44, -46, 6, 78], [44, -46, 6, 78], [0, -62, 100, 5.5]]) r(a, b, w, d, '#00c000');
     this.masc = new T.CanvasTexture(c); this.masc.flipY = false; this.masc.anisotropy = 4; this.masc.generateMipmaps = true; this.masc.format = T.RGBFormat; this.masc.internalFormat = 'RGB565'; this.masc.colorSpace = T.NoColorSpace; const larga = (t) => { t.onUpdate = () => { t.image.width = t.image.height = 1; t.onUpdate = null; }; }; larga(this.masc); larga(this.fina); this.masc.minFilter = T.LinearMipmapLinearFilter; this.u = { ruT: RUT, masc: { value: this.masc }, fina: { value: this.fina }, foco: this.foco, tv: TEMPO };
-    // Pesos das regiões, um por nó da grelha: neve, brasa, lumes e reis.
-    const R = new Uint8Array(NN * NN * 4); for (let k = 0; k < NN; k++) for (let i = 0; i < NN; i++) { const a = X0 + i * PS, b = Z0 + k * PS, o = (k * NN + i) * 4; R[o] = PESO.neve(a, b) * 255; R[o + 1] = PESO.brasa(a, b) * 255; R[o + 2] = PESO.lumes(a, b) * 255; R[o + 3] = PESO.reis(a, b) * 255; }
-    const t = new T.DataTexture(R, NN, NN); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; this.u.reg = { value: t };
-    // Tinta do chão, da erva e das flores, também um ponto por nó.
-    const A = {}, cc = new T.Color(); for (const k in TERRAS) { const q = TERRAS[k]; A[k] = [...cc.setHex(q[0]).toArray(), q[1], ...cc.setHex(q[2]).toArray(), q[3] / 2, ...cc.setHex(q[4]).toArray(), q[5]].map((v) => v * 255); }
-    const F = [0, 1, 2].map(() => new Uint8Array(NN * NN * 4)); for (let o = 0; o < NN * NN; o++) { const i = o % NN, k = (o / NN) | 0, z = FECHAVEIS[ZONA[o] - 1]; let q = A[z ?? '']; if (!z) { const b = k * PS + Z0 < 420 && i * PS + X0 > 40 && i * PS + X0 < 300 ? eBreu(X0 + i * PS, Z0 + k * PS) : 0; if (b > 0.02) q = q.map((v, n) => v + (A.breu[n] - v) * b); } for (let f = 0; f < 3; f++) for (let c = 0; c < 4; c++) F[f][o * 4 + c] = q[f * 4 + c]; }
-    ['chao', 'relva', 'flor'].forEach((n, i) => { const x = new T.DataTexture(F[i], NN, NN); x.minFilter = x.magFilter = T.LinearFilter; x.needsUpdate = true; this.u[n] = { value: x }; });
+    this.masc.wrapS = this.masc.wrapT = T.RepeatWrapping;
+    // Um ponto por nó, 512 por 512, a dar a volta: `reg` são os pesos (neve, brasa, lumes, reis); `chao`, `relva` e `flor` as tintas.
+    this.F = Object.fromEntries(['reg', 'chao', 'relva', 'flor'].map((n) => { const d = new Uint8Array(JN * JN * 4), t = new T.DataTexture(d, JN, JN); t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; this.u[n] = { value: t }; return [n, d]; }));
+    for (let k = 0; k < 16; k++) for (let i = 0; i < 16; i++) this.#tinge(i, k);
+  }
+  /** Tintas e pesos de um setor de 32 por 32 nós, a partir da janela. */
+  #tinge(si, sk) {
+    const F = this.F, f3 = [F.chao, F.relva, F.flor]; for (let k = 0; k < 32; k++) for (let i = 0; i < 32; i++) {
+      const gi = si * 32 + i, gk = sk * 32 + k, o = ((gk & 511) * JN + (gi & 511)), w = o * 4, bi = JAN.bio[o]; let q;
+      if (bi === 255) { const a = X0 + gi * PS, b = Z0 + gk * PS, z = FECHAVEIS[ZONA[gk * NN + gi] - 1]; F.reg[w] = PESO.neve(a, b) * 255; F.reg[w + 1] = PESO.brasa(a, b) * 255; F.reg[w + 2] = PESO.lumes(a, b) * 255; F.reg[w + 3] = PESO.reis(a, b) * 255; q = TINTAS[z ?? '']; if (!z) { const c = b < 420 && a > 40 && a < 300 ? eBreu(a, b) : 0; if (c > 0.02) q = q.map((v, n) => v + (TINTAS.breu[n] - v) * c); } }
+      else { const id = BIDS[bi]; F.reg[w] = BIOMAS[id].neve ? 255 : 0; F.reg[w + 1] = F.reg[w + 2] = F.reg[w + 3] = 0; q = TINTAS[id]; } for (let f = 0; f < 3; f++) for (let c = 0; c < 4; c++) f3[f][w + c] = q[f * 4 + c];
+    }
+  }
+
+  /** Pinta estradas, pátios e cidades numa folha de `n` metros, 1 ponto por metro, com o canto em `ox, oz`. */
+  #marca(x, ox, oz, n) {
+    const e = 1, px = (v) => v - ox, pz = (v) => v - oz, caixa = (p) => (p.caixa ??= p.reduce((q, [a, b]) => [Math.min(q[0], a), Math.max(q[1], a), Math.min(q[2], b), Math.max(q[3], b)], [1e9, -1e9, 1e9, -1e9])), toca = (p) => { const q = caixa(p); return q[1] > ox - 5 && q[0] < ox + n + 5 && q[3] > oz - 5 && q[2] < oz + n + 5; }; x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, n, n); x.globalCompositeOperation = 'lighter'; x.lineCap = x.lineJoin = 'round';
+    const risca = (p, w, s) => { x.strokeStyle = s; x.lineWidth = w * e; x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(px(a), pz(b)) : x.moveTo(px(a), pz(b)))); x.stroke(); }, roda = (a, b, r, s) => { if (!s || a + r < ox || a - r > ox + n || b + r < oz || b - r > oz + n) return; const g = x.createRadialGradient(px(a), pz(b), 0, px(a), pz(b), r * e); g.addColorStop(0, s); g.addColorStop(0.7, s); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(px(a - r), pz(b - r), r * 2 * e, r * 2 * e); };
+    for (const p of ESTRADAS) if (toca(p)) { risca(p, 6.4, '#500000'); risca(p, 4.4, '#500000'); risca(p, 2.8, '#600000'); }
+    for (const l of LUGARES.slice(0, 24)) roda(l.x, l.z, l.r * 0.95, { areal: '#4000c8', estalagem: '#900000', farol: '#600000', lumes: '#300040', mina: '#700040', colosso: '#400000', convento: '#405000', corvos: '#600020', aldeia: '#700000', gigante: '#300010', brasal: '#4000d0', fornalha: '#3000f0', reis: '#307000', breu: '#5000a0', carvao: '#3000e0', lancas: '#700050', valas: '#900020', abadia: '#406000', torre: '#505000', cruz: '#a00000', moinho: '#800000', dentes: '#500030', nau: '#000000', ermida: '#602000' }[l.id]);
+    for (const l of LUGARES.slice(24)) roda(l.x, l.z, l.r * 0.9, { urzes: '#900000', castelo: '#309000', covil: '#4000d0', corrente: '#505000', legiao: '#a00010', arco: '#605000', cerco: '#900040', cabana: '#500000', nome: '#305000', velas: '#500000', estrela: '#307000', lobos: '#600000', folhas: '#800000', carvalho: '#300000', escada: '#405000', espelho: '#000000' }[l.id]);
+    // Cidades a defender: pátio calçado, os três caminhos batidos e pouca erva no campo de batalha.
+    for (const s of SITIOS) { if (s.x + 48 < ox || s.x - 48 > ox + n || s.z + 124 < oz || s.z - 44 > oz + n) continue; x.fillStyle = '#340000'; x.fillRect(px(s.x - 40), pz(s.z + 5), 80 * e, 110 * e); x.fillStyle = '#00c000'; x.fillRect(px(s.x - 30), pz(s.z - 37), 60 * e, 41 * e); for (const l of COLUNAS) { const q = [...l, [l.at(-1)[0], 3]].map(([a, b]) => [s.x + a, s.z + b]); risca(q, 7, '#500000'); risca(q, 4, '#700000'); } }
+    for (const p of VIAS) if (toca(p)) { risca(p, 6.4, '#500000'); risca(p, 4.4, '#500000'); risca(p, 2.8, '#600000'); }
+    for (const l of LONGES) roda(l.x, l.z, l.r * 0.86, PATIO[l.tipo]);
   }
 
   #relevo() {
-    this.u.altT = { value: new T.DataTexture(ALT, NN, NN, T.RedFormat, T.FloatType) }; this.u.altT.value.needsUpdate = true;
+    this.u.altT = { value: new T.DataTexture(JAN.alt, JN, JN, T.RedFormat, T.FloatType) }; this.u.altT.value.wrapS = this.u.altT.value.wrapT = T.RepeatWrapping; this.u.altT.value.needsUpdate = true;
     const m = new T.MeshLambertMaterial(); m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 laje;varying vec3 vG,vNo;uniform highp sampler2D altT;float no(ivec2 i){return texelFetch(altT,clamp(i,0,${NN - 1}),0).r;}`).replace('#include <beginnormal_vertex>', `ivec2 iN=ivec2((laje-vec2(${X0}.,${Z0}.))/${PS}.+position.xz+.5);vec3 objectNormal=normalize(vec3(no(iN-ivec2(1,0))-no(iN+ivec2(1,0)),${2 * PS}.,no(iN-ivec2(0,1))-no(iN+ivec2(0,1))));`).replace('#include <begin_vertex>', `vec3 transformed=vec3(laje.x+position.x*${PS}.,no(iN)-position.y*7.,laje.y+position.z*${PS}.);vG=transformed;vNo=objectNormal;`);
+      Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 laje;varying vec3 vG,vNo;uniform highp sampler2D altT;float no(ivec2 i){return texelFetch(altT,i&511,0).r;}`).replace('#include <beginnormal_vertex>', `ivec2 iN=ivec2(floor((laje-vec2(${X0}.,${Z0}.))/${PS}.+position.xz+.5));vec3 objectNormal=normalize(vec3(no(iN-ivec2(1,0))-no(iN+ivec2(1,0)),${2 * PS}.,no(iN-ivec2(0,1))-no(iN+ivec2(0,1))));`).replace('#include <begin_vertex>', `vec3 transformed=vec3(laje.x+position.x*${PS}.,no(iN)-position.y*7.,laje.y+position.z*${PS}.);vG=transformed;vNo=objectNormal;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG,vNo;uniform sampler2D masc,fina,reg,chao;uniform float tv;vec3 brasa=vec3(0.);float poca=0.;${RUIDO_T}`).replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 uf=(vG.xz+vec2(68.,130.))/${FINA}.;vec3 M=uf.x>0.&&uf.x<1.&&uf.y>0.&&uf.y<1.?texture2D(fina,uf).rgb:texture2D(masc,(vG.xz-vec2(${X0}.,${Z0}.))/${L}.).rgb;float ds=length(vViewPosition),nit=1.-smoothstep(12.,55.,ds);
       float a=rd(vG.xz*.045),b=rd(vG.xz*.31),d=rd(vG.xz*2.3),g=rd(vG.xz*9.)*.55+rd(vG.xz*27.)*.45,inc=1.-normalize(vNo).y;
       vec3 c=mix(vec3(.05,.062,.028),vec3(.135,.112,.052),clamp(a*.75+b*.55-.12,0.,1.));c=mix(c,vec3(.075,.07,.062),smoothstep(.55,.8,rd(vG.xz*.02+9.))*.7);
-      vec4 Q=texture2D(chao,(vG.xz-vec2(${X0}.,${Z0}.)+(vec2(b,d)-.5)*22.)/${L}.+.5/${NN}.);c=mix(c,Q.rgb*Q.rgb*0.+Q.rgb*(.55+.5*a)*(.72+.56*rd(vG.xz*vec2(.9,.22)+a*3.)),Q.a);
+      vec4 Q=texture2D(chao,(vG.xz-vec2(${X0}.,${Z0}.)+(vec2(b,d)-.5)*22.)/${L}.+.5/512.);c=mix(c,Q.rgb*Q.rgb*0.+Q.rgb*(.55+.5*a)*(.72+.56*rd(vG.xz*vec2(.9,.22)+a*3.)),Q.a);
       c=mix(c,vec3(.092,.066,.043)*(.8+.4*b),smoothstep(.12,.5,M.r+(d-.5)*.34));
       vec3 aN=abs(normalize(vNo));aN.xz+=.02;aN.xz/=aN.x+aN.z;float r1=rd(vG.xy*vec2(.13,.3))*aN.z+rd(vG.zy*vec2(.13,.3)+5.)*aN.x,r2=rd(vG.xy*vec2(.5,1.1))*aN.z+rd(vG.zy*vec2(.5,1.1)+3.)*aN.x,r3=rd(vG.xy*vec2(2.1,3.4))*aN.z+rd(vG.zy*vec2(2.1,3.4))*aN.x,rk=(1.-abs(2.*r1-1.))*.5+(1.-abs(2.*r2-1.))*.32+r3*.18;
-      c=mix(c,mix(vec3(.082,.077,.071),vec3(.142,.134,.121),smoothstep(.15,.85,rk))*(.8+.3*a),smoothstep(.13,.3,inc+(b-.5)*.1));
-      vec4 W=texture2D(reg,(vG.xz-vec2(${X0}.,${Z0}.))/${L}.+.5/${NN}.);float roc=smoothstep(.13,.3,inc+(b-.5)*.1);
+      c=mix(c,mix(vec3(.082,.077,.071),vec3(.142,.134,.121),smoothstep(.15,.85,rk))*(.8+.3*a)*mix(vec3(1.),Q.rgb*vec3(6.4,6.8,7.6),smoothstep(.88,.95,Q.a)*.85),smoothstep(.13,.3,inc+(b-.5)*.1));
+      vec4 W=texture2D(reg,(vG.xz-vec2(${X0}.,${Z0}.))/${L}.+.5/512.);float roc=smoothstep(.13,.3,inc+(b-.5)*.1);
       if(W.r>.02){float nv=smoothstep(.3,.62,W.r+(b-.5)*.5+(d-.5)*.12)*(1.-smoothstep(.2,.42,inc+(d-.5)*.1))*(1.-.62*smoothstep(.2,.7,M.r));c=mix(c,vec3(.13,.14,.155)*(.7+.5*b),W.r*roc);c=mix(c,vec3(.56,.62,.7)*(.86+.14*g+.1*a),nv);brasa+=vec3(.5,.6,.7)*nv*nit*step(.995,h2(floor(vG.xz*23.)))*smoothstep(.45,.1,length(fract(vG.xz*23.)-.5))*.9*smoothstep(.3,.1,inc);}
       if(W.g>.02){float q=smoothstep(.25,.6,W.g+(b-.5)*.4),fe=abs(rd(vG.xz*.21+rd(vG.xz*.6)*.7)-.5),f2=abs(rd(vG.xz*.74+7.)-.5),fg=smoothstep(.034,.004,fe)+.55*smoothstep(.022,.002,f2)*smoothstep(.35,.7,rd(vG.xz*.06));c=mix(c,mix(vec3(.028,.024,.023),vec3(.085,.07,.062),b*.7+g*.3),q*.94);c*=1.-.6*q*smoothstep(.1,.02,fe);brasa+=vec3(2.3,.5,.07)*fg*q*(1.-smoothstep(.1,.4,M.r))*(.62+.38*sin(tv*1.1+vG.x*.2+vG.z*.13));}
       if(W.b>.02){float q=smoothstep(.2,.7,W.b+(b-.5)*.4);c=mix(c,mix(vec3(.026,.04,.05),vec3(.062,.05,.088),b)*(.7+.6*g),q*.86*(1.-.6*smoothstep(.2,.6,M.r)));float lm=step(.93,h2(floor(vG.xz*1.7)))*smoothstep(.2,.02,length(fract(vG.xz*1.7)-.5));brasa+=vec3(.1,.85,.75)*lm*q*(.35+.35*sin(tv*1.4+h2(floor(vG.xz*1.7)+3.)*40.));}
@@ -78,11 +100,27 @@ export class Terra {
         }\n#include <opaque_fragment>`); comAr(s);
     }; m.customProgramCacheKey = () => 'terra';
     // Três malhas-molde (4, 8 e 16 m entre nós) repetidas por laje de 128 m: a placa lê a altura e tira a normal da própria carta de alturas. Uma saia esconde a emenda entre malhas.
-    const q = 16, c = (NN - 1) / q, W = c * PS; this.lajes = []; for (let a = 0; a < q; a++) for (let b = 0; b < q; b++) { let lo = 1e9, hi = -1e9; for (let k = 0; k <= c; k++) for (let i = 0; i <= c; i++) { const h = ALT[(b * c + k) * NN + a * c + i]; if (h < lo) lo = h; if (h > hi) hi = h; } const x = X0 + a * W, z = Z0 + b * W; this.lajes.push({ x, z, caixa: new T.Box3(new T.Vector3(x, lo - 2, z), new T.Vector3(x + W, hi, z + W)) }); }
+    const q = 16, c = 32; this.lajes = Array.from({ length: q * q }, () => ({ x: 0, z: 0, caixa: new T.Box3() })); for (let k = 0; k < q; k++) for (let i = 0; i < q; i++) this.#mede(i, k);
     this.chao = [1, 2, 4].map((e) => { const n = c / e, p = [], I = [], liga = (o, d) => { for (let k = 0; k < n; k++) I.push(o + k, d + k, o + k + 1, o + k + 1, d + k, d + k + 1); }; for (let k = 0; k <= n; k++) for (let i = 0; i <= n; i++) p.push(i * e, 0, k * e); for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) { const o = k * (n + 1) + i; I.push(o, o + n + 1, o + 1, o + 1, o + n + 1, o + n + 2); }
       for (const f of [(k) => [n - k, 0], (k) => [k, n], (k) => [0, k], (k) => [n, n - k]]) { const o = p.length / 3; for (const y of [0, 1]) for (let k = 0; k <= n; k++) { const [i, j] = f(k); p.push(i * e, y, j * e); } liga(o, o + n + 1); }
       const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(I); const of = new T.InstancedBufferAttribute(new Float32Array(q * q * 2), 2).setUsage(T.DynamicDrawUsage); g.setAttribute('laje', of); g.instanceCount = 0; const o = new T.Mesh(g, m); o.receiveShadow = true; o.matrixAutoUpdate = false; o.frustumCulled = false; this.cena.s.add(o); return { o, g, of }; });
   }
+
+  /** Laje de um setor: canto e caixa que a contém. */
+  #mede(si, sk) { const l = this.lajes[(sk & 15) * 16 + (si & 15)], x = X0 + si * 128, z = Z0 + sk * 128; let lo = 1e9, hi = -1e9; for (let k = 0; k < 32; k++) for (let i = 0; i < 32; i++) { const h = JAN.alt[(((sk * 32 + k) & 511) << 9) + ((si * 32 + i) & 511)]; if (h < lo) lo = h; if (h > hi) hi = h; } l.x = x; l.z = z; l.caixa.min.set(x, lo - 8, z); l.caixa.max.set(x + 128, hi + 8, z + 128); }
+  /** Setor acabado de calcular: tinge-o e manda para a placa só o quadrado que mudou. */
+  #recebe(si, sk, fino) {
+    this.#tinge(si, sk); this.#mede(si, sk); const R = this.cena.rend; if (!R) return; const P = (this.papel ??= this.#papeis()), at = this.V2d.set((si & 15) * 32, (sk & 15) * 32);
+    for (const [n, t, fonte, c] of P.l) { const d = t.image.data; for (let k = 0; k < 32; k++) { const o = (at.y + k) * JN + at.x; d.set(fonte.subarray(o * c, (o + 32) * c), k * 32 * c); } R.copyTextureToTexture(t, this.u[n].value, null, at); }
+    if (!this.pintado.has((sk & 15) * 16 + (si & 15)) || this.pintado.get((sk & 15) * 16 + (si & 15)) !== sk * 1000 + si) { this.pintado.set((sk & 15) * 16 + (si & 15), sk * 1000 + si); const tem = (si >= 0 && sk >= 0 && si < 16 && sk < 16) || viasDe(si, sk).length || lugaresDe(si, sk).length; if (tem) this.#marca(P.x, X0 + si * 128, Z0 + sk * 128, 128); else { P.x.globalCompositeOperation = 'source-over'; P.x.fillStyle = '#000'; P.x.fillRect(0, 0, 128, 128); } this.masc.generateMipmaps = !JAN.fila.some((f) => !f[3]); R.copyTextureToTexture(P.t, this.masc, null, at.multiplyScalar(4)); this.masc.generateMipmaps = true; }
+    if (fino) this.#refaz(si, sk);
+  }
+  #papeis() { const c = document.createElement('canvas'); c.width = c.height = 128; const t = new T.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; const D = (n, f, comp, o) => { const x = o ? new T.DataTexture(new Float32Array(1024), 32, 32, T.RedFormat, T.FloatType) : new T.DataTexture(new Uint8Array(4096), 32, 32); return [n, x, f, comp]; }; return { x: c.getContext('2d', { willReadFrequently: true }), t, l: [D('altT', JAN.alt, 1, true), ...['reg', 'chao', 'relva', 'flor'].map((n) => D(n, this.F[n], 4))] }; }
+  /** Parcelas semeadas antes de o setor estar fino voltam a nascer com o chão certo. */
+  #refaz(si, sk) { for (const a of [0, 1]) for (const b of [0, 1]) { const n = cv(si * 2 + a, sk * 2 + b), p = this.parcelas.get(n); if (p?.crua) { for (const s of p.sols) this.cena.sol.tira(s); this.parcelas.delete(n); this.muda = true; } } }
+  /** Põe tudo o que está à volta de um ponto pronto de uma vez: usa-se com o ecrã tapado, na viagem. */
+  apronta(x, z) { centra(x, z); avanca(0, (i, k, f) => this.#recebe(i, k, f), 2.3); for (let n = 0; n < 40 && this.#parcelas({ x, z }, 8); n++); }
+  get porFazer() { return JAN.fila.length; }
 
   /** Tapete que anda com quem joga: cada tufo reaparece do outro lado, à altura certa. */
   #tapete(g, n, lado, corpo, vento, lados) {
@@ -92,8 +130,8 @@ export class Terra {
     const B = new T.InstancedInterleavedBuffer(new Float32Array(n * 5), 5, 1).setUsage(T.DynamicDrawUsage); G.setAttribute('of', new T.InterleavedBufferAttribute(B, 2, 0)); G.setAttribute('va', new T.InterleavedBufferAttribute(B, 3, 2)); G.instanceCount = 0;
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: lados }); m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u, { sopra: AR.sopra }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 of;attribute vec3 va;uniform vec3 foco;uniform float tv,sopra;uniform sampler2D masc,reg,relva,flor;uniform highp sampler2D altT;${RUIDO}
-        float altura(vec2 p){vec2 g=clamp((p-vec2(${X0}.,${Z0}.))/${PS}.,0.,${NN - 1}.-.01);ivec2 i=ivec2(floor(g));vec2 f=fract(g);float a=texelFetch(altT,i,0).r,b=texelFetch(altT,i+ivec2(1,0),0).r,c=texelFetch(altT,i+ivec2(0,1),0).r,d=texelFetch(altT,i+ivec2(1,1),0).r;return f.x+f.y<=1.?a+f.x*(b-a)+f.y*(c-a):d+(1.-f.x)*(c-d)+(1.-f.y)*(b-d);}`)
-        .replace('#include <begin_vertex>', `vec2 b=of+${lado.toFixed(1)}*floor((foco.xz-of)/${lado.toFixed(1)}+.5);vec3 M=texture2D(masc,(b-vec2(${X0}.,${Z0}.))/${L}.).rgb;vec2 ur=(b-vec2(${X0}.,${Z0}.))/${L}.+.5/${NN}.;vec4 W=texture2D(reg,ur),V=texture2D(relva,ur),Y=texture2D(flor,ur);if(abs(b.x)<62.&&b.y<2.&&b.y>-124.)M=vec3(1.);float hh=altura(b),dd=distance(b,foco.xz)/${(lado / 2).toFixed(1)},e=va.y*(1.-smoothstep(.7,1.,dd));
+        float altura(vec2 p){vec2 g=(p-vec2(${X0}.,${Z0}.))/${PS}.;ivec2 i=ivec2(floor(g));vec2 f=fract(g);float a=texelFetch(altT,i&511,0).r,b=texelFetch(altT,(i+ivec2(1,0))&511,0).r,c=texelFetch(altT,(i+ivec2(0,1))&511,0).r,d=texelFetch(altT,(i+ivec2(1,1))&511,0).r;return f.x+f.y<=1.?a+f.x*(b-a)+f.y*(c-a):d+(1.-f.x)*(c-d)+(1.-f.y)*(b-d);}`)
+        .replace('#include <begin_vertex>', `vec2 b=of+${lado.toFixed(1)}*floor((foco.xz-of)/${lado.toFixed(1)}+.5);vec3 M=texture2D(masc,(b-vec2(${X0}.,${Z0}.))/${L}.).rgb;vec2 ur=(b-vec2(${X0}.,${Z0}.))/${L}.+.5/512.;vec4 W=texture2D(reg,ur),V=texture2D(relva,ur),Y=texture2D(flor,ur);if(abs(b.x)<62.&&b.y<2.&&b.y>-124.)M=vec3(1.);float hh=altura(b),dd=distance(b,foco.xz)/${(lado / 2).toFixed(1)},e=va.y*(1.-smoothstep(.7,1.,dd));
         ${corpo}
         float cs=cos(va.x),sn=sin(va.x);vec3 transformed=vec3(position.x*cs-position.z*sn,position.y,position.x*sn+position.z*cs)*e;float raj=.55+1.1*smoothstep(.35,.75,rd(b*.045-vec2(tv*.22,tv*.13)));float ve=max(transformed.y,0.)*${vento.toFixed(2)}*raj*(1.+sopra*1.1);transformed.x+=(sin(tv*1.7+b.x*.35+b.y*.5)+raj*.7+sopra*(1.6+.6*sin(tv*9.+b.x*2.)))*ve;vec2 pz=b-foco.xz;float pd=length(pz);transformed.xz+=pz/max(pd,.05)*max(transformed.y,0.)*1.1*smoothstep(1.05,.15,pd)*step(abs(foco.y-hh),1.4);transformed.y*=1.-.55*smoothstep(.95,.1,pd)*step(abs(foco.y-hh),1.4);transformed.z+=sin(tv*1.3+b.y*.4)*ve*.6;transformed+=vec3(b.x,hh-.03,b.y);`);
     ; s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); comAr(s);
@@ -142,28 +180,28 @@ export class Terra {
     for (let i = 0; i < 70; i++) { const s = i % 4, x = s < 2 ? (s ? 1 : -1) * (CIDADE.x + 4 + r() * 4) : (r() - 0.5) * 124, z = s < 2 ? -r() * 122 : CIDADE.z0 - 4 - r() * 4; this.#planta('rocha', x, z, 1.4 + r() * 1.8, r); } for (let i = 0; i < 16; i++) { const x = (i % 2 ? 1 : -1) * (11 + r() * 50); this.#planta('rocha', x, 2.5 + r() * 3, 0.8 + r() * 1.3, r); }
     for (const e of ESTRADAS) for (let i = 1; i < e.length - 1; i++) if (e[i][3] > 1.3) { const [x, z, , f] = e[i], a = Math.atan2(e[i + 1][0] - e[i - 1][0], e[i + 1][1] - e[i - 1][1]); for (const s of [-1, 1]) if (r() < 0.82) { const X = x + Math.cos(a) * 3.7 * s, Z = z - Math.sin(a) * 3.7 * s; this.#planta('tabuado', X, Z, 1, r, e[i][2] - 0.1 + (r() - 0.5) * 0.15, a + (s > 0 ? -Math.PI / 2 : Math.PI / 2), f / 2.7); } }
   }
-  #chave(x, z) { return (((z - Z0) / PARCELA) | 0) * 64 + (((x - X0) / PARCELA) | 0); }
+  #chave(x, z) { return cv(Math.floor((x - X0) / PARCELA), Math.floor((z - Z0) / PARCELA)); }
   #planta(t, x, z, e, r, y = alt(x, z), giro = r() * 6.28, ey = e * (0.85 + r() * 0.35)) {
     const k = this.#chave(x, z), p = this.sem.get(k) ?? this.sem.set(k, {}).get(k); (p[t] ??= []).push(...new T.Matrix4().compose(this.V.set(x, y - (t === 'rocha' ? 0.25 : t === 'tabuado' ? 0 : 0.1) * e, z), this.Q.setFromAxisAngle(this.V2.set(0, 1, 0), giro), new T.Vector3(e, ey, e)).elements);
     const R = this.tipos[t][2] * (t === 'rocha' ? e : Math.min(1.5, e)); if (R > 0 && (t !== 'rocha' || e > 0.8)) { const c = this.cena.sol.por(x - R, x + R, y - 2, y + (t === 'rocha' ? e * 0.7 : 5 * e), z - R, z + R, { cam: t === 'rocha' && e > 2 }); this.sols?.push(c); }
   }
   /** Uma parcela de 64 m nasce quando alguém se aproxima. A semente é a do sítio: volta sempre igual. */
   #semeia(i, k) {
-    const n = k * 64 + i, antes = this.sem.get(n), sols = (this.sols = []), r = semente(n * 7919 + 13), C = 5.2, x0 = X0 + i * PARCELA, z0 = Z0 + k * PARCELA, poe = (t, a, b, e) => { const h = alt(a, b), i = Math.max(Math.abs(alt(a + 1.2, b) - h), Math.abs(alt(a - 1.2, b) - h), Math.abs(alt(a, b + 1.2) - h), Math.abs(alt(a, b - 1.2) - h)) / 1.2; /* Na escarpa não há raiz que segure; na encosta, a raiz entra na terra. */ if (i < (t === 'rocha' ? 1.6 : 1)) this.#planta(t, a, b, e, r, h - Math.min(0.9, i * 0.42 * e)); }; if (antes) this.sem.set(n, Object.fromEntries(Object.entries(antes).map(([t, l]) => [t, [...l]])));
-    if (z0 + PARCELA > 60) for (let z = z0; z < z0 + PARCELA - 1; z += C) for (let x = x0; x < x0 + PARCELA - 1; x += C) {
-      const a = x + r() * C, b = z + r() * C, q = r(); if (b < 60 || a > x0 + PARCELA || b > z0 + PARCELA) continue; const d = bosque(a, b); if (d <= 0) continue; const zo = zona(a, b), mu = muralha(a, b) > 0.12;
+    const miolo = i >= 0 && k >= 0 && i < 32 && k < 32, n = cv(i, k), antes = this.sem.get(n), sols = (this.sols = []), r = semente(n * 7919 + 13), C = 5.2, x0 = X0 + i * PARCELA, z0 = Z0 + k * PARCELA, poe = (t, a, b, e) => { const h = alt(a, b), i = Math.max(Math.abs(alt(a + 1.2, b) - h), Math.abs(alt(a - 1.2, b) - h), Math.abs(alt(a, b + 1.2) - h), Math.abs(alt(a, b - 1.2) - h)) / 1.2; /* Na escarpa não há raiz que segure; na encosta, a raiz entra na terra. */ if (i < (t === 'rocha' ? 1.6 : 1)) this.#planta(t, a, b, e, r, h - Math.min(0.9, i * 0.42 * e)); }; if (antes) this.sem.set(n, Object.fromEntries(Object.entries(antes).map(([t, l]) => [t, [...l]])));
+    if (!miolo || z0 + PARCELA > 60) for (let z = z0; z < z0 + PARCELA - 1; z += C) for (let x = x0; x < x0 + PARCELA - 1; x += C) {
+      const a = x + r() * C, b = z + r() * C, q = r(); if ((miolo && b < 60) || a > x0 + PARCELA || b > z0 + PARCELA) continue; const d = bosque(a, b); if (d <= 0) continue; const zo = miolo ? zona(a, b) : regiao(a, b), mu = miolo && muralha(a, b) > 0.12;
       if (zo) {
-        const [prin, outro, mato, mx] = { neve: ['nevado', 'seca', 'rocha', 0.88], brasa: ['ardida', 'ardida', 'rocha', 1], lumes: ['cogumelo', 'cogumelo', 'rocha', 1], reis: ['cipreste', 'cipreste', 'rocha', 1], roxo: ['cipreste', 'lilas', 'urze', 0.4], papoila: ['verde', 'cipreste', 'silva', 0.7], azul: ['azulada', 'agulha', 'silva', 0.62], lua: ['verde', 'pinheiro', 'silva', 0.5], outono: ['bordo', 'outono', 'silva', 0.8] }[zo], t = mu && !['lumes', 'brasa', 'neve'].includes(zo) ? 'agulha' : r() < mx ? prin : outro;
+        const [prin, outro, mato, mx] = { neve: ['nevado', 'seca', 'rocha', 0.88], brasa: ['ardida', 'ardida', 'rocha', 1], lumes: ['cogumelo', 'cogumelo', 'rocha', 1], reis: ['cipreste', 'cipreste', 'rocha', 1], roxo: ['cipreste', 'lilas', 'urze', 0.4], papoila: ['verde', 'cipreste', 'silva', 0.7], azul: ['azulada', 'agulha', 'silva', 0.62], lua: ['verde', 'pinheiro', 'silva', 0.5], outono: ['bordo', 'outono', 'silva', 0.8] }[zo] ?? BIOMAS[zo].arv, t = mu && !['lumes', 'brasa', 'neve'].includes(zo) ? 'agulha' : r() < mx ? prin : outro;
         if (q < d * 0.55) poe(t, a, b, t === 'cogumelo' ? 0.45 + r() ** 2 * 1.5 : 0.75 + r() * 0.75); else if (q < d * 0.55 + 0.03) poe('rocha', a, b, 0.4 + r() ** 3 * (mu ? 6 : 3)); else if (q < d * 0.55 + 0.03 + (mato === 'urze' ? 0.2 : 0.07)) poe(mato, a, b, mato === 'rocha' ? 0.4 + r() : 0.7 + r() * 0.8); continue;
       }
       const br = eBreu(a, b); if (q < d * 0.72) { const s = ruido(a / 60 + 40, b / 60); poe(br > 0.4 ? (r() < 0.86 ? 'pinheiro' : 'seca') : mu ? 'pinheiro' : s > 0.64 ? 'outono' : s > 0.54 ? 'verde' : s > 0.47 ? 'seca' : 'pinheiro', a, b, 0.75 + r() * 0.95 + (br > 0.4 ? 0.35 : 0)); } else if (q < d * 0.72 + 0.035) poe('rocha', a, b, 0.4 + r() ** 3 * (mu ? 5 : 2.4)); else if (q < d * 0.72 + 0.1) poe('silva', a, b, 0.7 + r() * 0.8);
     }
-    const p = this.sem.get(n) ?? {}, o = { x: x0 + PARCELA / 2, y: alt(x0 + PARCELA / 2, z0 + PARCELA / 2) + 6, z: z0 + PARCELA / 2, l: Object.entries(p).map(([t, l]) => [t, Float32Array.from(l)]), sols }; if (antes) this.sem.set(n, antes); else this.sem.delete(n); this.sols = null; this.parcelas.set(n, o); this.muda = true; return o;
+    const p = this.sem.get(n) ?? {}, o = { x: x0 + PARCELA / 2, y: alt(x0 + PARCELA / 2, z0 + PARCELA / 2) + 6, z: z0 + PARCELA / 2, l: Object.entries(p).map(([t, l]) => [t, Float32Array.from(l)]), sols, crua: !miolo && !JAN.fino[((k >> 1) & 15) * 16 + ((i >> 1) & 15)] }; if (antes) this.sem.set(n, antes); else this.sem.delete(n); this.sols = null; this.parcelas.set(n, o); this.muda = true; return o;
   }
   /** Semeia o que está ao alcance da vista; `folga` limita quantas parcelas por quadro. */
   #parcelas(c, folga) {
-    const R = this.longe + PARCELA, i0 = Math.max(0, Math.floor((c.x - R - X0) / PARCELA)), i1 = Math.min(L / PARCELA - 1, Math.floor((c.x + R - X0) / PARCELA)), k0 = Math.max(0, Math.floor((c.z - R - Z0) / PARCELA)), k1 = Math.min(L / PARCELA - 1, Math.floor((c.z + R - Z0) / PARCELA)), falta = [];
-    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) if (!this.parcelas.has(k * 64 + i)) { const d = Math.hypot(X0 + (i + 0.5) * PARCELA - c.x, Z0 + (k + 0.5) * PARCELA - c.z); if (d < R) falta.push([d, i, k]); } falta.sort((a, b) => a[0] - b[0]); for (const [d, i, k] of falta.slice(0, falta[0]?.[0] < 90 ? 64 : folga)) this.#semeia(i, k);
+    const R = this.longe + PARCELA, i0 = Math.floor((c.x - R - X0) / PARCELA), i1 = Math.floor((c.x + R - X0) / PARCELA), k0 = Math.floor((c.z - R - Z0) / PARCELA), k1 = Math.floor((c.z + R - Z0) / PARCELA), falta = [];
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) if (!this.parcelas.has(cv(i, k))) { const d = Math.hypot(X0 + (i + 0.5) * PARCELA - c.x, Z0 + (k + 0.5) * PARCELA - c.z); if (d < R) falta.push([d, i, k]); } falta.sort((a, b) => a[0] - b[0]); for (const [d, i, k] of falta.slice(0, falta[0]?.[0] < 90 ? Math.max(folga, 6) : folga)) this.#semeia(i, k); return falta.length;
   }
 
   /** Escolhe as casas de um tapete que a câmara vê; `k` é a parte de cada casa que a qualidade deixa crescer. Dentro da cidade não há relva. */
@@ -190,6 +228,6 @@ export class Terra {
 
   qualidade(n) { this.longe = [190, 250, 300, 360][n + 1]; this.perto = [8, 14, 24, 38][n + 1]; this.muda = true; this.erva.userData.t.k = this.flores.userData.t.k = [0.08, 0.18, 0.5, 1][n + 1]; this.juncos.userData.t.k = [0.12, 0.24, 0.54, 1][n + 1]; }
   anima(cam, foco) {
-    this.foco.value.set(foco.x, foco.y, foco.z); const c = cam.position; cam.updateMatrixWorld(); this.#lajesVistas(cam); this.#parcelas(c, 1); if ((this.visto.n = (this.visto.n + 1) % 90) === 0) this.#larga(c); this.#floresta(cam);
+    this.foco.value.set(foco.x, foco.y, foco.z); const c = cam.position; cam.updateMatrixWorld(); if (centra(foco.x, foco.z)) avanca(this.folgaMs ?? 3, (i, k, f) => this.#recebe(i, k, f)); this.#lajesVistas(cam); this.#parcelas(c, 1); if ((this.visto.n = (this.visto.n + 1) % 90) === 0) this.#larga(c); this.#floresta(cam);
   }
 }
