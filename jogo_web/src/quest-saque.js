@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { N, longe, sorte } from './core.js';
 import { alt } from './core-mapa.js';
-import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO, RUNA_DE, valor } from './quest-itens.js';
+import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, TESOUROS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO, RUNA_DE, valor } from './quest-itens.js';
 import { funde, macio } from './world.js';
 import { podeAprender, RUNAS } from './quest-talentos.js';
 
@@ -25,7 +25,7 @@ export class Saque {
   morreu(b) {
     if (this.calado) return; const j = this.j, id = b.casa?.id, nv = b.casa?.nv ?? this.perigo(id), h = j.heroi, elite = !!b.elite, chefe = !!b.c.nome || b.t === 'barqueiro'; this.xp(XP[b.t] * (elite ? 3 : 1) * (1 + (nv - 1) * 0.12)); this.conta(b.t); if (elite) this.conta('elite');
     if (Math.random() < (BOLSO[b.t] ?? (chefe ? 1 : 0))) j.ermo.ganha({ ouro: Math.round((chefe ? 45 : elite ? 14 : 2) * nv ** 0.7 * sorte(0.8, 1.4)) }); if (RUNA_DE[b.t]) this.runa(RUNA_DE[b.t]); if (h.a.sorve && h.hp > 0) h.hp = Math.min(h.max, h.hp + h.a.sorve); const s = h.a.sorte;
-    if (chefe) { this.larga(b.p, tesouro(this.R, b.t, Math.round(nv))); this.larga(b.p, gera(this.R, nv, { min: 2, sorte: s, s: 'peito' })); this.larga(b.p, gera(this.R, nv, { min: 1, sorte: s })); }
+    if (chefe) { if (TESOUROS[b.t]) this.larga(b.p, tesouro(this.R, b.t, Math.round(nv))); this.larga(b.p, gera(this.R, nv, { min: 2, sorte: s, s: 'peito' })); this.larga(b.p, gera(this.R, nv, { min: 1, sorte: s })); }
     else if (elite) { this.larga(b.p, gera(this.R, nv + 1, { min: 1, sorte: s + 0.4 })); j.ermo.ganha({ ferro: 2 }); } else if (Math.random() < CAI[b.t] * (1 + s)) this.larga(b.p, gera(this.R, nv, { sorte: s }));
   }
   runa(e) { this.R.runas[e]++; this.j.diz('runa', { e }); this.j.diz('ganho', { texto: `+1 ${RUNAS[e][0].toLowerCase()}` }); }

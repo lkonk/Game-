@@ -12,7 +12,7 @@ export class Efeitos {
       void main(){v=c;float q=clamp(l.x/max(l.y,.001),0.,1.);v.a*=l.w>1.5&&l.w<2.5?min(1.,q*1.6)*min(1.,(1.-q)*5.):clamp(q*2.,0.,1.);vec4 p=modelViewMatrix*vec4(position,1.);vec3 w=(viewMatrix*vec4(vel,0.)).xyz;f=vec3(l.w,w.xy+vec2(0.,1e-4));float s=l.z*(l.w>1.5&&l.w<2.5?1.+(1.-q)*2.2:1.)*(l.w>.5&&l.w<1.5?1.+min(length(w.xy)*.28,3.):1.);gl_PointSize=l.x>0.?s*esc/max(.4,-p.z):0.;gl_Position=projectionMatrix*p;}`,
       fragmentShader: `varying vec4 v;varying vec3 f;uniform float t;${RUIDO}
       void main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float a;vec3 c=v.rgb;if(f.x<.5)a=smoothstep(1.,.35,length(p));else if(f.x<1.5){vec2 d=normalize(f.yz);float u=dot(p,d),w=dot(p,vec2(-d.y,d.x)),q=1.+min(length(f.yz)*.28,3.);a=smoothstep(1.,.2,abs(u))*smoothstep(1.,.25,abs(w)*q*1.5);c*=1.+a;}else if(f.x<2.5){float n=rd(p*2.2+v.rg*9.+t*.4);a=smoothstep(1.,.1,length(p)+(n-.5)*.7)*(.55+.5*n);}else a=step(max(abs(p.x),abs(p.y)),.72);
-      a*=v.a;if(a<.02)discard;gl_FragColor=vec4(c,a);
+      a*=v.a;if(a<.02)discard;c/=1.+max(c.r,max(c.g,c.b))*.22;gl_FragColor=vec4(c,a);
       #include <colorspace_fragment>
       }` })); m.frustumCulled = false; m.renderOrder = 9; this.cena.s.add(m);
   }
@@ -34,7 +34,7 @@ export class Efeitos {
 
   #ondas() {
     const g = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), f = `varying vec2 v;uniform vec4 cor;uniform float k,tipo,t;${RUIDO}
-      void main(){vec2 p=v*2.-1.;float r=length(p);if(r>1.)discard;float a=atan(p.y,p.x),n=rd(vec2(a*3.,r*5.-t*2.));float o;if(tipo<.5){float w=k;o=smoothstep(.16,.0,abs(r-w))*(1.-k)*(.6+.8*n)+smoothstep(w,0.,r)*(1.-k)*.12;}
+      void main(){vec2 p=v*2.-1.;float r=length(p);if(r>1.)discard;float a=atan(p.y,p.x),n=rd(vec2(a*3.,r*5.-t*2.));float o;if(tipo<.5){float w=k;float z=1.-k;o=smoothstep(.045,.0,abs(r-w))*z*(.35+.9*n)+smoothstep(.2,.0,w-r)*step(r,w)*z*z*.32*smoothstep(.25,.75,rd(vec2(a*9.,r*3.)))+smoothstep(.012,.0,abs(r-w*.86))*z*.3;o*=.62;}
       else{o=smoothstep(.05,.0,abs(r-.96))*.9+step(r,k*.96)*(.2+.25*n)+smoothstep(.04,.0,abs(r-k*.96))*.8;o*=.75+.25*sin(t*18.);}if(o<.01)discard;gl_FragColor=vec4(cor.rgb*o,1.);
       #include <colorspace_fragment>
       }`; this.discos = Array.from({ length: 14 }, () => { const u = { cor: { value: new T.Vector4() }, k: { value: 0 }, tipo: { value: 0 }, t: this.cena.u.t }, m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: f })); m.visible = false; m.renderOrder = 7; this.cena.s.add(m); return { m, u, t: 0, d: 1 }; });

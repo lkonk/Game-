@@ -28,7 +28,7 @@ export const DOM_DE = Object.fromEntries(ORDEM.map((k) => [DONS[k].reg, k]));
 const VX = 'varying vec2 v;varying vec3 w;varying float b;void main(){v=uv;w=position;vec4 p=modelViewMatrix*vec4(position,1.);b=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}', FIM = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
 export class Dons {
-  constructor(jogo) { this.j = jogo; this.l = []; this.m = {}; this.isco = null; this.parado = 0; this.luzT = 0; this.brasa = jogo.cena.poeBrasa(0, -90, 0, 0xffffff, 110, 15, () => this.luzT); }
+  constructor(jogo) { this.j = jogo; this.l = []; this.m = {}; this.isco = null; this.parado = 0; this.luzT = 0; this.brasa = jogo.cena.poeBrasa(0, -90, 0, 0xffffff, 30, 15, () => this.luzT); }
   get D() { return this.j.p.dons; }
   get sabidos() { const s = this.D?.sabe ?? {}; return ORDEM.filter((k) => s[k]); }
   get uso() { const D = this.D; return D && D.sabe[D.uso] ? D.uso : null; }
@@ -41,7 +41,7 @@ export class Dons {
 
   /** Malha com chão ou volume próprio, feita na primeira vez que faz falta. */
   #malha(k, geo, frag, add = true) { if (this.m[k]) return this.m[k]; const C = this.j.cena, m = new T.Mesh(geo(), new T.ShaderMaterial({ uniforms: { t: C.u.t, k: { value: 1 }, q: { value: 0 } }, vertexShader: VX, fragmentShader: `varying vec2 v;varying vec3 w;varying float b;uniform float t,k,q;${RUIDO}void main(){${frag}${FIM}}`, transparent: true, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending })); m.frustumCulled = false; m.renderOrder = 7; m.visible = false; C.s.add(m); return (this.m[k] = m); }
-  #brilha(p, c, k = 1) { const b = this.brasa; b.x = p.x; b.y = p.y + 1.6; b.z = p.z; b.c = c; this.luzT = Math.max(this.luzT, k); this.j.cena.focoT = 0; }
+  #brilha(p, c, k = 1) { const b = this.brasa; b.x = p.x; b.y = p.y + 2.6; b.z = p.z; b.c = c; this.luzT = Math.max(this.luzT, k); this.j.cena.focoT = 0; }
   #alvo(h, r) { const a = h.alvo; if (a?.hp > 0 && longe(a.p, h.p) < r + 5) return a; let q = null, m = 1e9; for (const b of this.j.bestas.vivas) { const d = longe(b.p, h.p); if (d > r || b.est === 'sobe' || b.some || Math.abs(b.p.y - h.p.y) > 5) continue; const g = Math.atan2(b.p.x - h.p.x, b.p.z - h.p.z) - h.rumo, n = d + Math.abs(Math.atan2(Math.sin(g), Math.cos(g))) * 5; if (n < m) { m = n; q = b; } } return q; }
   #perto(c, r, dy = 2.6) { return this.j.bestas.vivas.filter((b) => longe(b.p, c) < r + b.c.raio && Math.abs(b.p.y - c.y) < dy && b.est !== 'sobe'); }
 

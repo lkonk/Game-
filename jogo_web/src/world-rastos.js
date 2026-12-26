@@ -14,7 +14,7 @@ export class Rastos {
       else if(o.z<1.5){float e=smoothstep(.62,.7,m)*q;c=mix(vec3(.016,.012,.01),vec3(3.,.75,.12)*(.6+.4*sin(t*7.+m*30.)),e);al=borda*(.78+.2*m);}
       else if(o.z<2.5){float g=gretas(p*2.2);c=mix(vec3(.42,.58,.7),vec3(.85,1.,1.15),smoothstep(.12,.0,g));al=borda*(.45+.45*m);}
       else if(o.z<3.5){float b=smoothstep(.52,.6,n*.75+(1.-r)*.55+.04);c=cor*(.55+.5*m);al=b*.86;}
-      else if(o.z<4.5){float an=smoothstep(.035,.0,abs(r-.93))+smoothstep(.02,.0,abs(r-.8))+smoothstep(.03,.0,abs(r-.42));float se=floor((a+3.1416)/6.2832*12.+t*.12),lo=fract((a+3.1416)/6.2832*12.+t*.12);float gl=step(.62,rd(vec2(se*3.7,floor(r*16.))+s))*step(.8,r+.13)*step(r,.93)*step(.2,lo)*step(lo,.8);float es=smoothstep(.03,.0,abs(sin(a*3.+t*.3)*.42-r+.3))*step(r,.8);c=cor*(1.2+.6*sin(t*3.));al=clamp(an+gl*.9+es*.7,0.,1.)*q;}
+      else if(o.z<4.5){float an=smoothstep(.035,.0,abs(r-.93))+smoothstep(.02,.0,abs(r-.8))+smoothstep(.03,.0,abs(r-.42));float se=floor((a+3.1416)/6.2832*12.+t*.12),lo=fract((a+3.1416)/6.2832*12.+t*.12);float gx=floor((lo-.24)/.52*4.),gy=floor((r-.822)/.086*5.);float gl=step(.46,h2(vec2(se*7.+min(gx,3.-gx),gy+floor(s*50.))))*step(.822,r)*step(r,.908)*step(.24,lo)*step(lo,.76);float es=smoothstep(.03,.0,abs(sin(a*3.+t*.3)*.42-r+.3))*step(r,.8);c=cor*(.62+.16*sin(t*3.))*(.75+.5*n);al=clamp(an*.8+gl*.85+es*.5,0.,1.)*q*(.7+.5*m);}
       else{float g=rd(p*2.+t*.1);c=mix(cor*.35,cor,smoothstep(.45,.7,g));al=borda*(.5+.4*g);}
       gl_FragColor=vec4(c,al*k);if(gl_FragColor.a<.012)discard;
       #include <tonemapping_fragment>

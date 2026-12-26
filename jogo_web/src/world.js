@@ -57,6 +57,7 @@ const CEUS = {
   escola: { alto: 0x1c4a50, baixo: 0x1a2e2c, luz: 0x9fe0dc, nev: 0x0e3036, forca: 0.95, amb: 3.1, chuva: 0, veu: 0.008, astro: 0, dir: [0.25, 0.9, 0.2], foco: [5, 21, 4] },
   coro: { alto: 0x18303c, baixo: 0x141c24, luz: 0xa8c4e0, nev: 0x0a1822, forca: 0.8, amb: 2.9, chuva: 0, veu: 0.004, astro: 0, dir: [0, 0.8, 0.6], foco: [0, 18, 12] },
   cripta: { alto: 0x0a0e14, baixo: 0x141a22, luz: 0x8fa6c8, nev: 0x0c1016, forca: 0.0, amb: 3.6, chuva: 0, veu: 0.012, astro: 0, dir: [0.2, 0.9, 0.3], foco: [3, 21, 4] },
+  ...Object.fromEntries([['paul', 0x0a1a18, 0x12241c, 0x9fd8b8], ['lumes', 0x081c24, 0x14202c, 0x8fe0e8], ['reis', 0x14100a, 0x241c10, 0xffe0a8], ['roxo', 0x140a22, 0x20142c, 0xd0a8ff], ['brasa', 0x1a0a06, 0x2c140a, 0xffb080], ['papoila', 0x180c0c, 0x261614, 0xffc8b0], ['neve', 0x0c1826, 0x18283a, 0xc8e8ff], ['azul', 0x061430, 0x0e2040, 0x90b8ff], ['lua', 0x10122a, 0x1c2038, 0xd8dcff], ['outono', 0x181006, 0x2a1c0c, 0xffd090]].map(([k, alto, baixo, luz]) => [`fundo-${k}`, { alto, baixo, luz, nev: baixo, forca: 0, amb: 5.2, chuva: 0, veu: 0.011, astro: 0, dir: [0.2, 0.9, 0.3], foco: [3, 21, 4] }])),
   aurora: { alto: 0x3f6a90, baixo: 0xe8b47e, luz: 0xffeccb, nev: 0xa08a78, forca: 3.2, amb: 1.5, chuva: 0, veu: 0.004, astro: 0.9, dir: [0.5, 0.16, 1], foco: [15, 13, 8] },
 };
 

@@ -43,7 +43,7 @@ export class Carta {
     for (const q of FECHAVEIS) if (!T.aberta(q)) { const o = this.bruma[q]; poe({ id: 0, terra: q, nome: REGIOES[q], x: o.x, z: o.z, k: 't', peso: 8, bi: GUARDIAO[q], es: 1.7 }); }
     for (const l of LUGARES) { const f = E.acesos[l.id], v = E.vistos[l.id]; if (!T.chega(l)) continue; if (f || v || E.boatos[l.id]) poe({ id: l.id, nome: l.nome, x: l.x, z: l.z, k: f ? 'f' : v ? '' : 'b', peso: f ? 5 : v ? 3 : 2, d: l.id, bi: E.limpos[l.id] ? null : ronda(l.id), es: 0.72 + l.r / 90 }); else poe({ id: 0, nome: 'Por descobrir', x: l.x, z: l.z, k: 'q', peso: 1, bi: ronda(l.id), es: 0.8, diz: `Quem de lá voltou fala de ${RUMOR[ronda(l.id)]}.` }); }
     for (const m of this.j.cronicas.marcas()) poe({ id: 0, nome: m.nome, x: m.x, z: m.z, k: 'c', peso: 7, cron: m.k, diz: m.nova ? 'Alguém aqui tem uma história por acabar.' : `${m.t}.` });
-    for (const m of this.j.caminho.marcas()) poe({ id: 0, nome: m.t, x: m.x, z: m.z, k: 'e', peso: 4, diz: 'Só está aqui hoje.' }); for (const q of this.l) q.larg = q.b.offsetWidth;
+    for (const m of this.j.caminho.marcas()) poe({ id: 0, nome: m.t, x: m.x, z: m.z, k: 'e', peso: 4, diz: 'Só está aqui hoje.' }); for (const m of this.j.fundos.marcas()) poe({ id: 0, nome: m.nome, x: m.x, z: m.z, k: m.feito ? 'e u feito' : 'e u', peso: 5, diz: m.diz }); for (const q of this.l) q.larg = q.b.offsetWidth;
   }
 
   // ---------- Mexer ----------

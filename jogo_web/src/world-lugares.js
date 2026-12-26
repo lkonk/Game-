@@ -8,9 +8,9 @@ const PI = Math.PI, PEDRA = 0x8b887b, PEDRA2 = 0x6f6d64, NEGRA = 0x5b514c, PAU =
 const arco = (o, R, ky, x, y, z, w, h, d, c, pad = 1, n = 10, a0 = 0, a1 = PI) => { for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; o.bloco(w, h, d, x + Math.cos(a) * R, y + Math.sin(a) * R * ky, z, c, pad, 0, 0, a); } };
 /** Cano entre dois pontos. */
 const Q = new T.Quaternion(), U = new T.Vector3(0, 1, 0), D = new T.Vector3();
-const vara = (o, a, b, r0, r1, c, pad = 0, n = 7) => { D.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = D.length(); o.forma(cil(r1, r0, l, n).applyQuaternion(Q.setFromUnitVectors(U, D.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), c, pad, r0 * 6, l); };
+export const vara = (o, a, b, r0, r1, c, pad = 0, n = 7) => { D.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = D.length(); o.forma(cil(r1, r0, l, n).applyQuaternion(Q.setFromUnitVectors(U, D.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), c, pad, r0 * 6, l); };
 /** Correia de varas por uma curva de pontos, a afinar. */
-const curva = (o, p, r0, r1, c, pad = 0, n = 7) => { for (let i = 1; i < p.length; i++) { const k = (i - 1) / (p.length - 1), q = i / (p.length - 1); vara(o, p[i - 1], p[i], r0 + (r1 - r0) * k, r0 + (r1 - r0) * q, c, pad, n); } };
+export const curva = (o, p, r0, r1, c, pad = 0, n = 7) => { for (let i = 1; i < p.length; i++) { const k = (i - 1) / (p.length - 1), q = i / (p.length - 1); vara(o, p[i - 1], p[i], r0 + (r1 - r0) * k, r0 + (r1 - r0) * q, c, pad, n); } };
 
 /** Rei de pedra: manto pregueado, coroa, barba e espada à frente. `e` é a escala (1 = 2 m); `partida` tira-lhe a cabeça. */
 export function estatua(o, x, y, z, ry, e, c = PEDRA2, { sentado = false, partida = false, pad = 13 } = {}) {
@@ -22,7 +22,7 @@ export function estatua(o, x, y, z, ry, e, c = PEDRA2, { sentado = false, partid
   if (!sentado) { o.bloco(0.11 * e, 1.24 * e, 0.035 * e, 0, 0.66 * e, 0.5 * e, c, pad); o.bloco(0.42 * e, 0.06 * e, 0.07 * e, 0, 1.28 * e, 0.5 * e, c, pad); o.bloco(0.05 * e, 0.26 * e, 0.05 * e, 0, 1.42 * e, 0.5 * e, c, pad); }
 }
 /** Cogumelo com chapéu aceso. */
-const cogumelo = (o, x, y, z, h, R, c, t = 0.2) => { o.em(x, y, z); curva(o, [[0, -0.6, 0], [t * h * 0.2, h * 0.4, 0], [t * h * 0.5, h * 0.8, t * h * 0.1], [t * h * 0.6, h, t * h * 0.15]], h * 0.075 + 0.12, h * 0.045 + 0.07, 0xb9b7a4, 2); o.forma(macio(molda(new T.SphereGeometry(R, 18, 8, 0, 6.3, 0, 1.75), (v) => { v.y *= 0.62; const a = Math.atan2(v.x, v.z); if (v.y < 0.12 * R) v.y -= 0.1 * R * (0.5 + 0.5 * Math.sin(a * 5)); }).translate(t * h * 0.6, h, t * h * 0.15), 0xffffff), c, 10, 6, 3); o.forma(new T.CircleGeometry(R * 0.92, 18).rotateX(PI / 2).translate(t * h * 0.6, h - 0.02 * R, t * h * 0.15), c, 10, 5, 5); };
+export const cogumelo = (o, x, y, z, h, R, c, t = 0.2) => { o.em(x, y, z); curva(o, [[0, -0.6, 0], [t * h * 0.2, h * 0.4, 0], [t * h * 0.5, h * 0.8, t * h * 0.1], [t * h * 0.6, h, t * h * 0.15]], h * 0.075 + 0.12, h * 0.045 + 0.07, 0xb9b7a4, 2); o.forma(macio(molda(new T.SphereGeometry(R, 18, 8, 0, 6.3, 0, 1.75), (v) => { v.y *= 0.62; const a = Math.atan2(v.x, v.z); if (v.y < 0.12 * R) v.y -= 0.1 * R * (0.5 + 0.5 * Math.sin(a * 5)); }).translate(t * h * 0.6, h, t * h * 0.15), 0xffffff), c, 10, 6, 3); o.forma(new T.CircleGeometry(R * 0.92, 18).rotateX(PI / 2).translate(t * h * 0.6, h - 0.02 * R, t * h * 0.15), c, 10, 5, 5); };
 
 const PLANTAS = {
   estalagem(C, o, x, z, y) {
