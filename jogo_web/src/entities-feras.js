@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { prende, vira } from './core.js';
 import { materia, macio, molda } from './world-oficina.js';
-import { Barro, esculpe, PELE, PELO, COURO } from './entities-escultor.js';
+import { Barro, esculpe, inscreve, PELE, PELO, COURO } from './entities-escultor.js';
 import { tom } from './entities-corpo.js';
 
 const { sin, cos, abs, max, min, PI } = Math, MOLDES = new Map(), ESFERA = new T.Sphere(new T.Vector3(0, 0.8, 0), 4), LADOS = [['D', -1], ['E', 1]];
@@ -43,7 +43,7 @@ export class Fera {
   constructor(d) {
     const F = (this.F = FERAS[d.fera]), e = (this.e = d.h / 1.0), J = F.juntas.map((j) => j[0]); this.fera = true; this.d = d; this.h = d.h * 1.05; this.no = new T.Group(); this.corpo = new T.Group(); this.corpo.scale.setScalar(e); this.no.add(this.corpo); this.mat = materia({ figura: true }); this.j = {}; this.alvo = {}; this.y0 = {}; this.fase = Math.random() * 6; this.brilho = 0; this.estilo = 'fera'; this.t = Math.random() * 9; this.rumo = null; this.voo = 0; this.incl = 0;
     for (const [n, pai, x, y, z] of F.juntas) { const g = new T.Group(); g.position.set(x, y, z); (pai ? this.j[pai] : this.corpo).add(g); this.j[n] = g; this.alvo[n] = [0, 0, 0]; } this.qy = this.qa = F.alt; this.corpo.scale.setScalar(1); this.no.updateMatrixWorld(true); const M = {}; for (const n of J) M[n] = this.j[n].matrixWorld.clone();
-    let g = MOLDES.get(d.chave); if (!g) { const b = new Barro(M, J), p = []; F.faz(b, p, d); g = esculpe(b, p, { fino: d.fino ?? 0.8 }); g.userData.fica = true; MOLDES.set(d.chave, g); } const m = (this.pele = new T.SkinnedMesh(g, this.mat)); m.castShadow = true; m.boundingSphere = ESFERA; this.corpo.add(m); m.updateMatrixWorld(true); this.osso = new T.Skeleton(J.map((n) => this.j[n])); m.bind(this.osso); this.corpo.scale.setScalar(e);
+    let g = MOLDES.get(d.chave); if (!g) { const b = new Barro(M, J), p = []; F.faz(b, p, d); g = esculpe(b, p, { fino: d.fino ?? 0.8 }); g.userData.fica = true; MOLDES.set(d.chave, g); } const m = (this.pele = new T.SkinnedMesh(g, this.mat)); m.castShadow = true; m.boundingSphere = ESFERA; this.corpo.add(m); inscreve(this.no, m, d.h * 1.6); m.updateMatrixWorld(true); this.osso = new T.Skeleton(J.map((n) => this.j[n])); m.bind(this.osso); this.corpo.scale.setScalar(e);
     const mo = new T.MeshBasicMaterial({ color: d.olhos ?? 0xffc24a }); mo.color.multiplyScalar(2.2); for (const [x, y, z, r] of [F.olho, ...(F.mais ?? [])]) for (const s of [-1, 1]) { const o = new T.Mesh(new T.SphereGeometry(r, 8, 6), mo); o.position.set(s * x, y, z); this.j.cab.add(o); } this.anda(0, 0);
   }
   estado(x, y, z, w) { this.mat.userData.est.value.set(x, y, z, w); }

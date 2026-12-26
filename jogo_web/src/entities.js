@@ -3,7 +3,7 @@ import * as T from 'three';
 import { N, FOGOS, prende, longe, sorte, vira, escolhe } from './core.js';
 import { alt, RUAS, aEstrada } from './core-mapa.js';
 import { pinta, macio, molda, materia, caixa, tubo, funde, ABRIGO } from './world.js';
-import { Barro, esculpe, PANO, COURO, METAL, PELO } from './entities-escultor.js';
+import { Barro, esculpe, inscreve, PANO, COURO, METAL, PELO } from './entities-escultor.js';
 import { corpo, saia, capa as capaDe, gola, tom, cabeleira, pesoCabelo, roupa, punhos } from './entities-corpo.js';
 
 const CM = N.calcada.meia, JUNTAS = ['q', 'tr', 'cab', 'bD', 'aD', 'bE', 'aE', 'pD', 'cD', 'pE', 'cE'];
@@ -52,7 +52,7 @@ export class Figura {
       if (d.manguito) for (const L of 'DE') rijas.push([`a${L}`, [torno([[0.043 * mg0, -0.255], [0.052 * mg0, -0.25], [0.058 * mg0, -0.16], [0.066 * mg0, -0.075], [0.07 * mg0, -0.065], [0.06 * mg0, -0.06]], d.manguito, { n: 14, f: 0.35 }), ...[-0.225, -0.1].map((y) => torno([[0.05 * mg0 + (y > -0.2 ? 0.014 : 0.004), y - 0.008], [0.055 * mg0 + (y > -0.2 ? 0.014 : 0.004), y], [0.05 * mg0 + (y > -0.2 ? 0.014 : 0.004), y + 0.008]], tom(d.manguito, 0.6), { n: 14 }))]]);
       if (d.tronco) rijas.push(['tr', d.tronco()]); const cc = []; if (d.chapeu) cc.push(...CHAPEU[d.chapeu[0]](d.chapeu[1])); if (d.cabeca) cc.push(...d.cabeca()); if ((d.cabelo || d.barba) && d.raca !== 'oco' && d.raca !== 'caveira') rijas.push(['cab', cabeleira(d), PELO, pesoCabelo]); if (!d.olhos && d.raca !== 'oco') for (const s of [-1, 1]) cc.push(ovo(0.0145, 0.0082, 0.011, s * 0.0405 * (d.rosto ?? 1), 0.1835, 0.0965, 0xb3a896, 0, 10), ovo(0.0074, 0.0078, 0.005, s * 0.0398 * (d.rosto ?? 1), 0.1835, 0.1075, d.iris ?? 0x2b1d12, 0, 8), macio(new T.CapsuleGeometry(0.0042, 0.026, 2, 6).rotateZ(PI / 2 + s * (0.1 + (d.zanga ?? 0.1) * 0.4)).translate(s * 0.043 * (d.rosto ?? 1), 0.2065, 0.108), d.pelo ?? 0x3b2a1d, 0)); if (cc.length) rijas.push(['cab', cc]); d.pecas?.(rijas, d);
       geo = esculpe(b, rijas, { fino: d.fino ?? 1 }); if (d.chave) { geo.userData.fica = true; MOLDES.set(d.chave, geo); } }
-    const m = (this.pele = new T.SkinnedMesh(geo, this.mat)); m.castShadow = !!d.sombra; m.boundingSphere = ESFERA; this.corpo.add(m); m.updateMatrixWorld(true); this.osso = new T.Skeleton(JUNTAS.map((n) => this.j[n])); m.bind(this.osso); for (const n of ['bD', 'bE', 'pD', 'pE']) this.j[n].rotation.z = 0; this.corpo.scale.copy(guarda);
+    const m = (this.pele = new T.SkinnedMesh(geo, this.mat)); m.castShadow = !!d.sombra; m.boundingSphere = ESFERA; this.corpo.add(m); inscreve(this.no, m, d.h); m.updateMatrixWorld(true); this.osso = new T.Skeleton(JUNTAS.map((n) => this.j[n])); m.bind(this.osso); for (const n of ['bD', 'bE', 'pD', 'pE']) this.j[n].rotation.z = 0; this.corpo.scale.copy(guarda);
     if (d.olhos) { const y = d.raca === 'fera' ? 0.19 : d.raca === 'gente' || !d.raca ? 0.181 : 0.187, z = d.raca === 'fera' ? 0.104 : 0.097, o = new T.Mesh(funde([-1, 1].map((s) => pinta(new T.SphereGeometry(0.0105, 8, 6).translate(s * 0.0425, y, z), d.olhos))), new T.MeshBasicMaterial({ vertexColors: true })); o.material.color.setScalar(2.4); cab.add(o); }
     if (d.mao) { this.arma = new T.Group(); this.arma.position.set(0.012, -0.305, 0.01); this.j.aD.add(this.arma); malha(this.arma, d.mao()); }
     if (d.escudo) { this.escudo = new T.Group(); this.escudo.position.set(0.07, -0.2, 0.03); this.j.aE.add(this.escudo); malha(this.escudo, d.escudo()); }
