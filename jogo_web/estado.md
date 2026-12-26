@@ -316,6 +316,14 @@ Pedido: usar "Forsaken Realms: Vahrin's Call" como base para a construção do m
 
 Verificado, sem erros na consola: as 60 arcas ao alcance a pé; saída pela porta ou frente de 94 recantos; travessia de 4,8 km a cavalo na qualidade baixa; duas cidades; uma noite; 772×257, 844×390, 390×844 e 360×800; partidas da versão anterior a abrir. Peso na qualidade baixa: mais 15 a 40 % de triângulos no campo e na praça, e mais nas ruas com muita gente à vista; o carregamento ficou igual (12,8 s contra 12,5 s, sem placa gráfica).
 
+## Chuva presa ao mundo (26/12, 20:17)
+Pedido, com gravação do iPhone: a chuva no chão seguia o personagem, "tipo um PNG no chão". Causa: os anéis eram sorteados à volta do herói e andavam com ele.
+
+- Cada gota bate num ponto fixo do mundo e faz uma pequena coroa de água (`#salpicos` em `world-clima.js`). Os anéis só aparecem dentro das poças e do paul (`ONDAS` em `world-oficina.js`).
+- Fios de chuva, neve, cinza e pó somam o caminho andado quadro a quadro: mudar o vento já não os arrasta.
+- Com chuva, o sol não faz brilho branco nas poças e o cavalo levanta água em vez de pó.
+- Verificado: com o herói 1,3 m ao lado e o tempo parado, 97 % dos pontos da chuva ficam no mesmo sítio (o resto é a orla).
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.

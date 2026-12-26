@@ -3,7 +3,7 @@ import * as T from 'three';
 import { recantoEm } from './core-recantos.js';
 import { MAPA, CIDADE, LUGARES, ESTRADAS, PESO, FECHAVEIS, ZONA, alt, aEstrada, bosque, eBreu, muralha, zona, noMiolo, regiao, semente, ruido, SITIOS, COLUNAS } from './core-mapa.js';
 import { JAN, BIOMAS, BIDS, VIAS, LONGES, centra, avanca, viasDe, lugaresDe } from './core-longe.js';
-import { folha, pinta, macio, molda, materia, funde, cose, coseFolhas, sombraFolhas, Retratos, comAr, RUIDO, RUIDO_T, RUT, TEMPO, AR, CALCETA } from './world-oficina.js';
+import { folha, pinta, macio, molda, materia, funde, cose, coseFolhas, sombraFolhas, Retratos, comAr, RUIDO, RUIDO_T, RUT, TEMPO, AR, CALCETA, ONDAS } from './world-oficina.js';
 
 const { x0: X0, z0: Z0, lado: L, passo: PS, n: NN } = MAPA, PARCELA = 64, FINA = 136, JN = 512;
 /** Tinta de cada terra: chão e força, erva e altura, flores e quantas. */
@@ -74,7 +74,7 @@ export class Terra {
     this.u.altT = { value: new T.DataTexture(JAN.alt, JN, JN, T.RedFormat, T.FloatType) }; this.u.altT.value.wrapS = this.u.altT.value.wrapT = T.RepeatWrapping; this.u.altT.value.needsUpdate = true;
     const m = new T.MeshLambertMaterial(); m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 laje;varying vec3 vG,vNo;uniform highp sampler2D altT;float no(ivec2 i){return texelFetch(altT,i&511,0).r;}`).replace('#include <beginnormal_vertex>', `ivec2 iN=ivec2(floor((laje-vec2(${X0}.,${Z0}.))/${PS}.+position.xz+.5));vec3 objectNormal=normalize(vec3(no(iN-ivec2(1,0))-no(iN+ivec2(1,0)),${2 * PS}.,no(iN-ivec2(0,1))-no(iN+ivec2(0,1))));`).replace('#include <begin_vertex>', `vec3 transformed=vec3(laje.x+position.x*${PS}.,no(iN)-position.y*7.,laje.y+position.z*${PS}.);vG=transformed;vNo=objectNormal;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG,vNo;uniform sampler2D masc,fina,reg,chao;uniform float tv;vec3 brasa=vec3(0.);float poca=0.;${RUIDO_T}${CALCETA}`).replace('#include <color_fragment>', `#include <color_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG,vNo;uniform sampler2D masc,fina,reg,chao;uniform float tv;vec3 brasa=vec3(0.);float poca=0.;${RUIDO_T}${CALCETA}${ONDAS}`).replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 uf=(vG.xz+vec2(68.,130.))/${FINA}.;vec3 M=uf.x>0.&&uf.x<1.&&uf.y>0.&&uf.y<1.?texture2D(fina,uf).rgb:texture2D(masc,(vG.xz-vec2(${X0}.,${Z0}.))/${L}.).rgb;float ds=length(vViewPosition),nit=1.-smoothstep(12.,55.,ds);
       float a=rd(vG.xz*.045),b=rd(vG.xz*.31),d=rd(vG.xz*2.3),g=rd(vG.xz*9.)*.55+rd(vG.xz*27.)*.45,inc=1.-normalize(vNo).y;
       vec3 c=mix(vec3(.07,.105,.032),vec3(.21,.18,.07),clamp(a*.75+b*.55-.12,0.,1.));c=mix(c,vec3(.088,.08,.066),smoothstep(.55,.8,rd(vG.xz*.02+9.))*.7);
@@ -94,9 +94,9 @@ export class Terra {
       float sx=h2(floor(vG.xz*3.1)),sd=length(fract(vG.xz*3.1)-.5-vec2(sx-.5,h2(floor(vG.xz*3.1)+7.)-.5)*.5);c=mix(c,c*1.5+.012,nit*step(.86,sx)*smoothstep(.05+.16*h2(vec2(sx,3.)),.03,sd)*(1.-smoothstep(.1,.3,M.g)));
       c*=mix(.5+.42*d*nit+.55*g*nit+.32*(1.-nit),.97,pv);
       poca=max(pc*.8,molha*smoothstep(.66,.74,rd(vG.xz*.37+3.)*.8+.2*d))*(1.-smoothstep(.008,.03,inc))*(1.-smoothstep(40.,90.,ds))*(1.-smoothstep(.2,.5,W.r));c*=1.-molha*.34-poca*.42;c*=1.-nuv.z*smoothstep(.42,.68,rd(vG.xz*.013+nuv.xy)*.7+.3*rd(vG.xz*.037+nuv.xy*1.7));altF=mix(d*.35+g*.4,ph*1.15*(1.-poca),pv)+rk*roc*5.;altK=(.055+.03*pv)*(1.-.8*smoothstep(.2,.6,W.r))*(1.-smoothstep(6.,34.,ds))+.05*roc*(1.-smoothstep(60.,160.,ds));diffuseColor.rgb=c; }`)
-        .replace('#include <opaque_fragment>', `outgoingLight+=brasa;if(max(molha,poca)>.01){vec3 vv=normalize(vViewPosition),up=normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,poca));float ri=(rd(vG.xz*7.+tv*3.)-.5)*(.15+molha);up=normalize(up+(viewMatrix*vec4(ri,0.,ri*.7,0.)).xyz*.05);float fr=pow(1.-max(dot(up,vv),0.),4.);outgoingLight=mix(outgoingLight,ceuC,clamp(poca*(.05+.7*fr)+molha*.06*fr,0.,.62));
+        .replace('#include <opaque_fragment>', `outgoingLight+=brasa;if(max(molha,poca)>.01){vec3 vv=normalize(vViewPosition),up=normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,poca));float ri=(rd(vG.xz*7.+tv*3.)-.5)*(.15+molha);up=normalize(up+(viewMatrix*vec4(ri,0.,ri*.7,0.)).xyz*.05);float vd=length(vViewPosition),pin=0.;if(chove>.04&&poca>.03&&vd<24.){vec3 o=ondas(vG.xz,tv)*poca*chove*smoothstep(24.,9.,vd);up=normalize(up+(viewMatrix*vec4(o.x,0.,o.y,0.)).xyz*.55);pin=o.z;}float fr=pow(1.-max(dot(up,vv),0.),4.);outgoingLight+=(ceuC+.04)*pin*.34;outgoingLight=mix(outgoingLight,ceuC,clamp(poca*(.05+.7*fr)+molha*.06*fr,0.,.62));
         #if NUM_DIR_LIGHTS > 0
-        outgoingLight+=directionalLights[0].color*pow(max(dot(up,normalize(directionalLights[0].direction+vv)),0.),120.)*(poca+.05*molha)*.35;
+        outgoingLight+=directionalLights[0].color*pow(max(dot(up,normalize(directionalLights[0].direction+vv)),0.),120.)*(poca+.05*molha)*.35*(1.-.94*chove);
         #endif
         }\n#include <opaque_fragment>`); comAr(s);
     }; m.customProgramCacheKey = () => 'terra';

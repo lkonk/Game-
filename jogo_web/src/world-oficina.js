@@ -27,6 +27,7 @@ export function molda(g, f) { const p = g.attributes.position, v = new T.Vector3
 export const RUIDO = `float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float rd(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
 /** Calçada de pedra irregular: cada pedra tem corpo, cor e inclinação próprias; nas juntas há terra e musgo. Devolve cor e altura. `um` é a humidade do sítio (0 a 1), `nit` a nitidez à distância. */
+export const ONDAS = `vec3 ondas(vec2 p,float t){vec3 o=vec3(0.);for(int i=0;i<2;i++){float f=float(i);vec2 q=p*(2.3+f*1.4)+f*7.3,g=floor(q);float s=h2(g),u=t*(1.5+.5*s)+s*9.,c=mod(floor(u),97.),k=fract(u);vec2 d=fract(q)-.5-(vec2(h2(g+c),h2(g+c*3.+5.))-.5)*.36;float r=length(d),a=r-k*.31,v=sin(a*52.)*smoothstep(.085,.0,abs(a))*(1.-k)*(1.-k)*step(.25,h2(g+c+40.));o+=vec3(d/max(r,.02)*v,v);}return o;}`;
 export const CALCETA = `vec4 calceta(vec2 p,float gr,float um,float nit){p+=(vec2(rd(p*.8),rd(p*.8+9.))-.5)*.55;vec2 g=p*vec2(2.15,2.6),i=floor(g),id=i;float f1=9.,f2=9.;
 for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 c=i+vec2(float(x),float(y));float s=h2(c);vec2 o=c+.5+(vec2(s,fract(s*37.7))-.5)*.6-g;o.x+=.5*mod(c.y,2.)-.25;o=abs(o);o*=o*sqrt(o);float d=pow(o.x+o.y,.4);if(d<f1){f2=f1;f1=d;id=c;}else if(d<f2)f2=d;}
 float e=f2-f1+(gr-.5)*.09,h=smoothstep(.0,.36,e),j=mix(.78,smoothstep(.0,.1,e),nit),t=h2(id),u=h2(id+31.);
@@ -40,8 +41,8 @@ export const RUT = { value: pontos() };
 /** Cor do contraluz, partilhada por todos os materiais; segue o horizonte. */
 export const CONTRALUZ = { value: new T.Color(0, 0, 0) };
 /** O ar, igual para todos os materiais: `ini` é a distância até onde não há névoa nenhuma; rumo e cor do sol dentro da névoa, névoa rasteira (altura, queda, densidade, força do sol), chão molhado e sombra das nuvens. */
-export const AR = { arS: { value: new T.Vector3(0, 0.3, 1) }, arL: { value: new T.Color(0, 0, 0) }, arN: { value: new T.Vector4(0, 0.16, 0, 0) }, molha: { value: 0 }, ini: { value: 0 }, nuv: { value: new T.Vector3(0, 0, 0) }, sopra: { value: 0 }, ceuC: { value: new T.Color(0.3, 0.3, 0.3) } };
-export const AR_GLSL = `uniform vec3 arS,arL,nuv,ceuC;uniform vec4 arN;uniform float molha,ini;
+export const AR = { arS: { value: new T.Vector3(0, 0.3, 1) }, arL: { value: new T.Color(0, 0, 0) }, arN: { value: new T.Vector4(0, 0.16, 0, 0) }, molha: { value: 0 }, chove: { value: 0 }, ini: { value: 0 }, nuv: { value: new T.Vector3(0, 0, 0) }, sopra: { value: 0 }, ceuC: { value: new T.Color(0.3, 0.3, 0.3) } };
+export const AR_GLSL = `uniform vec3 arS,arL,nuv,ceuC;uniform vec4 arN;uniform float molha,ini,chove;
 vec4 arNevoa(vec3 v,float dens,vec3 cor){float D=length(v),L=max(0.,D-ini);vec3 w=normalize((vec4(v,0.)*viewMatrix).xyz);float f=dens*L,dy=w.y*D*arN.y,q=arN.z*exp(-clamp(cameraPosition.y-arN.x,-3.,60.)*arN.y)*(abs(dy)>.002?(1.-exp(-dy))/dy:1.)*L;
 f=(1.-exp(-f*f-clamp(q,0.,9.)))*(ini>1.?.8:1.);float s=max(dot(w,arS),0.);return vec4(cor+arL*(pow(s,5.)*.5+pow(s,40.)*.7)*arN.w,f);}`;
 /** Liga um material ao ar: troca a névoa simples do three por uma que se deita no chão e se acende contra o sol. */
