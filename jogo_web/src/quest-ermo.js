@@ -1,8 +1,9 @@
 // quest-ermo.js — o mundo aberto em jogo: lugares guardados, fogueiras de vigia, arcas, gente perdida, ofícios da cidade e os três badalos da Sé.
 import * as T from 'three';
 import { falaCom } from './entities-acolhidos.js';
-import { N, longe, sorte, escolhe, prende } from './core.js';
-import { LUGARES, LUGAR, REGIOES, MAPA, alt, aEstrada, bosque, regiao, semente, naCidade, naCave } from './core-mapa.js';
+import { N, longe, sorte, escolhe, prende, ceuDe } from './core.js';
+import { LUGARES, LUGAR, REGIOES, MAPA, alt, aEstrada, bosque, regiao, semente, naCidade, naCave, sitio, zona } from './core-mapa.js';
+import { etapaDe, atraso, perda } from './quest-itens.js';
 import { Figura, OFICIOS, GENTE } from './entities.js';
 import { Obra } from './world-oficina.js';
 import { MELHORIAS } from './quest.js';
@@ -10,6 +11,8 @@ import { gera, RARIDADES, REFORCO, ENCOMENDAS, VETERANOS, PERIGO, XP, ESPACOS } 
 import { RUNAS } from './quest-talentos.js';
 import { TERRAS } from './quest-terras.js';
 
+/** Número da cidade num nome de viagem (`cid0` a `cid4`), ou -1. */
+const cid = (id) => (typeof id === 'string' && id.startsWith('cid') ? +id.slice(3) : -1);
 export const ermoNovo = () => ({ cripta: null, caminho: null, loja: null, marca: null, acesos: {}, vistos: {}, limpos: {}, arcas: {}, salvos: {}, colhidos: {}, cavados: {}, celas: {}, abertas: {}, grelha: 64, boatos: {}, badalos: [], sinos: [], ferro: 0, ouro: 0, ultimo: null, falou: false });
 /** Quem guarda cada lugar; `chefe` traz um badalo. */
 const GUARDAS = {
@@ -73,17 +76,19 @@ export class Ermo {
   passo(dt) {
     const j = this.j, P = j.p, E = P.ermo, h = j.heroi, p = h.p; if (P.fase === 'menu' || !E) return; this.t -= dt;
     if (this.t <= 0) {
-      this.t = 0.4; const cave = naCave(p.x), r = regiao(p.x, p.z); if (r !== this.reg) { this.reg = r; this.regT = cave ? 0 : 1.2; }
+      this.t = 0.4; const cave = naCave(p.x), r = regiao(p.x, p.z); if (r !== this.reg) { this.reg = r; this.regT = cave ? 0 : 1.2; } if (!cave) this.#etapa(etapaDe(zona(p.x, p.z)));
       if (!cave && !naCidade(p.x, p.z)) { const i = ((p.x - MAPA.x0) / 32) | 0, k = ((p.z - MAPA.z0) / 32) | 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) E.celas[(k + b) * MAPA.celas + i + a] = 1; }
-      if (!cave) for (const l of LUGARES) {
+      if (!cave && !j.marca.dentro) for (const l of LUGARES) {
         const d = Math.hypot(l.x - p.x, l.z - p.z), g = this.grupos[l.id]; if (d < l.r + N.ermo.descobre && !E.vistos[l.id]) { E.vistos[l.id] = 1; this.regT = 0; j.diz('lugar', { nome: l.nome, novo: true, perigo: PERIGO[l.id] }); j.saque.xp(XP.lugar); j.saque.revê(); }
         if (!g && !E.limpos[l.id] && d < N.ermo.acorda + l.r * 0.5) this.#acorda(l); else if (g && d > N.ermo.dorme + l.r * 0.5) { for (let i = j.bestas.l.length - 1; i >= 0; i--) if (j.bestas.l[i].casa?.id === l.id) j.bestas.tira(i); delete this.grupos[l.id]; if (this.chefe?.casa.id === l.id) this.chefe = null; }
       }
       if (this.chefe && (this.chefe.hp <= 0 || longe(this.chefe.p, p) > 60)) this.chefe = null; if (!this.chefe) this.chefe = j.bestas.vivas.find((b) => b.c.nome && b.alvo === 'heroi') ?? null;
       if (this.chefe && !this.chefe.surgiu) { this.chefe.surgiu = true; if (longe(this.chefe.p, p) < 30) j.diz('chefeSurge', { b: this.chefe }); }
     }
-    if (this.regT > 0 && (this.regT -= dt) <= 0) j.diz('lugar', { nome: REGIOES[this.reg] }); this.#emboscadas(dt, P, h);
+    if (this.regT > 0 && (this.regT -= dt) <= 0) j.diz('lugar', { nome: REGIOES[this.reg] }); if (!j.marca.dentro) this.#emboscadas(dt, P, h);
   }
+  /** Cada terra é mais dura do que a anterior: o que se forjou para trás perde força aqui. */
+  #etapa(e) { const j = this.j, R = j.p.rpg, antes = R.etapa ?? 0; if (e === antes) return; R.etapa = e; j.heroi.recalcula(); const l = Object.values(R.eq).filter((i) => i && atraso(R, i) > 0); if (e > antes && l.length) j.vigilia.avisa(`Terra mais dura: o teu equipamento perde até ${Math.round(Math.max(...l.map((i) => perda(R, i))) * 100)} % aqui. Acha peças desta terra ou tempera as tuas na cidade.`, true); }
   /** Povoa um lugar. O senhor fica no seu posto; os outros espalham-se à volta, longe da fogueira. */
   #acorda(l) {
     const g = (this.grupos[l.id] = []), B = this.j.bestas, sede = BADALOS[l.id]?.p ?? SEDE[l.id] ?? [0, 0]; for (const [t, n] of GUARDAS[l.id] ?? []) for (let i = 0; i < n; i++) {
@@ -100,7 +105,7 @@ export class Ermo {
 
   // ---------- O que se pode fazer com as mãos ----------
   sugere(h, poe, l) {
-    const j = this.j, P = j.p, E = P.ermo, c = j.cena; if (!E || h.hp <= 0) return; j.cripta.sugere(h, poe, l); j.escola.sugere(h, poe, l); j.marca.sugere(h, poe, l); j.fundos.sugere(h, poe, l); j.jornada.sugere(h, poe, l); if (naCave(h.p.x)) return; j.companhia.sugere(h, poe, l); j.tropa.sugere(h, poe); j.cronicas.sugere(h, poe, l); j.caminho.sugere(h, poe, l); j.acasos.sugere(h, poe, l); const antes = () => { const u = l.at(-1); if (u) u.antes = 1; };
+    const j = this.j, P = j.p, E = P.ermo, c = j.cena; if (!E || h.hp <= 0) return; j.cripta.sugere(h, poe, l); j.escola.sugere(h, poe, l); j.marca.sugere(h, poe, l); j.fundos.sugere(h, poe, l); j.jornada.sugere(h, poe, l); if (naCave(h.p.x) || j.marca.dentro) return; j.companhia.sugere(h, poe, l); j.tropa.sugere(h, poe); j.cronicas.sugere(h, poe, l); j.caminho.sugere(h, poe, l); j.acasos.sugere(h, poe, l); const antes = () => { const u = l.at(-1); if (u) u.antes = 1; };
     for (const f of c.ermos) if (!E.acesos[f.id]) poe(f, 2.6, h.bolsa ? 'Acender a fogueira de vigia' : 'Falta turfa para acender', () => { h.bolsa--; E.acesos[f.id] = 1; E.ultimo = f.id; E.vistos[f.id] = 1; const L = LUGAR[f.id], i = ((L.x - MAPA.x0) / 32) | 0, k = ((L.z - MAPA.z0) / 32) | 0; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (a * a + b * b < 12) E.celas[(k + b) * MAPA.celas + i + a] = 1; j.diz('fogo', { novo: true, p: f }); j.vigilia.avisa('Fogueira acesa. Podes viajar entre fogueiras pelo mapa.'); j.saque.xp(XP.fogo); j.saque.revê(); }, h.bolsa > 0);
     for (const a of this.arcas) if (!E.arcas[a.i]) { const n = l.length; poe(a, 2, 'Abrir a arca', () => { E.arcas[a.i] = 1; j.diz('arca', { p: a }); this.ganha(a.premio); const nv = PERIGO[a.id], sv = j.saque; sv.xp(XP.arca); for (let i = 0; i < (nv > 2 ? 2 : 1); i++) sv.larga({ x: a.x, y: a.y + 0.4, z: a.z }, gera(P.rpg, sv.perigo(a.id), { min: nv > 2 && !i ? 1 : 0, sorte: h.a.sorte + 0.2 })); }); if (l.length > n) antes(); }
     for (const b of this.badalos) if (b.m.visible) { const n = l.length; poe(b, 2.2, `Apanhar o ${b.nome}`, () => { E.badalos.push(b.id); b.m.visible = false; j.diz('badalo', { p: b }); j.vigilia.avisa(`Tens o ${b.nome}. Leva-o ao deão da Sé.`); }); if (l.length > n) antes(); }
@@ -145,10 +150,10 @@ export class Ermo {
   }
 
   // ---------- Viagem e desmaio ----------
-  get junto() { const p = this.j.heroi.p; return Math.hypot(p.x, p.z + 12) < 16 || this.j.cena.ermos.some((f) => this.E.acesos[f.id] && longe(f, p) < 7); }
-  podeViajar(id = null) { const P = this.j.p; if (id && LUGAR[id] && !this.j.terras.chega(LUGAR[id])) return 'Essa terra ainda está fechada.'; if (this.j.dentro) return 'Daqui só se sai a pé.'; if (id && P.fase === 'noite') return 'De noite só se viaja para a Portagem.'; if (!this.junto) return 'Só se viaja junto de uma fogueira acesa ou da porta.'; if (this.j.bestas.vivas.some((b) => longe(b.p, this.j.heroi.p) < 14)) return 'Há bestas demasiado perto.'; return ''; }
+  get junto() { const p = this.j.heroi.p; return Math.hypot(p.x, p.z + 12) < 16 || (!!this.j.marca.o && !!sitio(p.x, p.z)) || this.j.cena.ermos.some((f) => this.E.acesos[f.id] && longe(f, p) < 7); }
+  podeViajar(id = null) { const P = this.j.p; if (id && LUGAR[id] && !this.j.terras.chega(LUGAR[id])) return 'Essa terra ainda está fechada.'; if (this.j.dentro && !(this.j.marca.dentro && this.j.marca.M.fase === 'dia')) return 'Daqui só se sai a pé.'; if (cid(id) >= 0 && P.fase !== 'dia') return 'Só se viaja para as cidades de dia.'; if (id && P.fase === 'noite') return 'De noite só se viaja para a Portagem.'; if (!this.junto) return 'Só se viaja junto de uma fogueira acesa, da porta ou dentro de uma cidade.'; if (this.j.bestas.vivas.some((b) => longe(b.p, this.j.heroi.p) < 14)) return 'Há bestas demasiado perto.'; return ''; }
   leva(id) {
-    const j = this.j; j.cripta.sai(false); j.escola.sai(false); j.fundos.sai(false); if (j.marca.dentro) j.marca.limpa(); const h = j.heroi, f = j.cena.ermos.find((o) => o.id === id), q = f ? { x: f.x - 2.2, z: f.z + 1.6 } : { x: 0, z: -8 }; if (h.sela) h.desmonta(); this.limpa(); h.p.x = q.x; h.p.z = q.z; h.p.y = alt(q.x, q.z); j.cena.sol.afasta(h.p, true); h.kx = h.kz = 0; h.f.rumo = null; j.cavalo.poe(f ? q.x - 3 : N.cavalo.casa.x, f ? q.z + 1 : N.cavalo.casa.z, f ? 0.6 : N.cavalo.casa.r); j.camara.renova(f ? Math.atan2(f.x - q.x, f.z - q.z) : 0); j.companhia.junta();
+    if (cid(id) >= 0) return this.j.marca.leva(cid(id)); const j = this.j; j.cripta.sai(false); j.escola.sai(false); j.fundos.sai(false); if (j.marca.dentro) { j.marca.limpa(); j.cena.paleta(`dia${ceuDe(j.p.noite)}`, true); } const h = j.heroi, f = j.cena.ermos.find((o) => o.id === id), q = f ? { x: f.x - 2.2, z: f.z + 1.6 } : { x: 0, z: -8 }; if (h.sela) h.desmonta(); this.limpa(); h.p.x = q.x; h.p.z = q.z; h.p.y = alt(q.x, q.z); j.cena.sol.afasta(h.p, true); h.kx = h.kz = 0; h.f.rumo = null; j.cavalo.poe(f ? q.x - 3 : N.cavalo.casa.x, f ? q.z + 1 : N.cavalo.casa.z, f ? 0.6 : N.cavalo.casa.r); j.camara.renova(f ? Math.atan2(f.x - q.x, f.z - q.z) : 0); j.companhia.junta();
   }
   viaja(id) { const m = this.podeViajar(id); if (m) return m; this.leva(id); this.j.p.resta = Math.max(1, this.j.p.resta - 8); this.j.diz('viagem', {}); return ''; }
   acorda() { const j = this.j, P = j.p, id = P.ermo.ultimo; j.heroi.renova(true); this.leva(id && P.ermo.acesos[id] ? id : null); j.heroi.hp = j.heroi.max * 0.6; P.resta = Math.max(2, P.resta - 35); j.vigilia.avisa(id ? `Acordas junto à fogueira. Perdeste a turfa e parte do dia.` : 'Trouxeram-te para a Portagem. Perdeste parte do dia.'); }

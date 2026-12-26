@@ -1,6 +1,7 @@
 // player-carta.js — o mapa: arrastar, ampliar, escolher um lugar, viajar, deixar uma marca. Na cripta mostra a planta do andar.
-import { MAPA, LUGARES, LUGAR, REGIOES, FECHAVEIS, naCave } from './core-mapa.js';
+import { MAPA, SITIOS, LUGARES, LUGAR, REGIOES, FECHAVEIS, naCave } from './core-mapa.js';
 import { X, Z, GUARDIAO, pergaminho, brumas, desenhaLugar, desenhaBicho, ronda } from './world-carta.js';
+import { CIDADES } from './quest-cidades.js';
 import { TERRAS } from './quest-terras.js';
 import { PERIGO } from './quest-itens.js';
 import { prende } from './core.js';
@@ -27,7 +28,7 @@ export class Carta {
   // ---------- Abrir ----------
   /** O ecrã já tem de estar à vista, para se saber o tamanho. */
   abre() {
-    this.sel = null; this.gruta = this.j.dentro; if (this.gruta) this.pt = this.gruta.desenha(this.base.getContext('2d'), CR); else { this.folha ??= pergaminho(); this.bruma ??= brumas(); this.#nevoa(); this.pt = [X, Z]; } this.#mede(); this.v.k = this.gruta ? 0.62 : 0.62; this.#aqui(); this.#nomes(); this.#lado(); this.desenha();
+    this.sel = null; this.gruta = this.j.dentro === this.j.marca ? null : this.j.dentro; if (this.gruta) this.pt = this.gruta.desenha(this.base.getContext('2d'), CR); else { this.folha ??= pergaminho(); this.bruma ??= brumas(); this.#nevoa(); this.pt = [X, Z]; } this.#mede(); this.v.k = this.gruta ? 0.62 : 0.62; this.#aqui(); this.#nomes(); this.#lado(); this.desenha();
   }
   #mede() { const r = this.e.folha.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (this.w === r.width && this.h === r.height && this.dpr === d) return; Object.assign(this, { w: r.width, h: r.height, dpr: d }); this.e.c.width = Math.round(r.width * d); this.e.c.height = Math.round(r.height * d); }
   #aqui() { const p = this.j.heroi.p; this.v.x = this.pt[0](p.x); this.v.y = this.pt[1](p.z); }
@@ -40,6 +41,7 @@ export class Carta {
   #nomes() {
     const E = this.j.p.ermo, T = this.j.terras, n = this.e.nomes; n.textContent = ''; this.l = []; if (this.gruta) return; const poe = (o) => { const b = el('button', o.k, o.nome); b.type = 'button'; b.onclick = () => { this.sel = o; this.#lado(); this.desenha(); }; n.append(b); this.l.push({ ...o, o, b, larg: 0 }); };
     poe({ id: null, nome: 'Portagem', x: 0, z: -14, k: 'f', peso: 9, d: 'portagem', diz: 'A cidade e a porta que guardas.' });
+    { const M = this.j.marca, R = M.R; SITIOS.forEach((s, k) => { const feita = R.feitas.includes(k), vez = M.aberta && k === R.cidade; if (!feita && !vez && !T.aberta(s.terra)) return; const nn = CIDADES[k].noites.length; poe({ id: feita || vez ? `cid${k}` : 0, nome: s.nome, x: s.x, z: s.z - 10, k: feita || vez ? 'f' : 'b', peso: vez ? 10 : 8, d: 'cidade', diz: feita ? `${CIDADES[k].sub}. Cidade salva: tem escola e pouso.` : vez ? `${CIDADES[k].sub}. ${R.livre ? 'Vigias sem fim.' : `Defende-a de ${CIDADES[k].hoste}: ${R.noite} de ${nn} noites.`}` : `${CIDADES[k].sub}. ${M.aberta ? `Pede ajuda depois de ${SITIOS[k - 1]?.nome ?? 'Portagem'}.` : 'Segura primeiro a Portagem.'}` }); }); }
     for (const q of FECHAVEIS) if (!T.aberta(q)) { const o = this.bruma[q]; poe({ id: 0, terra: q, nome: REGIOES[q], x: o.x, z: o.z, k: 't', peso: 8, bi: GUARDIAO[q], es: 1.7 }); }
     for (const l of LUGARES) { const f = E.acesos[l.id], v = E.vistos[l.id]; if (!T.chega(l)) continue; if (f || v || E.boatos[l.id]) poe({ id: l.id, nome: l.nome, x: l.x, z: l.z, k: f ? 'f' : v ? '' : 'b', peso: f ? 5 : v ? 3 : 2, d: l.id, bi: E.limpos[l.id] ? null : ronda(l.id), es: 0.72 + l.r / 90 }); else poe({ id: 0, nome: 'Por descobrir', x: l.x, z: l.z, k: 'q', peso: 1, bi: ronda(l.id), es: 0.8, diz: `Quem de lá voltou fala de ${RUMOR[ronda(l.id)]}.` }); }
     for (const m of this.j.cronicas.marcas()) poe({ id: 0, nome: m.nome, x: m.x, z: m.z, k: 'c', peso: 7, cron: m.k, diz: m.nova ? 'Alguém aqui tem uma história por acabar.' : `${m.t}.` });

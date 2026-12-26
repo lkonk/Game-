@@ -1,4 +1,5 @@
 // entities-feiticos.js — os oito feitiços da Casa do Fundo: o que fazem, quanto demoram a voltar e o que se vê quando saem da mão.
+import { APURO, apuros } from './quest-escolas.js';
 import * as T from 'three';
 import { longe, prende, sorte } from './core.js';
 import { CORES } from './entities-magia.js';
@@ -43,7 +44,7 @@ export class Feiticos {
   #brilha(p, c, k = 1) { const b = this.brasa; b.x = p.x; b.y = p.y + 1.6; b.z = p.z; b.c = c; this.luzT = Math.max(this.luzT, k); this.j.cena.focoT = 0; }
   /** Sai da mão a meio do gesto. */
   solta(h) {
-    const j = this.j, k = this.uso; if (!k) return; const F = FEITICOS[k], B = j.bestas, efe = j.cena.efe, p = h.p, dx = Math.sin(h.rumo), dz = Math.cos(h.rumo), f = 1 + h.a.dano * 0.6 + (j.p.rpg.nivel - 1) * 0.07, m = { x: p.x + dx * 0.8, y: p.y + 1.45, z: p.z + dz * 0.8 }; this.volta[k] = F.espera * (this.treino ? 0.16 : h.a.recarga ?? 1); j.diz('feitico', { p, k }); this.#brilha(m, F.cor);
+    const j = this.j, k = this.uso; if (!k) return; const F = FEITICOS[k], B = j.bestas, efe = j.cena.efe, p = h.p, dx = Math.sin(h.rumo), dz = Math.cos(h.rumo), ap = apuros(this.J, k), f = (1 + h.a.dano * 0.6 + (j.p.rpg.nivel - 1) * 0.07) * (1 + ap * APURO), m = { x: p.x + dx * 0.8, y: p.y + 1.45, z: p.z + dz * 0.8 }; this.volta[k] = F.espera * (1 - ap * 0.05) * (this.treino ? 0.16 : h.a.recarga ?? 1); j.diz('feitico', { p, k }); this.#brilha(m, F.cor);
     efe.solta(m.x, m.y, m.z, 26, F.luz, { f: 3, tam: 0.11, vida: 0.5, forma: 1, sobe: 0.8 }); efe.onda(p, 1.9, F.luz, 0.35); const a = this.#alvo(h, 20);
     if (k === 'centelha') for (let i = -1; i <= 1; i++) { const g = h.rumo + i * 0.5; B.tiros.atira('orbe', m, { x: m.x + Math.sin(g) * 10, y: m.y + 0.6 - Math.abs(i) * 0.4, z: m.z + Math.cos(g) * 10 }, { amigo: true, persegue: a, guia: a ? 5.5 : 0, vel: 15, dano: 1.25 * f, cor: CORES.fogo, efe: 'fogo', malha: 'fogo', vida: 2.6, fio: 3, feitico: k }); }
     else if (k === 'estilha') { const g0 = a ? Math.atan2(a.p.x - p.x, a.p.z - p.z) : h.rumo; for (let i = -3; i <= 3; i++) { const g = g0 + i * 0.12; B.tiros.atira('estilhaco', m, { x: m.x + Math.sin(g) * 10, y: m.y - 0.35, z: m.z + Math.cos(g) * 10 }, { amigo: true, fura: true, vel: 22, dano: 1.1 * f, vida: 0.95, feitico: k }); } }

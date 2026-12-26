@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-26, Build 9: combate com aprumo, dons por região, masmorras secretas, acasos, tempo vivo, som por matéria e interface nova. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 9: combate com aprumo, dons por região, masmorras secretas, acasos, tempo vivo, som por matéria e interface nova; depois dela, mais cinco cidades a defender em sequência no mapa, cada uma com a sua escola, e equipamento por terra. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -72,9 +72,26 @@ Pedido do William, com cinco skills em `.claude/skills/` (`game-vfx`, `sound-eff
 - **Novo**: `src/core-anima.js` (GSAP 3.15.1 por CDN: ecrãs, contadores, avisos, botões; sem GSAP ou com movimento reduzido o jogo funciona igual), `src/core-depura.js` (constante `DEBUG`, Definições ou `?debug`: fps, custo, entidades e volumes de acerto), `src/quest-recordes.js` (recorde em `localStorage`, `calcada-recorde`; os ensaios não contam), tremor da câmara no sentido do golpe (`Camara.golpe`), som ligado ou desligado guardado nas definições, margem menor nos choques dos inimigos contra a Sentinela.
 - **Tailwind não entra no jogo**: sem etapa de build compilaria o CSS no telemóvel. As regras das skills aplicam-se a `src/core-hud.css`.
 
-## Penhalta, a segunda região (Build 8)
-Abre ao vencer a sétima noite (`P.livre`). Um estafeta, Lopo, espera na praça da Portagem (-9.5, -47) e leva a Penhalta. O dia da Portagem fica parado enquanto lá se está. Para testar sem jogar os sete dias: Definições, "Ensaiar a segunda região" (não mexe na partida guardada).
+## Cidades em sequência (26/12, 15:04 e 15:11)
+Ao vencer a sétima noite (`P.livre`) começam as outras cinco cidades, todas no mapa do mundo aberto, dentro da sua região. Vencer a última noite de uma abre as terras seguintes, marca a próxima no mapa e deixa a anterior em paz. Chega-se a pé ou a cavalo pela estrada, pelo portão sul; o estafeta Lopo, na praça da Portagem, e o mapa também levam lá.
 
+| Ordem | Cidade | Região | Hoste | Noites | Chefe |
+|---|---|---|---|---|---|
+| 1 | Penhalta | Cumes Brancos | Hoste da Ferrugem | 5 | O Marechal da Ferrugem |
+| 2 | Rubral | Campos de Papoila | Legião das Papoilas | 3 | A Legada Sem Ordens |
+| 3 | Vidral | Floresta Azul | os Adormecidos | 3 | O Que Sonha de Pé |
+| 4 | Altalua | Colinas da Lua | a Matilha | 4 | A Dama do Minguante |
+| 5 | Carvalhosa | Terras do Carvalho-Rei | todas | 5 | O Rei Enxertado |
+
+- **Escolas:** o poço de cada cidade desce para a sua escola de lume, com pedra, luz e mestres próprios. Ensinam os feitiços e o "apuro" da casa: mais 16 % de dano e menos 5 % de recarga por arte, para sempre.
+- **Equipamento por terra:** cada peça guarda a terra de onde veio. Numa terra mais avançada perde 12 % por terra de diferença, até 45 % (dano nas armas, vida e defesa nas armaduras). Resolve-se com peças da terra nova ou temperando as antigas na cidade, com ferro e moedas. A Mochila mostra a perda em cada peça.
+- **Ensaio:** Definições, "Ensaiar uma cidade": qualquer das cinco, sem mexer na partida guardada.
+- **Checklist técnico:** Definições, "Checklist técnico": lista com valores lidos do jogo e botão para ver as caixas de acerto.
+- **Partidas antigas:** quem já tinha vencido Penhalta passa para Rubral; quem estava a meio continua na mesma noite.
+
+Verificado em Chromium sem GPU, zero erros na consola: caminho a pé da estrada até dentro das cinco cidades e de volta, a noite final de cada uma e o avanço para a seguinte, as cinco escolas, partidas da Build 9 a abrir nesta, mapa, Mochila e Definições a 844 × 390, 772 × 257 e 390 × 844. Corrigido: a noite do chefe acabava no instante em que ele aparecia, se o campo estivesse vazio. Um robô vence Legada, Sonhador e Dama em cerca de 70 s de luta, perde por pouco com o Rei Enxertado e perde com o Marechal.
+
+## Penhalta
 - **Regra:** cinco noites contra a Hoste da Ferrugem. Três entradas para defender e o farol no centro. Perde-se se o farol se apagar ou se a Sentinela cair; a noite recomeça ao entardecer, um pouco mais branda por cada queda seguida (até três). Depois da quinta, vigílias sem fim, com chefe de três em três.
 - **Dia (170 s):** quatro patrulhas, arcas nas ruínas e madeira no campo. A castelã Aldonça troca tábuas e ferro por balistas, caldeirão de breu, estacas, sino de gelo e guarda (dois níveis cada). As portas reparam-se com tábuas.
 - **Noites:** A vanguarda; Os que cavam; Ferro e corda; Chuva de pedra; O Marechal. Ao fim de cada noite o sol queima quem sobrar, por isso nenhuma fica presa.

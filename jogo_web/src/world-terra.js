@@ -1,6 +1,6 @@
 // world-terra.js — o chão do mundo aberto: relevo, erva e juncos à volta de quem joga, árvores por parcelas, rochas e o mapa desenhado.
 import * as T from 'three';
-import { MAPA, CIDADE, LUGARES, ESTRADAS, ALT, PESO, FECHAVEIS, ZONA, alt, aEstrada, bosque, eBreu, muralha, zona, semente, ruido } from './core-mapa.js';
+import { MAPA, CIDADE, LUGARES, ESTRADAS, ALT, PESO, FECHAVEIS, ZONA, alt, aEstrada, bosque, eBreu, muralha, zona, semente, ruido, SITIOS, COLUNAS } from './core-mapa.js';
 import { folha, pinta, macio, molda, materia, funde, cose, coseFolhas, sombraFolhas, Retratos, comAr, RUIDO, RUIDO_T, RUT, TEMPO, AR } from './world-oficina.js';
 
 const { x0: X0, z0: Z0, lado: L, passo: PS, n: NN } = MAPA, PARCELA = 64, FINA = 136;
@@ -31,6 +31,8 @@ export class Terra {
     for (const p of ESTRADAS) { risca(p, 6.4, '#500000'); risca(p, 4.4, '#500000'); risca(p, 2.8, '#600000'); }
     for (const l of LUGARES.slice(0, 24)) roda(l.x, l.z, l.r * 0.95, { areal: '#4000c8', estalagem: '#900000', farol: '#600000', lumes: '#300040', mina: '#700040', colosso: '#400000', convento: '#405000', corvos: '#600020', aldeia: '#700000', gigante: '#300010', brasal: '#4000d0', fornalha: '#3000f0', reis: '#307000', breu: '#5000a0', carvao: '#3000e0', lancas: '#700050', valas: '#900020', abadia: '#406000', torre: '#505000', cruz: '#a00000', moinho: '#800000', dentes: '#500030', nau: '#000000', ermida: '#602000' }[l.id]);
     for (const l of LUGARES.slice(24)) roda(l.x, l.z, l.r * 0.9, { urzes: '#900000', castelo: '#309000', covil: '#4000d0', corrente: '#505000', legiao: '#a00010', arco: '#605000', cerco: '#900040', cabana: '#500000', nome: '#305000', velas: '#500000', estrela: '#307000', lobos: '#600000', folhas: '#800000', carvalho: '#300000', escada: '#405000', espelho: '#000000' }[l.id]);
+    // Cidades a defender: pátio calçado, os três caminhos batidos e pouca erva no campo de batalha.
+    for (const s of SITIOS) { x.fillStyle = '#340000'; x.fillRect(px(s.x - 40), pz(s.z + 5), 80 * e, 110 * e); x.fillStyle = '#00c000'; x.fillRect(px(s.x - 30), pz(s.z - 37), 60 * e, 41 * e); for (const l of COLUNAS) { const q = [...l, [l.at(-1)[0], 3]].map(([a, b]) => [s.x + a, s.z + b]); risca(q, 7, '#500000'); risca(q, 4, '#700000'); } }
     // Cidade, numa folha à parte com 25 cm por ponto: terra por baixo, calçada nas ruas e na praça.
     const c2 = document.createElement('canvas'); c2.width = c2.height = 544; const y = c2.getContext('2d'), r = (a, b, w, d, s) => { y.fillStyle = s; y.fillRect((a - w / 2 + 68) * 4, (b - d / 2 + 130) * 4, w * 4, d * 4); }; y.fillStyle = '#000'; y.fillRect(0, 0, 544, 544); y.globalCompositeOperation = 'lighter'; r(0, -60, CIDADE.x * 2 + 2, 124, '#b00000');
     this.fina = new T.CanvasTexture(c2); this.fina.flipY = false; this.fina.anisotropy = 4;

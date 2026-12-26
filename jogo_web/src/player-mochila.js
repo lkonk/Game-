@@ -4,7 +4,7 @@ import { funde } from './world.js';
 import { Figura, chapeu, forja } from './entities.js';
 import { ARMAS, PEITOS, ELMOS, amuleto } from './entities-armas.js';
 import { RAMOS, TALENTOS, RUNAS, doRamo, podeAprender } from './quest-talentos.js';
-import { TIPOS, RARIDADES, ESPACOS, ROTULOS, PONTOS, HABIL, ENCOMENDAS, SACO, atributos, compara, melhor, falta } from './quest-itens.js';
+import { TIPOS, RARIDADES, ESPACOS, ROTULOS, PONTOS, HABIL, ENCOMENDAS, SACO, atributos, compara, melhor, falta, perda, ORIGEM } from './quest-itens.js';
 import { CADERNOS, FOLHAS } from './quest-livro.js';
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
@@ -36,7 +36,7 @@ export class Mochila {
   mostra() {
     const R = this.R, a = this.aba; for (const b of this.e.abas.children) b.setAttribute('aria-selected', b.dataset.a === a); this.e.abas.children[1].textContent = `Nível ${R.nivel}`; this.e.abas.children[1].classList.toggle('n', R.pontos > 0); this.e.abas.children[2].classList.toggle('n', R.lume > 0 && Object.keys(TALENTOS).some((k) => podeAprender(R, k))); this.e.tal.hidden = a !== 'tal'; this.e.ferro.textContent = `${this.j.p.ermo.ferro} ferro, ${this.j.p.ermo.ouro} moedas`; this.e.itens.hidden = a !== 'itens'; this.e.nivel.hidden = a !== 'nivel'; this.e.enc.hidden = a !== 'enc'; this[a](); }
   #cela(i, rot, f) {
-    const b = el('button', 'ce'); b.type = 'button'; if (!i) { b.classList.add('vz'); b.append(el('span', '', rot ?? '')); b.disabled = true; return b; } b.style.setProperty('--c', RARIDADES[i.r].cor); b.setAttribute('aria-label', `${i.n}, ${RARIDADES[i.r].nome}`); const im = el('img'); this.mini.poe(im, i); im.alt = ''; im.draggable = false; b.append(im); if (i.m) b.append(el('b', '', `+${i.m}`)); b.setAttribute('aria-pressed', this.sel === i.id); b.onclick = f; return b;
+    const b = el('button', 'ce'); b.type = 'button'; if (!i) { b.classList.add('vz'); b.append(el('span', '', rot ?? '')); b.disabled = true; return b; } b.style.setProperty('--c', RARIDADES[i.r].cor); b.setAttribute('aria-label', `${i.n}, ${RARIDADES[i.r].nome}`); const im = el('img'); this.mini.poe(im, i); im.alt = ''; im.draggable = false; b.append(im); if (perda(this.R, i) > 0) { const q = el('b', 'at', `−${Math.round(perda(this.R, i) * 100)}`); b.append(q); } if (i.m) b.append(el('b', '', `+${i.m}`)); b.setAttribute('aria-pressed', this.sel === i.id); b.onclick = f; return b;
   }
   itens() {
     const R = this.R, h = this.j.heroi, mel = this.j.p.melhorias, { eq, saco } = this.e; eq.textContent = saco.textContent = ''; const escolhe = (i) => () => { this.sel = this.sel === i.id ? null : i.id; this.itens(); };
@@ -47,7 +47,7 @@ export class Mochila {
     if (!i) {
       d.append(el('h2', '', h.nome)); for (const k of ['dano', 'golpe', 'vida', 'defesa', 'folego', 'critico']) { const l = el('div'); l.append(el('dt', '', ROTULOS[k][0]), el('dd', '', ROTULOS[k][1](h.a[k]))); linhas.append(l); } d.append(linhas); if (R.saco.some((x) => melhor(h.quem, R, mel, x))) bt('Equipar o melhor', 'sim', () => { S.melhorConjunto(); this.mostra(); }); else { const m = S.inferiores.length; if (m) bt(`Desmanchar ${m} ${m === 1 ? 'inferior' : 'inferiores'}`, '', () => { S.desmanchaInferiores(); this.mostra(); }); } if (!R.saco.length) d.append(el('p', '', 'Abate bestas com nome e abre arcas.')); d.append(botoes); return;
     }
-    const t = el('h2', '', i.n + (i.m ? ` +${i.m}` : '')); t.style.color = RARIDADES[i.r].cor; d.append(t, el('p', '', `${TIPOS[i.t].nome}, ${RARIDADES[i.r].nome.toLowerCase()}, nível ${i.nv}`)); if (i.e) { const r = el('p', '', `${RUNAS[i.e][0]}. ${RUNAS[i.e][1]}`); r.style.color = RUNAS[i.e][2]; d.append(r); } const s = TIPOS[i.t].s, sem = { ...R.eq, [s]: posto ? (s === 'arma' ? i : null) : i }, a = atributos(h.quem, R, mel), b = atributos(h.quem, R, mel, sem);
+    const t = el('h2', '', i.n + (i.m ? ` +${i.m}` : '')); t.style.color = RARIDADES[i.r].cor; d.append(t, el('p', '', `${TIPOS[i.t].nome}, ${RARIDADES[i.r].nome.toLowerCase()}, nível ${i.nv}, ${ORIGEM[i.o ?? 0]}`)); if (perda(R, i) > 0) { const q = el('p', '', `Perde ${Math.round(perda(R, i) * 100)} % nesta terra. Tempera-a na cidade.`); q.style.color = '#d8785a'; d.append(q); } if (i.e) { const r = el('p', '', `${RUNAS[i.e][0]}. ${RUNAS[i.e][1]}`); r.style.color = RUNAS[i.e][2]; d.append(r); } const s = TIPOS[i.t].s, sem = { ...R.eq, [s]: posto ? (s === 'arma' ? i : null) : i }, a = atributos(h.quem, R, mel), b = atributos(h.quem, R, mel, sem);
     if (posto && s === 'arma') for (const k of ['dano', 'golpe', 'alcance']) { const l = el('div'); l.append(el('dt', '', ROTULOS[k][0]), el('dd', '', ROTULOS[k][1](a[k]))); linhas.append(l); } else for (const [n, x, y, q] of posto ? compara(b, a) : compara(a, b)) { const l = el('div'), dd = el('dd', q > 0 ? 'm' : 'p', posto ? y : `${x} → ${y}`); l.append(el('dt', '', n), dd); linhas.append(l); }
     d.append(linhas); if (posto) { if (s !== 'arma') bt('Tirar', '', () => { S.despe(s); this.sel = null; this.mostra(); }); } else { bt('Equipar', 'sim', () => { S.equipa(i.id); this.mostra(); }); bt('Desmanchar', '', () => { S.desmancha(i.id); this.sel = null; this.mostra(); }); } d.append(botoes); if (!posto) d.append(el('p', 'q', `Desmanchada dá ${RARIDADES[i.r].ferro + i.m} de ferro.`));
   }

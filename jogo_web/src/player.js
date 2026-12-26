@@ -196,7 +196,7 @@ export class Sentinela {
   #usa(e) {
     this.sugestao = this.#sugere(); if (e.pediu('usar') && this.espera <= 0 && this.sugestao) { this.espera = 0.25; if (this.sugestao.ok) this.sugestao.f(); else this.jogo.diz('nao', {}); }
     this.ouve = longe(this.p, { x: 0, z: 0 }) < N.grade.voz; if (e.pediu('cavalo')) e.pedidos.add(this.ouve ? 'grade' : 'assobio'); if (e.pediu('grade')) { if (this.ouve) this.jogo.vigilia.ordenaGrade(); else this.jogo.vigilia.avisa('Daqui o porteiro não te ouve.'); }
-    if (e.pediu('assobio') && !this.jogo.dentro) this.jogo.cavalo.chama(); if (e.pediu('chamar')) this.jogo.vigilia.chama(); if (e.pediu('recusar')) this.jogo.vigilia.recusa();
+    if (e.pediu('assobio') && (!this.jogo.dentro || this.jogo.dentro.ativa && this.jogo.dentro.M.fase === 'dia')) this.jogo.cavalo.chama(); if (e.pediu('chamar')) this.jogo.vigilia.chama(); if (e.pediu('recusar')) this.jogo.vigilia.recusa();
   }
   anima(dt) {
     this.f.terra = !this.noAr && !this.noAlto && !this.sela && this.p.z > 1 && !this.preso;

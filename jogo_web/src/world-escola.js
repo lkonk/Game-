@@ -4,7 +4,9 @@ import { semente } from './core-mapa.js';
 import { Obra, RUIDO_T, RUT } from './world-oficina.js';
 
 export const ESCOLA = { x: 2400, z: 200 }, CORO = { x: 2400, z: 460, r: 22 };
-const PI = Math.PI, ALTO = 14, MX = 11, MZ = 23, PEDRA = 0x68767a, CLARA = 0x8a9694, ESCURA = 0x46535a, BRONZE = 0x7a6238, FERRO = 0x2c3436, PAU = 0x43352b;
+const PI = Math.PI, ALTO = 14, MX = 11, MZ = 23, FERRO = 0x2c3436, PAU = 0x43352b;
+/** Pedra da casa em que se está: cada cidade tem a sua escola, com a mesma planta. */
+let PEDRA = 0x68767a, CLARA = 0x8a9694, ESCURA = 0x46535a, BRONZE = 0x7a6238;
 /** As quatro aulas: canto do salão, cor e nome. */
 export const AULAS = {
   brasa: { nome: 'Brasa', x: -1, z: -9, cor: 0xff8a3c, pano: 0x7a2a1c }, geada: { nome: 'Geada', x: 1, z: -9, cor: 0x9fdcff, pano: 0x3a6a8a },
@@ -13,8 +15,10 @@ export const AULAS = {
 const LINHAS = `${RUIDO_T}
 float ri(vec2 p){return 1.-abs(2.*rd(p)-1.);}
 float cau(vec2 p,float t){float a=ri(p*.9+vec2(t*.05,-t*.04)+rd(p*.7-t*.03)*.9),b=ri(p*1.27-vec2(t*.045,t*.05)+rd(p*.9+t*.02+5.)*.9);return pow(a*b,3.4)*1.25+pow(max(a,b),12.)*.12;}`;
-const VP = 'varying vec3 w;varying vec2 v;void main(){v=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}', FIM = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
-const mat = (C, f, o = {}, u = {}) => new T.ShaderMaterial({ uniforms: { t: C.u.t, ruT: RUT, ...u }, vertexShader: VP, fragmentShader: f, ...o });
+/** Tom da água, das janelas e dos feixes: muda de escola para escola. */
+const TOM = { value: new T.Vector3(1, 1, 1) };
+const VP = 'varying vec3 w;varying vec2 v;void main(){v=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}', FIM = '\ngl_FragColor.rgb*=tom;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+const mat = (C, f, o = {}, u = {}) => new T.ShaderMaterial({ uniforms: { t: C.u.t, ruT: RUT, tom: TOM, ...u }, vertexShader: VP, fragmentShader: 'uniform vec3 tom;' + f, ...o });
 const soma = { transparent: true, depthWrite: false, blending: T.AdditiveBlending };
 /** Sino de bronze em torno, com a boca para baixo. */
 export const sino = (r) => new T.LatheGeometry([[0.02, 1.62], [0.3, 1.6], [0.42, 1.5], [0.5, 1.2], [0.56, 0.8], [0.66, 0.42], [0.86, 0.12], [1, 0], [0.96, -0.04], [0.82, 0.1], [0.6, 0.42], [0.5, 0.8], [0.4, 1.3]].map(([x, y]) => new T.Vector2(x * r, y * r)), 26);
@@ -29,10 +33,12 @@ function estaleiro(C, sem) {
 /** Pano de água que cai num arco: é por aqui que se sai. */
 const queda = (C, E, x, z, w, h) => { E.malha(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), mat(C, `varying vec3 w;varying vec2 v;uniform float t;${LINHAS}void main(){float a=cau(vec2(v.x*5.,w.y*.35+t*1.1),t)+cau(vec2(v.x*9.+3.,w.y*.5+t*1.7),t)*.6;float b=smoothstep(0.,.12,v.x)*smoothstep(1.,.88,v.x);gl_FragColor=vec4((vec3(.05,.2,.26)+vec3(.45,.95,1.)*a*.8)*b*(.55+.6*smoothstep(.35,0.,v.y)),1.);${FIM}}`, { ...soma, side: T.DoubleSide }), x, 0, z); E.luz(x, 1.6, z + 1.2, 0x7fd8e8, 70, 11); };
 
-export function ergueEscola(C) {
+export function ergueEscola(C, pedra, tom = [1, 1, 1]) {
+  TOM.value.set(...tom);
+  if (pedra) [PEDRA, CLARA, ESCURA, BRONZE] = pedra;
   const E = estaleiro(C, 611), { o, parede, tochas, luz } = E, X = ESCOLA.x, Z = ESCOLA.z, r = semente(97), em = (x, y, z, g = 0) => o.em(X + x, y, Z + z, g);
   // Chão de lajes e paredes. Cada lado abre para duas aulas.
-  em(0, 0, 0); o.bloco(MX * 2 + 1, 0.4, MZ * 2 + 1, 0, -0.2, 0, 0x4c5a5e, 1); const VAO = 2.7, FUNDO = 7.4, BA = 7.2;
+  em(0, 0, 0); o.bloco(MX * 2 + 1, 0.4, MZ * 2 + 1, 0, -0.2, 0, tom[0] === 1 && tom[2] === 1 ? 0x4c5a5e : pedra[0], 1); const VAO = 2.7, FUNDO = 7.4, BA = 7.2;
   for (const s of [-1, 1]) {
     let a = -MZ; for (const q of [-9, 8]) { const b = q - VAO; em(s * (MX + 0.35), 0, (a + b) / 2, PI / 2); o.bloco(b - a, ALTO, 0.7, 0, ALTO / 2, 0, PEDRA, 1); o.bloco(b - a, 0.6, 1, 0, 0.3, 0, ESCURA, 1); parede(X + s * MX, X + s * (MX + 1.4), -1, ALTO, Z + a, Z + b); em(s * (MX + 0.35), 0, q, PI / 2); o.bloco(VAO * 2, ALTO - BA + 0.5, 0.7, 0, (ALTO + BA - 0.5) / 2, 0, PEDRA, 1); parede(X + s * MX, X + s * (MX + 0.7), BA - 0.6, ALTO, Z + b, Z + q + VAO); a = q + VAO; } em(s * (MX + 0.35), 0, (a + MZ) / 2, PI / 2); o.bloco(MZ - a, ALTO, 0.7, 0, ALTO / 2, 0, PEDRA, 1); o.bloco(MZ - a, 0.6, 1, 0, 0.3, 0, ESCURA, 1); parede(X + s * MX, X + s * (MX + 1.4), -1, ALTO, Z + a, Z + MZ);
     for (const y of [4.2, 9.6]) for (const [z, l] of [[-17.4, 11.2], [-0.5, 11.2], [16.9, 12.2]]) { em(s * (MX - 0.02), y + (y < 5 ? 0 : 0), z, PI / 2); o.bloco(l, 0.26, 0.4, 0, 0, 0, CLARA, 1); }
@@ -81,7 +87,7 @@ export function ergueEscola(C) {
   // Luz do mar no chão, feixes inclinados e a água do tanque.
   E.malha(new T.PlaneGeometry(MX * 2, MZ * 2).rotateX(-PI / 2), mat(C, `varying vec3 w;varying vec2 v;uniform float t;${LINHAS}void main(){vec2 p=w.xz-vec2(${X}.,${Z}.);float a=cau(p*.95+3.,t)*(.45+.55*rd(p*.25+t*.05)),l=exp(-dot(p,p)*.006);gl_FragColor=vec4(vec3(.16,.46,.42)*a*(.1+.62*l),1.);${FIM}}`, { ...soma, polygonOffset: true, polygonOffsetFactor: -2 }), X, 0.02, Z);
   const fx = []; for (const [x, z, a, l] of [[-3, -13, 0.16, 1.1], [3.4, -8, -0.1, 0.8], [1, 1, 0.12, 1.7], [-4, 4, 0.2, 0.9], [4.2, 9, -0.14, 1.2], [-1.4, 14, 0.08, 1]]) fx.push(new T.CylinderGeometry(l * 0.55, l * 1.35, ALTO, 14, 1, true).rotateZ(a).translate(X + x, ALTO / 2, Z + z));
-  E.malha(junta(fx), new T.ShaderMaterial({ ...soma, side: T.DoubleSide, uniforms: { t: C.u.t }, vertexShader: 'varying vec2 v;varying float b;varying vec3 w;void main(){v=uv;w=position;vec4 p=modelViewMatrix*vec4(position,1.);b=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec2 v;varying float b;varying vec3 w;uniform float t;void main(){float a=pow(b,2.2)*smoothstep(0.,.35,v.y)*(.6+.4*sin(t*.35+w.x*.6+w.z))*(.8+.2*sin(v.x*37.+t*.5));gl_FragColor=vec4(vec3(.16,.46,.44)*a*.3,1.);}' })).frustumCulled = false;
+  E.malha(junta(fx), new T.ShaderMaterial({ ...soma, side: T.DoubleSide, uniforms: { t: C.u.t, tom: TOM }, vertexShader: 'varying vec2 v;varying float b;varying vec3 w;void main(){v=uv;w=position;vec4 p=modelViewMatrix*vec4(position,1.);b=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec2 v;varying float b;varying vec3 w;uniform float t;uniform vec3 tom;void main(){float a=pow(b,2.2)*smoothstep(0.,.35,v.y)*(.6+.4*sin(t*.35+w.x*.6+w.z))*(.8+.2*sin(v.x*37.+t*.5));gl_FragColor=vec4(vec3(.16,.46,.44)*tom*a*.3,1.);}' })).frustumCulled = false;
   E.malha(new T.CircleGeometry(3.1, 30).rotateX(-PI / 2), mat(C, `varying vec3 w;varying vec2 v;uniform float t;${LINHAS}void main(){vec2 p=w.xz-vec2(${X}.,${Z}.);float d=length(p),a=cau(p*1.3,t*1.4)+smoothstep(.06,0.,abs(fract(d*.6-t*.25)-.5))*.12;gl_FragColor=vec4(vec3(.01,.1,.12)+vec3(.25,.8,.7)*a+vec3(.5,.36,.16)*exp(-d*1.3),1.);${FIM}}`), X, 0.42, Z);
   const col = E.malha(new T.CylinderGeometry(0.85, 1.15, BA, 18, 1, true), mat(C, `varying vec3 w;varying vec2 v;uniform float t;${LINHAS}void main(){float a=cau(vec2(v.x*7.,w.y*.5+t*1.6),t);gl_FragColor=vec4(vec3(.05,.34,.28)*.35+vec3(.3,.95,.75)*a*.8,1.);${FIM}}`, { ...soma, side: T.DoubleSide }), X - (MX + 5.2), BA / 2, Z + 8); void col;
   E.malha(new T.CircleGeometry(1.26, 34).rotateY(-PI / 2), mat(C, `varying vec3 w;varying vec2 v;uniform float t;${RUIDO_T}void main(){vec2 p=v*2.-1.;float n=rd(p*2.3+4.)*.6+rd(p*5.1)*.4;gl_FragColor=vec4(vec3(.86,.9,1.)*(.22+.62*n)*(1.-.4*dot(p,p)),1.);${FIM}}`, { side: T.DoubleSide }), X + MX + 5.2 + 0.4, 2.5, Z + 8);
@@ -91,6 +97,7 @@ export function ergueEscola(C) {
 }
 /** O Coro Submerso: um anfiteatro de cantores de pedra em roda de um espelho de água, com o eclipse por cima. */
 export function ergueCoro(C) {
+  TOM.value.set(1, 1, 1);
   const E = estaleiro(C, 733), { o, tochas, luz, parede } = E, X = CORO.x, Z = CORO.z, R = CORO.r, r = semente(41), em = (x, y, z, g = 0) => o.em(X + x, y, Z + z, g);
   // Bordo, bancadas e o coro que ainda está sentado.
   for (let i = 0; i < 44; i++) { const a = (i / 44) * PI * 2, s = Math.sin(a), c = Math.cos(a); if (c < -0.985) continue; em(s * (R + 0.4), 0, c * (R + 0.4), a); o.bloco(3.3, 0.55 + r() * 0.12, 0.9, 0, 0.1, 0, CLARA, 1); for (let k = 0; k < 3; k++) { em(s * (R + 2.2 + k * 2.1), 0, c * (R + 2.2 + k * 2.1), a); o.bloco(3.7 + k * 0.3, 1 + k * 0.95, 2.2, 0, (1 + k * 0.95) / 2 - 0.3, 0, k % 2 ? PEDRA : ESCURA, 1); } }

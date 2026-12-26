@@ -4,10 +4,21 @@ import { prende } from './core.js';
 /** Quadrado de 2048 m. +z é o norte; no ecrã do mapa o leste fica em -x. `celas` é a grelha de 32 m do que já se explorou. */
 export const MAPA = { x0: -1024, z0: -150, lado: 2048, passo: 4, n: 513, celas: 64, borda: 992, norte: 1864 };
 /** Debaixo da terra: tudo o que está para lá de `x` é a cripta, com chão próprio. `alt` é trocado por quem a constrói. */
-export const CAVE = { x: 1400, ox: 2000, oz: 200, alt: () => 0, penha: () => 0 };
-/** Penhalta, a segunda região: também fica para lá de `x`, mas a céu aberto. `CAVE.penha` é o seu relevo. */
-export const PENHA = { x: 3400, z: 400, de: 2900 };
-export const naPenha = (x) => x > PENHA.de;
+export const CAVE = { x: 1400, ox: 2000, oz: 200, alt: () => 0 };
+/** As cidades a defender depois da Portagem, pela ordem em que pedem ajuda. Cada uma fica numa terra do mapa, num vale escavado à cota 0: `x, z` é o meio da muralha, o norte é o campo. `via` liga o portão do sul à estrada mais próxima. */
+export const SITIOS = [
+  { id: 'penhalta', nome: 'Penhalta', terra: 'neve', abre: ['neve'], x: 320, z: 696, via: [[254, 587], [272, 606], [300, 622], [318, 640]] },
+  { id: 'rubral', nome: 'Rubral', terra: 'papoila', abre: ['reis', 'papoila'], x: -880, z: 570, via: [[-819, 470], [-838, 482], [-866, 494], [-880, 512]] },
+  { id: 'vidral', nome: 'Vidral', terra: 'azul', abre: ['brasa', 'azul'], x: -510, z: 1210, via: [[-512, 1103], [-514, 1122], [-511, 1144]] },
+  { id: 'altalua', nome: 'Altalua', terra: 'lua', abre: ['lua'], x: -110, z: 1240, via: [[-111, 1126], [-114, 1150], [-111, 1176]] },
+  { id: 'carvalhosa', nome: 'Carvalhosa', terra: 'outono', abre: ['outono'], x: 430, z: 1360, via: [[430, 1250], [434, 1272], [431, 1296]] },
+];
+/** O sítio que está em jogo: a fortaleza, as vagas e a Hoste medem tudo a partir daqui. */
+export const PENHA = { x: SITIOS[0].x, z: SITIOS[0].z };
+/** Caminho de cada coluna inimiga dentro de um sítio, do cimo do campo até à sua porta. */
+export const COLUNAS = [[[-20, 112], [-26, 82], [-23, 48], [-16, 20], [-15, 6]], [[0, 114], [3, 82], [-3, 50], [2, 22], [0, 6]], [[20, 112], [27, 82], [22, 48], [16, 20], [15, 6]]];
+/** Sítio que contém o ponto, com `m` metros de folga, ou nulo. */
+export const sitio = (x, z, m = 0) => { for (const s of SITIOS) if (Math.abs(x - s.x) < 46 + m && z > s.z - 38 - m && z < s.z + 120 + m) return s; return null; };
 export const naCave = (x) => x > CAVE.x;
 export const CIDADE = { x: 60, z0: -121, z1: 0 };
 export const suave = (a, b, v) => { const t = prende((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -74,6 +85,8 @@ export const TRILHOS = [
   [[12, 694], [22, 760], [10, 826], [18, 884], [-20, 960], [-58, 1040], [-70, 1130]], [[-70, 1130], [-20, 1210], [38, 1280], [70, 1334], [84, 1390]], [[-70, 1130], [30, 1110], [120, 1128], [206, 1150]], [[-70, 1130], [-160, 1120], [-250, 1092], [-334, 1100], [-430, 1112], [-548, 1098]],
   [[-404, 652], [-426, 740], [-448, 816], [-452, 884], [-480, 980], [-548, 1098]], [[-548, 1098], [-630, 1150], [-706, 1202], [-786, 1262]], [[-630, 1150], [-610, 1260], [-596, 1370], [-620, 1470]],
   [[84, 1390], [180, 1372], [262, 1330], [334, 1300], [430, 1250], [560, 1210]], [[206, 1150], [270, 1160], [334, 1186], [440, 1196], [560, 1210]], [[560, 1210], [620, 1290], [690, 1370], [744, 1462]], [[560, 1210], [660, 1190], [760, 1168], [872, 1184]], [[668, 742], [690, 830], [700, 900], [704, 966], [720, 1060], [760, 1168]],
+  // Ramais até ao portão do sul de cada cidade a defender.
+  ...SITIOS.map((s) => [...s.via, [s.x, s.z - 39]]),
 ];
 /** Fundura das trincheiras, por número de estrada: o caminho corre abaixo do campo, entre taludes. */
 const VALA = { 3: 2.4, 4: 3, 6: 2.6, 7: 3, 11: 2.4, 13: 2.6, 15: 2.4, 17: 3, 19: 2.8, 23: 3.2, 24: 3.6, 25: 3.4, 28: 2.6, 31: 2.8, 34: 2.6, 36: 2.6 };
@@ -116,12 +129,20 @@ function regioes(x, z, b) {
   if (g > 0) b = mist(b, -1.5 + (ruido(x / 13, z / 13) - 0.55) * 1.7, g); return b;
 }
 for (const l of LUGARES) l.y ??= Math.max(1, bruto(l.x, l.z)) + (l.sobe ?? 0);
-function comLugares(x, z, serra = true) { let h = bruto(x, z, serra); for (const l of LUGARES) { const k = l.sobe > 14 ? 2.5 : l.sobe > 5 ? 2.1 : 1.8; if (Math.abs(x - l.x) > l.r * k || Math.abs(z - l.z) > l.r * k) continue; const d = Math.hypot(x - l.x, z - l.z); if (d < l.r * k) h = mist(h, l.y, 1 - suave(l.r, l.r * k, d)); } return h; }
+export const aLinha = (x, z, l) => { let d = 1e9; for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], dx = bx - ax, dz = bz - az, t = prende(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return d; };
+/** Vale de uma cidade a defender, em medidas do sítio: pátio liso, fosso raso, campo que sobe para norte, ombros de pedra dos lados e descida suave a sul. `h` é a altura que a terra teria. */
+function vale(x, z, h) {
+  const ax = Math.abs(x), n = ruido(z / 17 + (x > 0 ? 3 : 41), x > 0 ? 1.3 : 7.7) - 0.5, larg = mist(31, 46 + n * 8, suave(4, 20, z)), dl = Math.max(0, ax - larg), ds = Math.max(0, -41 - z), dn = Math.max(0, z - 124); if (dl > 96 || ds > 78 || dn > 60) return h;
+  let v = -0.5 * suave(4, 16, z) * (1 - suave(18, 36, z)) + 10 * suave(30, 124, z); if (ax < 60 && z > 6 && z < 150) v += ((ruido(x / 13, z / 13) - 0.5) * 3.2 + (ruido(x / 5 + 8, z / 5) - 0.5) * 0.7) * suave(3.4, 12, Math.min(...COLUNAS.map((l) => aLinha(x, z, l)))) * suave(7, 24, z);
+  v = Math.max(v, -0.6); const om = (15 + 13 * ruido(x / 21 + 9, z / 21) + 5 * ruido(x / 8, z / 8 + 3)) * (1 - suave(34, 92, dl)) * suave(-70, -34, z) * (1 - suave(118, 170, z)), w = 1 - (1 - suave(0, 21, dl)) * (1 - suave(0, 76, ds)) * (1 - suave(0, 56, dn));
+  return mist(v, Math.max(h, om), w);
+}
+function comLugares(x, z, serra = true) { let h = bruto(x, z, serra); for (const s of SITIOS) if (Math.abs(x - s.x) < 142 && z > s.z - 120 && z < s.z + 185) h = vale(x - s.x, z - s.z, h); for (const l of LUGARES) { const k = l.sobe > 14 ? 2.5 : l.sobe > 5 ? 2.1 : 1.8; if (Math.abs(x - l.x) > l.r * k || Math.abs(z - l.z) > l.r * k) continue; const d = Math.hypot(x - l.x, z - l.z); if (d < l.r * k) h = mist(h, l.y, 1 - suave(l.r, l.r * k, d)); } return h; }
 
 /** Estradas em pontos de ~4 m, com a altura já alisada ao longo do caminho. */
 export const ESTRADAS = TRILHOS.map((p, nr) => {
   const q = [], c = (i) => p[prende(i, 0, p.length - 1)]; for (let i = 0; i < p.length - 1; i++) { const [a, b, d, e] = [c(i - 1), c(i), c(i + 1), c(i + 2)], n = Math.ceil(Math.hypot(d[0] - b[0], d[1] - b[1]) / 4); for (let k = 0; k < n; k++) { const t = k / n, f = (j) => 0.5 * (2 * b[j] + (d[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * t * t + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * t ** 3); q.push([f(0), f(1)]); } } q.push(p.at(-1));
-  const h = q.map(([x, z]) => (z < 86 && Math.abs(x) < 9 ? -0.05 : Math.max(-0.42, comLugares(x, z, false)))), R = nr > 8 ? 8 : 4; return q.map(([x, z], i) => { let s = 0, n = 0; for (let k = -R; k <= R; k++) if (h[i + k] !== undefined) { s += h[i + k]; n++; } s /= n;
+  const h = q.map(([x, z]) => (z < 86 && Math.abs(x) < 9 ? -0.05 : Math.max(-0.42, comLugares(x, z, false)))), R = nr > 8 ? 8 : 4; return q.map(([x, z], i) => { let s = 0, n = 0; for (let k = -R; k <= R; k++) if (h[i + k] !== undefined) { s += h[i + k]; n++; } s /= n; for (const c of SITIOS) if (Math.abs(x - c.x) < 34 && z > c.z - 140 && z < c.z) s = Math.min(s, 0.36 * Math.max(0, c.z - 47 - z));
     // Vala: só longe dos lugares e com o chão bem acima da água.
     let f = VALA[nr] ?? 0; if (f) { f *= suave(0, 9, i - 2) * suave(0, 9, q.length - 3 - i) * suave(0.34, 0.5, ruido(i / 13 + nr, 6.3)) * suave(3, 6, s); for (const l of LUGARES) f *= suave(l.r + 4, l.r + 26, Math.hypot(x - l.x, z - l.z)); } return [x, z, s - f, f]; });
 });
@@ -133,7 +154,7 @@ export const ALT = new Float32Array(NN * NN), VIA = new Float32Array(NN * NN).fi
 }
 const le = (A, x, z) => { const u = prende((x - X0) / PS, 0, NN - 1.001), v = prende((z - ZZ) / PS, 0, NN - 1.001), i = u | 0, k = v | 0, f = u - i, g = v - k, o = k * NN + i, a = A[o], b = A[o + 1], c = A[o + NN], d = A[o + NN + 1]; return f + g <= 1 ? a + f * (b - a) + g * (c - a) : d + (1 - f) * (c - d) + (1 - g) * (b - d); };
 /** Altura do terreno, exatamente sobre os triângulos que se veem. */
-export const alt = (x, z) => (x > PENHA.de ? CAVE.penha(x, z) : x > CAVE.x ? CAVE.alt(x, z) : le(ALT, x, z));
+export const alt = (x, z) => (x > CAVE.x ? CAVE.alt(x, z) : le(ALT, x, z));
 /** Distância à estrada mais próxima. */
 export const aEstrada = (x, z) => (x > CAVE.x ? 99 : le(VIA, x, z));
 /** Fundura da vala neste ponto, 0 fora delas. */
@@ -151,13 +172,13 @@ const breu = (x, z) => 1 - suave(0.8, 1.12, Math.hypot((x - 172) / 88, (z - 262)
 export const naCidade = (x, z) => Math.abs(x) < CIDADE.x && z < CIDADE.z1 && z > CIDADE.z0;
 export const REGIOES = { marca: 'Penhalta', escola: 'Casa do Fundo', coro: 'Coro Submerso', portagem: 'Portagem', paul: 'Paul dos Afogados', breu: 'Mata do Breu', lancas: 'Campo das Lanças', cinza: 'Santa Cinza', serra: 'Serra Calva', ermo: 'Terras de Cinza', neve: 'Cumes Brancos', brasa: 'Terra Ardida', lumes: 'Baixa dos Lumes', reis: 'Campos dos Reis', lagoa: 'Lagoa Negra', costa: 'Costa do Farol', cripta: 'Cripta da Sé', roxo: 'Vale Roxo', papoila: 'Campos de Papoila', azul: 'Floresta Azul', lua: 'Colinas da Lua', outono: 'Terras do Carvalho-Rei' };
 export function regiao(x, z) {
-  if (x > PENHA.de) return 'marca'; if (x > CAVE.x) return x < 2200 ? 'cripta' : z < 380 ? 'escola' : 'coro'; if (naCidade(x, z)) return 'portagem'; const zo = zona(x, z); if (zo) return zo; if (PESO.lagoa(x, z) > 0.5) return 'lagoa'; if (x > 330 && z < 190) return 'costa'; if (z < 92 && alt(x, z) < 0.9) return 'paul'; if (breu(x, z) > 0.45) return 'breu'; const d = (id) => Math.hypot(x - LUGAR[id].x, z - LUGAR[id].z);
+  if (x > CAVE.x) return x < 2200 ? 'cripta' : z < 380 ? 'escola' : 'coro'; if (naCidade(x, z)) return 'portagem'; const zo = zona(x, z); if (zo) return zo; if (PESO.lagoa(x, z) > 0.5) return 'lagoa'; if (x > 330 && z < 190) return 'costa'; if (z < 92 && alt(x, z) < 0.9) return 'paul'; if (breu(x, z) > 0.45) return 'breu'; const d = (id) => Math.hypot(x - LUGAR[id].x, z - LUGAR[id].z);
   if (d('lancas') < 72 || d('valas') < 46) return 'lancas'; if (d('abadia') < 66) return 'cinza'; if (d('torre') < 60 || d('dentes') < 52) return 'serra'; return 'ermo';
 }
 const MATA = { roxo: (x, z) => 0.05 + 0.3 * suave(0.58, 0.76, ruido(x / 50, z / 50)), papoila: (x, z) => 0.012 + 0.34 * suave(0.7, 0.8, ruido(x / 46 + 3, z / 46)), azul: (x, z) => 0.26 + 0.5 * suave(0.35, 0.65, ruido(x / 40, z / 40)), lua: (x, z) => 0.02 + 0.3 * suave(0.66, 0.78, ruido(x / 44, z / 44 + 6)), outono: (x, z) => 0.2 + 0.4 * suave(0.4, 0.66, ruido(x / 48 + 8, z / 48)) };
 /** Densidade de árvores, 0 a 1. */
 export function bosque(x, z) {
-  if (x > CAVE.x || alt(x, z) < 0.35 || aEstrada(x, z) < 5.5 || naCidade(x, z)) return 0; for (const l of LUGARES) if (Math.hypot(x - l.x, z - l.z) < l.r * 1.05) return 0; for (const k in BOCAS) if (Math.abs(x - BOCAS[k].x) < 7 && Math.abs(z - BOCAS[k].z) < 7) return 0;
+  if (x > CAVE.x || alt(x, z) < 0.35 || aEstrada(x, z) < 5.5 || naCidade(x, z) || sitio(x, z, 2)) return 0; for (const l of LUGARES) if (Math.hypot(x - l.x, z - l.z) < l.r * 1.05) return 0; for (const k in BOCAS) if (Math.abs(x - BOCAS[k].x) < 7 && Math.abs(z - BOCAS[k].z) < 7) return 0;
   const zo = zona(x, z); if (zo && MATA[zo]) return MATA[zo](x, z) * (muralha(x, z) > 0.12 ? 0.3 : 1);
   const b = breu(x, z), m = muralha(x, z) > 0.12 ? 0.2 : 1, n = PESO.neve(x, z), f = PESO.brasa(x, z), l = PESO.lumes(x, z), r = PESO.reis(x, z), w = Math.max(n, f, l, r); if (w > 0.4) return (f === w ? 0.13 + 0.2 * ruido(x / 26, z / 26) : l === w ? 0.42 : r === w ? 0.1 : 0.12 + 0.5 * suave(0.45, 0.7, ruido(x / 44 + 5, z / 44))) * m; return prende(b * 0.95 + suave(0.52, 0.74, ruido(x / 42 + 20, z / 42)) * 0.5 + 0.045, 0, 1) * m;
 }
@@ -165,7 +186,7 @@ export const eBreu = breu;
 /** Bocas dos fundos secretos: um sítio liso e longe de tudo por terra, sempre o mesmo, com espaço à volta. */
 export const BOCAS = (() => {
   const v = {}, r = semente(4711); for (let z = -40; z < 1780; z += 11) for (let x = -930; x < 930; x += 11) {
-    const px = x + r() * 6, pz = z + r() * 6, h = alt(px, pz), re = regiao(px, pz); if (re !== 'paul' && !FECHAVEIS.includes(re)) continue; if (re === 'paul' ? h < 0.3 || Math.abs(px) < 16 || pz < 12 : h < 1) continue; const e = aEstrada(px, pz); if (re !== 'paul' && (e < 26 || e > 70)) continue; if (muralha(px, pz) > 0.02) continue;
+    const px = x + r() * 6, pz = z + r() * 6, h = alt(px, pz), re = regiao(px, pz); if (re !== 'paul' && !FECHAVEIS.includes(re)) continue; if (re === 'paul' ? h < 0.3 || Math.abs(px) < 16 || pz < 12 : h < 1) continue; const e = aEstrada(px, pz); if (re !== 'paul' && (e < 26 || e > 70)) continue; if (muralha(px, pz) > 0.02 || sitio(px, pz, 40)) continue;
     let d = 0; for (const [a, b] of [[4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, -3]]) d = Math.max(d, Math.abs(alt(px + a, pz + b) - h)); if (d > (re === 'paul' ? 0.75 : 1.1)) continue; let l = 1e9; for (const q of LUGARES) l = Math.min(l, Math.hypot(q.x - px, q.z - pz) - q.r); if (l < (re === 'paul' ? 8 : 24)) continue;
     const n = d * 2 + Math.abs(e - 40) * 0.03 + r() * 1.6; if (!v[re] || n < v[re].n) v[re] = { x: px, z: pz, y: h, n, ry: r() * 6.28 };
   } return v;

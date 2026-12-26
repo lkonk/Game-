@@ -102,7 +102,7 @@ export class Vigilia {
     const j = this.j, P = j.p; this.#grade(dt); if ((this.salvaT -= dt) <= 0) this.salva();
     if (this.fim) { if (this.fim.t > 0 && (this.fim.t -= dt) <= 0) { P.fase = 'fim'; j.diz('fim', this.fim); } return; }
     if (this.desmaio > 0) { if ((this.desmaio -= dt) <= 0) (j.marca.dentro ? j.marca : j.ermo).acorda(); return; }
-    if (P.fase === 'dia') { if (j.dentro || j.guia.espera) return; P.resta -= dt; if (P.resta <= 0) this.#entardece(); return; }
+    if (P.fase === 'dia') { if (j.dentro || j.guia.espera) return; P.resta -= dt; if (P.resta <= 0) { const h = j.heroi.p; if (P.livre && (h.z > 96 || h.z < -130 || Math.abs(h.x) > 130)) this.#guarnece(); else this.#entardece(); } return; }
     if (P.fase === 'preparo') { P.resta -= dt; if (P.resta <= 0) { if (P.gradeAlvo && P.gradeHp > 0) { P.gradeAlvo = 0; j.diz('gradeCai', {}); } P.fase = 'noite'; P.t = 0; j.cena.paleta(ceuDe(P.noite)); P.densidade = noiteDe(P.noite).dens; j.diz('noite', { n: P.noite }); this.avisa(j.heroi.p.z > 70 ? `${noiteDe(P.noite).nome}. A porta ficou sem ti.` : noiteDe(P.noite).nome); } return; }
     if (P.fase !== 'noite') return;
     P.t += dt; P.resta = Math.max(0, N.duracaoNoite - P.t); const no = noiteDe(P.noite), gasto = (100 / N.fogo.dura) * (P.melhorias.has('oleo') ? 0.71 : 1) * (ceuDe(P.noite) === 1 ? N.fogo.chuva : 1);
@@ -112,6 +112,8 @@ export class Vigilia {
     // A noite acaba no tempo certo; o Barqueiro só a pode atrasar um minuto.
     if (ultima && (!this.chefe || this.chefe.hp <= 0 || P.t > N.duracaoNoite + N.tolerancia)) this.#amanhece();
   }
+  /** Depois da vitória, quem anda longe não perde a noite: a guarnição segura a porta e o dia recomeça. */
+  #guarnece() { const j = this.j, P = j.p; if (j.ermo.chefe) { P.resta = 6; return; } P.noite++; P.resta = N.dia; j.ermo.novoDia(false); j.cena.paleta(`dia${ceuDe(P.noite)}`); this.avisa('A guarnição segurou a noite na Portagem. O dia recomeça.'); this.salva(true); }
   #ondas(dt, no) {
     const j = this.j, P = j.p; while (this.certos.length && P.t > this.certos[0][0]) { const [, t] = this.certos.shift(); if (t === 'barqueiro') { this.chefe = j.bestas.nasce(t, 0, 63, false); this.chefe.surgiu = true; this.chefe.hp *= 1 - N.ermo.sino.barqueiro * P.ermo.sinos.length; this.avisa('O Barqueiro vem buscar o que lhe devem.', true); j.diz('chefe', {}); j.diz('chefeSurge', { b: this.chefe }); } else { const o = this.#escuro(t === 'casco' ? 58 : 0); j.bestas.nasce(t, o.x, o.z); if (t === 'sineiro') this.avisa('Um sineiro! As badaladas apagam os fogos.', true); } }
     if ((this.ondaT -= dt) > 0) return; const acesos = P.fogos.slice(1).filter((f) => f > 0).length; const muro = Object.values(P.obras).reduce((s, n) => s + n, 0) + (P.cron.feito.legiao ? 1.5 : 0); this.ondaT = no.ritmo / (1 + muro * 0.05) * (1 + N.ermo.sino.ritmo * P.ermo.sinos.length) * (0.62 + acesos * 0.13) * sorte(0.75, 1.25) * (P.t < 30 ? 1.5 : 1) * (this.chefe?.hp > 0 ? 2.4 : 1);

@@ -11,6 +11,7 @@ import { Fera } from './entities-feras.js';
 import { Zonas } from './entities-zonas.js';
 import { JEITO, FORMAS, MANHAS } from './entities-especies.js';
 import './entities-hoste.js';
+import './entities-senhores.js';
 import { semente } from './core-mapa.js';
 import { Tiros, conjura, pega, sente, dispara, CORES } from './entities-magia.js';
 
