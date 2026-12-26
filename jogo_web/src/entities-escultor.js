@@ -30,12 +30,15 @@ try {
     a.onmessage = ({ data: [n, v] }) => { if (n === 'pronto') { if (modo === 'espera') modo = 'ajuda'; a.livre = 2; reparte(); return; } a.livre++; const p = PARTE.get(n); reparte(); if (!p) return; if (v) acaba(p, v); else { PARTE.delete(n); FILA.unshift(p); desiste(); } }; }
   setTimeout(() => modo === 'espera' && desiste(), 2500);
 } catch { desiste(); }
-const LEVES = [0.02, 0.042, 0.085], DISTA = [7, 15, 34];
+const LEVES = [0.018, 0.042, 0.085], DISTA = [7, 15, 34];
 const CORPOS = new Set(), anda3 = T.Object3D.prototype.updateMatrixWorld;
-/** Inscreve um corpo: `no` é o grupo que se move, `m` a pele, `h` a altura. Escondido, deixa de custar matrizes. */
-export function inscreve(no, m, h) { CORPOS.add({ no, m, cheia: m.geometry, k: Math.max(0.8, h / 1.8), n: 0 }); no.updateMatrixWorld = function (f) { if (this.visible) anda3.call(this, f); }; }
-/** Dá a cada corpo a pele que a distância à câmara pede. Fica um metro de folga para não piscar entre duas. */
-export function afina(olho, k = 1) { for (const c of CORPOS) { if (!c.no.visible) continue; if (c.cheia.userData.morta) { CORPOS.delete(c); continue; } const d = c.no.position.distanceTo(olho) / (c.k * k); let n = 0; while (n < 3 && d > DISTA[n] + (n < c.n ? -1 : 1)) n++; if (n !== c.n) { c.n = n; c.m.geometry = n ? c.cheia.userData.leve[n - 1] : c.cheia; } } }
+/** Inscreve um corpo: `no` é o grupo que se move, `m` a pele, `h` a altura. Escondido, deixa de custar matrizes. A sombra usa sempre uma versão leve. */
+export function inscreve(no, m, h) {
+  const c = { no, g: m.geometry, k: Math.max(0.8, h / 1.8), n: 0 }, faixa = (n) => { const f = c.g.userData.faixas?.[n]; if (f) c.g.setDrawRange(f[0], f[1]); }; CORPOS.add(c); no.updateMatrixWorld = function (f) { if (this.visible) anda3.call(this, f); };
+  m.onBeforeRender = () => faixa(c.n); m.onBeforeShadow = () => faixa(max(2, c.n));
+}
+/** Dá a cada corpo a versão que a distância à câmara pede: a malha é a mesma, muda só o troço de índice que se desenha. Fica um metro de folga para não piscar entre duas. */
+export function afina(olho, k = 1) { for (const c of CORPOS) { if (c.g.userData.morta) { CORPOS.delete(c); continue; } if (!c.no.visible) continue; const d = c.no.position.distanceTo(olho) / (c.k * k); let n = 0; while (n < 3 && d > DISTA[n] + (n < c.n ? -1 : 1)) n++; c.n = n; } }
 /** Trabalha até `ms` no que falta moldar, quando não há ajudantes. Chama-se uma vez por quadro. */
 export function amassa(ms = 3) { if (modo !== 'fatias') return; const fim = agora() + ms; while ((atual || FILA.length) && agora() < fim) { atual ??= ((p) => ({ p, g: molda(p.t) }))(FILA.shift()); const r = atual.g.next(); if (r.done) { const { p } = atual; atual = null; acaba(p, r.value); } } }
 /** Cumpre-se quando tudo o que se pediu até agora tem corpo. `passo(feitos, total)` conta o caminho. */
@@ -43,12 +46,12 @@ export function secou(passo) { const total = FILA.length + PARTE.size + !!atual;
 /** Põe os vetores acabados na geometria que já andava pela cena, e solta-os da memória quando chegam à placa. */
 function veste({ g }, v) {
   if (g.userData.morta) return; const solta = function () { this.array = null; }, A = (n, a, k, norma) => { const q = new T.BufferAttribute(a, k, norma); q.onUpload(solta); g.setAttribute(n, q); return q; };
-  A('position', v.P, 3); A('normal', v.N, 4, true); g.setAttribute('color', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(v.C, 4).onUpload(solta), 3, 0, true)); A('mt', v.M, 4, true); A('skinIndex', v.J, 4); A('skinWeight', v.W, 4, true); const I = new T.BufferAttribute(v.X, 1); g.setIndex(I); v.L.forEach((x, i) => { const l = g.userData.leve[i]; for (const n in g.attributes) l.setAttribute(n, g.attributes[n]); l.setIndex(new T.BufferAttribute(x, 1).onUpload(solta)); }); I.onUpload(solta); g.userData.pronta = true;
+  A('position', v.P, 3); A('normal', v.N, 4, true); g.setAttribute('color', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(v.C, 4).onUpload(solta), 3, 0, true)); A('mt', v.M, 4, true); A('skinIndex', v.J, 4); A('skinWeight', v.W, 4, true); const I = new T.BufferAttribute(v.X, 1); g.setIndex(I); g.userData.faixas = v.F; I.onUpload(solta); g.userData.pronta = true;
 }
 /** Junta o barro e as peças rijas num só desenho com pele. `pecas` são [junta, geometrias, matéria, peso?]; `peso(x,y,z)` devolve [[junta, valor]…] para panos que seguem mais de uma junta. A geometria volta logo, vazia, e enche-se quando o molde seca. */
 export function esculpe(barro, pecas, { fino = 1, urge = false } = {}) {
   const H = {}; for (const p of barro.l) H[p.g2] ??= ({ corpo: 0.0215, cab: 0.0112, mao: 0.0105 }[p.g2] ?? 0.016) * fino;
   const l = [], nm = new T.Matrix3(); for (const [j, L, m = -1, peso] of pecas) { const J = barro.J[j]; nm.getNormalMatrix(J); for (const g of L) { const a = g.attributes, n = a.position.count, q = { j: barro.ordem.indexOf(j), m, J: [...J.elements], N: M.copy(J).invert().toArray(), nm: [...nm.elements], p: Float32Array.from(a.position.array), n: Float32Array.from(a.normal.array), c: Float32Array.from(a.color.array), x: g.index ? Uint32Array.from(g.index.array) : null, ade: g.userData.ade ?? null };
     if (peso) { q.pj = new Uint8Array(n * 4); q.pw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const w = peso(a.position.getX(i), a.position.getY(i), a.position.getZ(i)); if (!w) { q.pj[i * 4] = q.j; q.pw[i * 4] = 1; continue; } const t = w.reduce((s, k) => s + k[1], 0) || 1; w.slice(0, 4).forEach((k, e) => { q.pj[i * 4 + e] = barro.ordem.indexOf(k[0]); q.pw[i * 4 + e] = k[1] / t; }); } } l.push(q); } }
-  const g = new T.BufferGeometry(); const U = g.userData, todas = [g, ...(U.leve = LEVES.map(() => new T.BufferGeometry()))]; for (const x of todas) { x.userData = U; x.addEventListener('dispose', () => { if (U.fica || U.morta) return; U.morta = true; for (const y of todas) y.dispose(); }); } const p = { n: ++conta, g, t: { l: barro.l, H, pecas: l, longe: LEVES } }; if (urge) FILA.unshift(p); else FILA.push(p); reparte(); return g;
+  const g = new T.BufferGeometry(); g.addEventListener('dispose', () => { if (!g.userData.fica) g.userData.morta = true; }); const p = { n: ++conta, g, t: { l: barro.l, H, pecas: l, longe: LEVES } }; if (urge) FILA.unshift(p); else FILA.push(p); reparte(); return g;
 }
