@@ -34,7 +34,10 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 - **Perigo de 1 a 4** em cada lugar: sobe a vida, o dano e o nível dos itens.
 
 ## Guardar e qualidade
-- A partida, com itens, nível e encomendas, fica guardada no navegador em cada manhã e em cada entardecer; o menu mostra "Continuar". As partidas da build 2 abrem.
+- **Salvamento automático:** a cada 5 segundos, logo a seguir a ganhos importantes, ao pausar e quando a página se esconde ou fecha. "Continuar" volta ao mesmo instante: sítio, vida, relógio, fogos, bestas com a vida que tinham, caravana, itens no chão, cavalo e livro da manhã.
+- Cair de noite não se salva por cima: volta-se ao começo dessa noite. Ganhar apaga a partida. Começar de novo pede um segundo toque.
+- Fica no navegador. No artefacto do claude.ai fica também na conta de quem joga (`data/users/<id>/partida`), para o caso de o navegador esquecer ou de se mudar de aparelho; vale a mais recente.
+- Uma build nova abre as partidas antigas: o que faltar ganha o valor inicial, e uma fotografia estragada volta ao começo da fase.
 - Qualidade automática, alta, média ou baixa: muda resolução, névoa, erva, distância das árvores e sombras.
 
 ## Controlos
@@ -70,6 +73,7 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | `src/entities-armas.js` | modelos de armas, armaduras, elmos e amuletos |
 | `src/player-mochila.js` | ecrã da mochila, níveis e encomendas, miniaturas |
 | `src/quest-itens.js` | tabelas e contas: raridades, sorteio, atributos, níveis, encomendas |
+| `src/quest-guardar.js` | salvamento automático: fotografia da partida, navegador e conta |
 | `src/quest-saque.js` | saque no chão, equipar, desmanchar, forja, experiência |
 | `src/quest.js` | dias e noites, ondas, grade, caravanas, livro, fins |
 | `src/quest-ermo.js` | mundo aberto: guardas, fogueiras, arcas, lojas, sinos, viagem |
@@ -80,11 +84,13 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 Chromium sem GPU, com a mesma versão do Three.js servida localmente (o CDN estava bloqueado no ambiente de teste). Zero erros e avisos na consola em todas as execuções:
 - **Mundo:** um percurso automático chegou aos 12 lugares, abriu todas as arcas, salvou toda a gente perdida, venceu os três senhores e entregou os badalos.
 - **Partidas inteiras** com jogador automático (cinco dias, cerca de 35 minutos de jogo cada): as últimas 12, três por sentinela, acabaram todas em vitória. O jogador automático reage sem falhar, por isso não mede a dificuldade para uma pessoa.
+- **Salvamento:** onze momentos fechados e reabertos (cidade, luta, cavalo, senhor ferido, noite, caravana a meio, muralha, Barqueiro, livro) voltaram iguais. Quatro partidas inteiras, interrompidas a cada 40 segundos de jogo, acabaram em vitória. A conta foi testada com uma imitação: vazia, lenta, ausente, recusada e a falhar.
 - **Correr e saltar:** milhares de passos ao acaso junto de casas, muralhas e pedras, sem ficar preso.
 - **Toque a 772 × 257:** andar, correr, saltar, habilidade, erva, equipar, mochila, guardar, recarregar e abrir uma partida antiga.
 - Imagens em telemóvel deitado, telemóvel em pé e computador.
 
 ## Por verificar
+- O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.
 - Fluidez num telemóvel real: a cena tem até cerca de 260 mil triângulos e 200 chamadas de desenho na cidade.
 - O som, ouvido por uma pessoa, e um comando físico.
 - Dificuldade com jogadores humanos. Ajusta-se em `N` (`src/core.js`), em `NOITES` e em `src/quest-itens.js`.

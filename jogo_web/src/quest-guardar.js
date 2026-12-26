@@ -1,0 +1,61 @@
+// quest-guardar.js — salvamento automático: uma fotografia da partida a meio, no navegador e na conta de quem joga.
+import { N } from './core.js';
+import { ermoNovo } from './quest-ermo.js';
+import { rpgNovo, TIPOS } from './quest-itens.js';
+
+const CHAVE = 'calcada-vigia-2', ESPERA = 15000;
+const valida = (g) => (g?.p?.ermo && g.plano && N.sentinelas[g.quem] ? g : null);
+const abre = (t) => { try { return JSON.parse(t); } catch { return null; } };
+
+/** Onde a partida fica. O navegador recebe tudo na hora; a conta (quando a página corre num artefacto) recebe de vez em quando e serve se o navegador esquecer. */
+export class Cofre {
+  constructor() { this.texto = null; this.local = true; this.doc = null; this.procura = false; this.sobe = null; this.falhas = 0; this.enviado = 0; this.aoAchar = null; try { this.texto = localStorage.getItem(CHAVE); } catch { this.local = false; } }
+  /** A última partida, ou nulo. Partidas de builds antigas ganham o que lhes falta. */
+  le() { const g = valida(abre(this.texto)); if (!g) return null; g.p = completa(g.p, g.quem); if (g.vivo?.p) g.vivo.p = completa(g.vivo.p, g.quem); return g; }
+  poe(g, ja = false) { g.quando = Date.now(); this.#escreve(JSON.stringify(g)); this.#envia(ja); }
+  /** Partida ganha: fica só a data, para uma cópia antiga da conta não a trazer de volta. */
+  apaga() { this.#escreve(JSON.stringify({ apagada: true, quando: Date.now() })); this.#envia(true); }
+  get seguro() { return this.local || (!!this.doc && this.falhas < 3); }
+  #escreve(t) { this.texto = t; try { localStorage.setItem(CHAVE, t); this.local = true; } catch { this.local = false; } }
+
+  /** Liga à conta de quem joga, se a página a oferecer. Nunca bloqueia o jogo nem falha para fora. */
+  async liga() {
+    const c = globalThis.claude; if (typeof c?.use !== 'function') return; this.procura = true;
+    try {
+      const [db, eu] = await Promise.all([c.use('db'), c.use('user')]), id = db && eu ? await eu.id() : null; if (!id) return;
+      const doc = db.doc(`data/users/${id}/partida`), s = await new Promise((ok, nao) => { let fim = null; fim = doc.onSnapshot((q) => { if (q.metadata?.fromCache) return; ok(q); setTimeout(() => fim?.()); }, nao); });
+      const la = s.exists ? s.data() : null, cá = abre(this.texto); this.doc = doc; if (la?.g && la.quando > (cá?.quando ?? 0) && this.aceita?.() !== false) this.#escreve(la.g); else if (cá) this.#envia(true);
+    } catch { /* sem conta: fica só o navegador */ } finally { this.procura = false; this.aoAchar?.(); }
+  }
+  /** Um envio de cada vez, com o texto mais recente e um intervalo mínimo. */
+  #envia(ja) {
+    if (!this.doc) return; this.pede = true; this.urge ||= ja; if (this.aEnviar) return; clearTimeout(this.sobe); const falta = ja && !this.falhas ? 0 : Math.max(0, this.enviado + ESPERA * 2 ** Math.min(this.falhas, 4) - Date.now());
+    const vai = async () => { this.aEnviar = true; this.pede = this.urge = false; this.enviado = Date.now(); const g = this.texto; try { await this.doc.set({ quando: abre(g).quando, g }); this.falhas = 0; } catch { this.falhas++; this.pede = true; } this.aEnviar = false; if (this.pede) this.#envia(this.urge); }; if (falta) this.sobe = setTimeout(vai, falta); else vai();
+  }
+}
+/** Junta a uma partida guardada os campos que uma build mais nova passou a ter. */
+function completa(p, quem) { p.ermo = { ...ermoNovo(), ...p.ermo }; const n = rpgNovo(quem), r = { ...n, ...p.rpg }; r.eq = { ...n.eq, ...r.eq }; for (const k in r.eq) if (r.eq[k] && !TIPOS[r.eq[k].t]) r.eq[k] = n.eq[k] ?? null; r.saco = r.saco.filter((i) => TIPOS[i?.t]); p.rpg = r; return p; }
+
+const FASES = ['dia', 'preparo', 'noite', 'livro'], so = (o, l) => Object.fromEntries(l.map((k) => [k, o[k]]));
+const VIGIA = ['proxima', 'ondaT', 'certos', 'quebrada', 'livroNoite', 'batidaT', 'portaAbrigo', 'avisoAbrigo', 'livroAberto'], HEROI = ['rumo', 'hp', 'folego', 'bolsa', 'habT', 'sela'], CARAVANA = ['fase', 'espera', 'visto', 'trevas'];
+
+/** Tudo o que faz falta para voltar a este instante. Nulo se a partida estiver parada, perdida ou com a Sentinela caída. */
+export function fotografa(j) {
+  const P = j.p, v = j.vigilia, h = j.heroi, c = j.cavalo, k = j.caravana; if (!FASES.includes(P.fase) || v.fim || v.desmaio > 0 || h.hp <= 0) return null; const vivas = j.bestas.vivas;
+  return {
+    p: { ...P, melhorias: [...P.melhorias] }, v: { ...so(v, VIGIA), chefe: vivas.indexOf(v.chefe) }, h: { ...so(h, HEROI), x: h.p.x, y: h.p.y, z: h.p.z }, o: [j.camara.yaw, j.camara.alt], c: { x: c.p.x, z: c.p.z, rumo: c.rumo, est: c.est },
+    b: vivas.map((b) => ({ t: b.t, x: b.p.x, y: b.p.y, z: b.p.z, hp: b.hp, rumo: b.rumo, zanga: b.zanga ?? 0, sobe: b.est === 'sobe', casa: b.casa })), e: { t: j.ermo.emb },
+    k: k.d && { ...so(k, CARAVANA), k: k.d.k, z: k.p.z, g: k.g.map((a) => [a.i, a.p.x, a.p.z]) }, q: k.gentes.map((a) => a.f.k), s: j.saque.l.map((d) => ({ i: d.item, x: d.x, y: d.y, z: d.z })),
+  };
+}
+
+/** Volta a pôr no mundo o que a fotografia guardou. `j.p` e os valores da fase já têm de estar no sítio. */
+export function revela(j, V) {
+  const v = j.vigilia, h = j.heroi, c = j.cavalo, num = (n, d) => (Number.isFinite(n) ? n : d); Object.assign(v, so(V.v, VIGIA.filter((k) => V.v[k] !== undefined)));
+  Object.assign(h.p, { x: num(V.h.x, 0), z: num(V.h.z, -7) }); h.p.y = Math.max(num(V.h.y, 0) + 0.05, j.cena.sol.alt(h.p.x, h.p.z)); j.cena.sol.afasta(h.p, true);
+  c.poe(num(V.c.x, N.cavalo.casa.x), num(V.c.z, N.cavalo.casa.z), num(V.c.rumo, 0)); if (V.c.est === 'casa') c.est = 'casa'; Object.assign(h, { rumo: num(V.h.rumo, 0), hp: Math.min(h.max, Math.max(1, num(V.h.hp, h.max))), folego: Math.min(h.a.folego, num(V.h.folego, 99)), bolsa: num(V.h.bolsa, 0), habT: num(V.h.habT, 0) });
+  if (V.h.sela) { j.montou = true; Object.assign(c.p, { x: h.p.x, z: h.p.z }); h.monta(); }
+  // As bestas voltam com a vida que tinham; as mortas não voltam.
+  V.b.forEach((o, i) => { if (!N.bestas[o.t]) return; const b = j.bestas.nasce(o.t, o.x, o.z, false, o.casa); if (!b) return; Object.assign(b, { hp: Math.min(b.c.hp, o.hp), rumo: o.rumo, zanga: o.zanga }); b.p.y = o.y; if (o.sobe) b.est = 'sobe'; if (i === V.v.chefe) v.chefe = b; if (o.casa?.id) (j.ermo.grupos[o.casa.id] ??= []).push(b); });
+  j.ermo.emb = num(V.e?.t, 12); j.caravana.recolhe(V.q ?? []); if (V.k) v.repoeCaravana(V.k); for (const d of V.s ?? []) if (TIPOS[d.i?.t]) j.saque.larga({ x: d.x, y: d.y - 0.8, z: d.z }, d.i);
+}

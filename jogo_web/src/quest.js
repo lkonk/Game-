@@ -2,6 +2,7 @@
 import { N, FOGOS, mistura, escolhe, sorte, prende } from './core.js';
 import { ermoNovo } from './quest-ermo.js';
 import { rpgNovo, XP } from './quest-itens.js';
+import { Cofre, fotografa, revela } from './quest-guardar.js';
 
 /** `vulto` é o que se vê sempre; `sinal` exige o fogo do marco aceso ou ir lá falar. */
 const CARAVANAS = {
@@ -27,15 +28,15 @@ const NOITES = [
   { nome: 'Noite do Barqueiro', ritmo: 6.8, tipos: ['afogado', 'afogado', 'rastejo', 'enforcado'], certos: [[35, 'sineiro'], [70, 'casco'], [105, 'sineiro'], [138, 'barqueiro']], dens: 0.8 },
 ];
 
-const CHAVE = 'calcada-vigia-2';
-/** Partida guardada no começo da última noite, ou nulo. O armazenamento pode estar vedado. */
-export function lerGuardada() { try { const g = JSON.parse(localStorage.getItem(CHAVE)); if (!(g?.p?.ermo && g.plano && N.sentinelas[g.quem])) return null; g.p.rpg ??= rpgNovo(g.quem); return g; } catch { return null; } }
-function escrever(g) { try { g ? localStorage.setItem(CHAVE, JSON.stringify(g)) : localStorage.removeItem(CHAVE); } catch { /* sem armazenamento */ } }
+/** De quantos em quantos segundos a partida se salva sozinha. */
+const SALVA = 5;
+/** O que pede para salvar já: ganhos, mudanças de equipamento e tudo o que custaria repetir. */
+const APRESSA = new Set(['ganho', 'item', 'equipa', 'desmancha', 'nivel', 'fogo', 'arca', 'badalo', 'sinoTocou', 'salvou', 'limpo', 'senhorCaiu', 'forja', 'encomenda', 'cumprida', 'viagem', 'entrou', 'turfa', 'livro', 'noite', 'lugar', 'monta']);
 
 export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, ermo: ermoNovo(), rpg: rpgNovo() });
 
 export class Vigilia {
-  constructor(jogo) { this.j = jogo; this.plano = null; this.guardada = null; this.fila = []; }
+  constructor(jogo) { this.j = jogo; this.plano = null; this.guardada = null; this.cofre = new Cofre(); this.salvaT = SALVA; this.livroAberto = null; }
   get gradeMax() { return N.grade.hp * (this.j.p.melhorias.has('grade') ? 1.6 : 1); }
   avisa(texto, mau = false) { this.j.diz('aviso', { texto, mau }); }
 
@@ -44,13 +45,25 @@ export class Vigilia {
     this.j.saque.limpa(); this.j.p = partidaNova(); this.j.p.rpg = rpgNovo(this.j.heroi.quem); this.j.p.ervas += this.j.heroi.s.ervas; const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
     this.plano = [['refugiados', 'mercador', h[0]], mistura(['cortejo', 'ervanaria', h[1]]), mistura(['romeiros', 'cortejo', 'mercador']), mistura(['salineiros', 'cortejo', 'refugiados']), mistura(['romeiros', 'cortejo', 'salineiros'])]; this.#dia();
   }
-  /** Retoma a partida guardada no começo da última noite. */
-  continua() { const g = lerGuardada(); if (!g) return this.nova(); this.j.heroi.veste(g.quem); this.plano = g.plano; this.guardada = { ...g.p, melhorias: new Set(g.p.melhorias) }; this.repete(); }
+  /** Retoma a partida no instante em que ficou; as que não têm esse instante recomeçam no princípio da fase. */
+  continua() {
+    const g = this.cofre.le(); if (!g) return this.nova(); this.j.heroi.veste(g.quem); this.plano = g.plano; this.guardada = { ...g.p, melhorias: new Set(g.p.melhorias) }; if (!g.vivo) return this.repete();
+    try { this.#retoma(g.vivo); } catch (e) { console.warn('A partida salva não abriu inteira; volta ao começo da fase.', e); this.repete(); }
+  }
+  #retoma(V) {
+    const j = this.j, P = (j.p = { ...partidaNova(), ...structuredClone(V.p), melhorias: new Set(V.p.melhorias) }), grade = P.gradeHp; j.saque.limpa(); j.bestas.limpa(); j.caravana.limpa(true); this.#limpaNoite(); P.gradeHp = grade; j.ermo.limpa(); j.heroi.renova(); j.cavalo.renova(); j.camara.renova(V.o[0]); j.camara.alt = V.o[1]; j.entrada.limpa(); this.seguida = true;
+    revela(j, structuredClone(V)); j.cena.paleta({ dia: `dia${P.noite}`, preparo: 'entardecer', noite: P.noite, livro: 'aurora' }[P.fase], true); this.salvaT = SALVA; j.diz('retoma', { fase: P.fase }); if (P.fase === 'livro') j.diz('livro', this.livroAberto); else if (this.chefe?.hp > 0) j.diz('chefe', {});
+  }
+  repoeCaravana(o) { if (CARAVANAS[o.k]) this.j.caravana.repoe({ ...CARAVANAS[o.k], k: o.k }, o); }
+  /** Salva o instante atual. Chamado sozinho durante a partida e sempre que a página pode fechar. */
+  salva(ja = false) { this.salvaT = SALVA; const vivo = this.guardada && fotografa(this.j); if (!vivo) return false; this.#escreve(vivo, ja); return true; }
+  #escreve(vivo, ja) { this.cofre.poe({ p: { ...this.guardada, melhorias: [...this.guardada.melhorias] }, plano: this.plano, quem: this.j.heroi.quem, vivo }, ja); }
+  ouve(n) { if (APRESSA.has(n)) this.salvaT = Math.min(this.salvaT, 0.3); }
   /** Volta ao começo da noite em que se perdeu, com o que havia nessa altura. */
   repete() { if (!this.guardada) return this.nova(); this.j.saque.limpa(); const g = structuredClone(this.guardada); this.j.p = g; if (g.fase === 'preparo') this.#entardece(true); else this.#dia(true); }
   /** O que é igual no começo do dia e ao repetir a noite. */
-  #limpaNoite() { const P = this.j.p; P.gradeHp = this.gradeMax; this.fim = null; this.desmaio = 0; this.proxima = 0; this.ondaT = 5; this.certos = [...NOITES[P.noite].certos]; this.chefe = null; this.quebrada = 0; this.livroNoite = []; this.batidaT = 9; this.portaAbrigo = N.abrigo.porta; this.avisoAbrigo = -99; }
-  #guarda() { const P = this.j.p; this.guardada = structuredClone(P); escrever({ p: { ...this.guardada, melhorias: [...P.melhorias] }, plano: this.plano, quem: this.j.heroi.quem }); }
+  #limpaNoite() { const P = this.j.p; P.gradeHp = this.gradeMax; this.fim = null; this.desmaio = 0; this.proxima = 0; this.ondaT = 5; this.certos = [...NOITES[P.noite].certos]; this.chefe = null; this.quebrada = 0; this.livroNoite = []; this.batidaT = 9; this.portaAbrigo = N.abrigo.porta; this.avisoAbrigo = -99; this.livroAberto = null; }
+  #guarda() { this.guardada = structuredClone(this.j.p); this.salvaT = 0; this.#escreve(null, true); }
   /** Manhã: a grade sobe e a terra fica aberta até ao entardecer. */
   #dia(repetida = false) {
     const j = this.j, P = j.p, fora = !repetida && j.heroi.hp > 0 && j.heroi.p.z > 95 && this.seguida; P.fase = 'dia'; P.resta = N.dia; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.gradeAlt = P.gradeAlvo = 1; P.densidade = 0.12; this.#limpaNoite(); if (!repetida) this.#guarda();
@@ -65,7 +78,7 @@ export class Vigilia {
 
   // ---------- Relógio ----------
   passo(dt) {
-    const j = this.j, P = j.p; this.#grade(dt);
+    const j = this.j, P = j.p; this.#grade(dt); if ((this.salvaT -= dt) <= 0) this.salva();
     if (this.fim) { if (this.fim.t > 0 && (this.fim.t -= dt) <= 0) { P.fase = 'fim'; j.diz('fim', this.fim); } return; }
     if (this.desmaio > 0) { if ((this.desmaio -= dt) <= 0) j.ermo.acorda(); return; }
     if (P.fase === 'dia') { P.resta -= dt; if (P.resta <= 0) this.#entardece(); return; }
@@ -128,14 +141,14 @@ export class Vigilia {
     if (P.roubo) { const t = Math.min(P.turfa, 9), a = Math.min(P.pao, 2); P.turfa -= t; P.pao -= a; P.gente = Math.max(1, P.gente - 2); linha('Os soldados fugiram antes da luz.', `-2 pessoas, -${t} turfa, -${a} pão.`, -1); P.roubo = false; }
     if (P.noite === N.noites - 1) { this.#desfecho(); return; }
     const come = Math.ceil(P.gente / 3), falta = Math.max(0, come - P.pao); P.pao = Math.max(0, P.pao - come); if (falta) { P.gente = Math.max(1, P.gente - falta); P.perdidos += falta; } linha(`O abrigo comeu ${come} de pão.`, falta ? `Faltaram ${falta}. -${falta} pessoas.` : `Sobram ${P.pao}.`, falta ? -1 : 0);
-    const cava = 8 + P.gente; P.turfa += cava; linha(`${P.gente} pessoas cavaram turfa.`, `+${cava} turfa.`, 1); P.fase = 'livro'; j.diz('livro', { linhas: L, noite: P.noite, opcoes: mistura(Object.keys(MELHORIAS).filter((m) => !P.melhorias.has(m))).slice(0, 3) });
+    const cava = 8 + P.gente; P.turfa += cava; linha(`${P.gente} pessoas cavaram turfa.`, `+${cava} turfa.`, 1); P.fase = 'livro'; this.livroAberto = { linhas: L, noite: P.noite, opcoes: mistura(Object.keys(MELHORIAS).filter((m) => !P.melhorias.has(m))).slice(0, 3) }; this.salva(true); j.diz('livro', this.livroAberto);
   }
   escolhe(m) { const P = this.j.p; if (P.fase !== 'livro') return; if (m) P.melhorias.add(m); P.noite++; this.#dia(); }
 
   // ---------- Fim ----------
-  perde(porque) { if (this.fim || this.desmaio > 0) return; const f = this.j.p.fase; if (porque === 'caiu' && (f === 'dia' || f === 'preparo')) { this.desmaio = 2; this.j.diz('desmaio', {}); return; } const T = { caiu: ['A Sentinela caiu', 'O nevoeiro passou por cima da calçada e ninguém tocou a trompa.'], vazio: ['Abrigo vazio', 'A muralha ficou de pé, sem ninguém a quem guardar.'] }[porque]; this.fim = { t: 1.8, ganhou: false, titulo: T[0], texto: T[1], repetir: true }; this.j.diz('derrota', {}); }
+  perde(porque) { if (this.fim || this.desmaio > 0) return; const f = this.j.p.fase; if (porque === 'caiu' && (f === 'dia' || f === 'preparo')) { this.desmaio = 2; this.j.diz('desmaio', {}); return; } const T = { caiu: ['A Sentinela caiu', 'O nevoeiro passou por cima da calçada e ninguém tocou a trompa.'], vazio: ['Abrigo vazio', 'A muralha ficou de pé, sem ninguém a quem guardar.'] }[porque]; this.fim = { t: 1.8, ganhou: false, titulo: T[0], texto: T[1], repetir: true }; this.#escreve(null, true); this.j.diz('derrota', {}); }
   #desfecho() {
     const P = this.j.p, g = P.gente, n = P.ermo.sinos.length, ok = g >= N.metaGente; this.fim = ok ? { t: 2.6, ganhou: true, titulo: n === 3 ? 'Os sinos de Santa Cinza' : 'A maré voltou', texto: n === 3 ? `Os três sinos tocaram até o mar recuar. O Barqueiro não volta a esta margem, e ${g} pessoas abrem as portas de casa.` : `O Barqueiro partiu sem passageiros. ${g} pessoas acordam na Portagem, mas ${n ? `só ${n === 1 ? 'um sino tocou' : 'dois sinos tocaram'}` : 'a Sé continua muda'} e ele há de voltar.` } : { t: 2.6, ganhou: false, titulo: 'Pouca gente na manhã', texto: `Aguentaste as cinco noites, mas só restam ${g} pessoas. Eram precisas ${N.metaGente} para manter os fogos no inverno.`, repetir: true };
-    if (ok) escrever(null); this.j.diz(ok ? 'vitoria' : 'derrota', {});
+    if (ok) this.cofre.apaga(); else this.#escreve(null, true); this.j.diz(ok ? 'vitoria' : 'derrota', {});
   }
 }
