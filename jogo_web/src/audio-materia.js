@@ -71,3 +71,23 @@ export class Materias {
   /** Uma variante diferente da última. */
   de(k) { if (!FAZ[k]) return null; const l = (this.b[k] ??= []); if (!l.length) this.uma(k); let i = (Math.random() * l.length) | 0; if (l.length > 1 && i === this.ult[k]) i = (i + 1) % l.length; this.ult[k] = i; if (l.length < QUANTAS[k] && !this.fila.includes(k)) { this.fila.push(k); if (this.fila.length === 1) setTimeout(() => this.vaza(), 60); } return l[i]; }
 }
+
+/** Chuva feita gota a gota, em estéreo e sem emenda, calculada aos bocados para o quadro não parar. `cortina` é a que cai ao longe, um rumor grave e largo; `gotas` são as de perto: folha, terra, pedra e poça, cada uma com o seu corpo. */
+export async function chuva(c) {
+  const larga = () => new Promise((f) => setTimeout(f, 30)), n = c.sampleRate, faz = async (seg, f) => { const b = c.createBuffer(2, n * seg, n); for (let q = 0; q < 2; q++) { await larga(); await f(b.getChannelData(q), q); } await larga(); let m = 0; for (let q = 0; q < 2; q++) for (const v of b.getChannelData(q)) m += v * v; const k = 0.1 / Math.sqrt(m / (2 * b.length)); for (let q = 0; q < 2; q++) { const d = b.getChannelData(q); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); } return b; };
+  const cortina = await faz(5.3, (d) => {
+    // Muitas gotas longe já não se distinguem: ruído com o agudo comido pelo ar, a ondular devagar, e a ponta cosida ao princípio.
+    const N = d.length, x = (n * 0.6) | 0; let a = 0, b = 0, e = 0; const w = new Float32Array(N + x); for (let i = 0; i < w.length; i++) { const r = Math.random() * 2 - 1; a += (r - a) * 0.22; b += (a - b) * 0.3; e += (b - e) * 0.018; w[i] = (b - e) * 2.4 * (0.86 + 0.14 * Math.sin((i / N) * PI2 * 2 + 1.3) * Math.sin((i / N) * PI2 * 5)); }
+    for (let i = 0; i < N; i++) d[i] = w[i + x]; for (let i = 0; i < x; i++) { const k = i / x; d[N - x + i] = w[N + i] * Math.cos((k * Math.PI) / 2) + w[i] * Math.sin((k * Math.PI) / 2); }
+  });
+  const gotas = await faz(7.1, async (d, q) => {
+    const N = d.length, poe = (i, v) => { d[i % N] += v; }; for (let k = 0; k < 2300; k++) {
+      if (k % 230 === 229) await larga();
+      const t = Math.random() * N | 0, perto = Math.random() ** 5, v = 0.08 + perto * 1.1, tipo = Math.random(), lado = 0.35 + 0.65 * (q ? Math.random() : 1 - Math.random()); let r = 0, u = 0;
+      if (tipo < 0.62) { const m = (S(0.003, 0.011) * n) | 0, co = S(0.1, 0.34); for (let i = 0; i < m; i++) { r += (Math.random() * 2 - 1 - r) * co; u += (r - u) * 0.06; const e = (1 - i / m) ** 3 * Math.min(1, i / 14); poe(t + i, (r - u) * e * v * lado * 1.5); } }
+      else if (tipo < 0.9) { const f = S(360, 1150), m = (S(0.008, 0.022) * n) | 0; for (let i = 0; i < m; i++) { r += (Math.random() * 2 - 1 - r) * 0.12; const e = Math.exp((-6 * i) / m) * Math.min(1, i / 20); poe(t + i, (Math.sin((PI2 * f * i) / n) * 0.34 + r) * e * v * lado); } }
+      else { const f = S(620, 1900), m = (S(0.02, 0.055) * n) | 0, a = t + ((S(0.004, 0.012) * n) | 0); let fa = 0; for (let i = 0; i < m; i++) { fa += (PI2 * f * (1 + 0.55 * (i / m))) / n; poe(a + i, Math.sin(fa) * Math.exp((-5.5 * i) / m) * Math.min(1, i / 60) * v * lado * 0.42); } }
+    }
+  });
+  return { cortina, gotas };
+}

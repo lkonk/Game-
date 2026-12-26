@@ -12,6 +12,7 @@ export const OPCOES = {
   inverte: { g: 'Câmara', t: 'Inverter vertical', liga: 1, v: false },
   treme: { g: 'Câmara', t: 'Tremor nos golpes', faixa: 1, v: 100 },
   quali: { g: 'Imagem', t: 'Qualidade', lista: [['auto', 'Automática'], [2, 'Alta'], [1, 'Média'], [0, 'Baixa']], v: 'auto' },
+  leve: { g: 'Imagem', t: 'Modo de gravação', liga: 1, v: false },
   fps: { g: 'Imagem', t: 'Contador de imagens', liga: 1, v: false },
   mestre: { g: 'Som', t: 'Volume geral', faixa: 1, v: 90 },
   musica: { g: 'Som', t: 'Música', faixa: 1, v: 80 },

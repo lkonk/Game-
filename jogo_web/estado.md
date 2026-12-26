@@ -114,7 +114,9 @@ Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do 
 - **Mundo gerado ao chegar perto:** cidade e lugares guardam só a planta e as colisões; a pedra é erguida quando a Sentinela se aproxima e desfeita ao longe (`src/world-cidade.js`, `src/world-terras.js`).
 - **Terreno, floresta e relva na placa gráfica:** grelhas em instâncias, três versões por árvore, relva por casas (`src/world-terra.js`).
 - **Corpos moldados em segundo plano** (Worker, com recurso a fatias de tempo), com três versões por distância (`src/entities-molde.js`, `src/entities-escultor.js`).
-- **Qualidade que se ajusta sozinha** à fluidez medida (`src/core-fluidez.js`).
+- **Qualidade que se ajusta sozinha** à fluidez medida (`src/core-fluidez.js`): no toque, quando os 60 não aguentam, prende em 30 certas, baixa a resolução se for preciso e volta a subir depois.
+- **Modo de gravação** (Pausa e Definições, Imagem): metade dos quadros e qualidade leve, para sobrar placa ao gravador de ecrã.
+- **Chuva gota a gota** em estéreo (`chuva` em `src/audio-materia.js`): cortina ao longe e gotas de folha, terra e poça. Só é calculada quando chove.
 - Memória numa volta pelos cenários, no Chromium: pico de 844–963 MB para 537 MB. Viagens: pior travagem de 920 ms para 44 ms.
 - **Recarregar sozinho:** a causa provável é o iPhone fechar a página por memória; não foi possível confirmar num iPhone real. Se a placa gráfica se perder, o jogo salva e reabre.
 - **Bestas dentro da pedra:** a carpideira fugia para trás da parede e a sala nunca ficava limpa. Os saltos exigem agora caminho livre e `Cripta.segura` impede qualquer besta de sair do chão. O vulto leva sempre algum dano.
@@ -230,7 +232,7 @@ Zero erros na consola em todas as execuções.
 - Robô sem batota contra Ausenda: vence 7 de 8, em cerca de 40 s, com companheiros. Contra o Marechal perde ainda, com 36 % de vida por tirar.
 
 ## Por verificar
-- Fluidez num telemóvel real. A qualidade automática baixa sozinha se faltar velocidade.
+- Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.
 - O som ouvido por uma pessoa, e um comando físico.
 - Dificuldade com jogadores humanos, e uma partida inteira de sete dias sem ajudas. Ajusta-se em `N` (`src/core.js`), em `NOITES` e em `src/quest-itens.js`.
