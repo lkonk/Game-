@@ -67,7 +67,7 @@ export class Vigilia {
   }
   #retoma(V) {
     const j = this.j, P = (j.p = { ...partidaNova(), ...structuredClone(V.p), melhorias: new Set(V.p.melhorias) }), grade = P.gradeHp; j.saque.limpa(); j.bestas.limpa(); j.caravana.limpa(true); this.#limpaNoite(); P.gradeHp = grade; j.cripta.retoma(); j.companhia.limpa(); j.feiticos.volta = {}; j.jornada.retoma(); j.escola.retoma(); j.caminho.retoma(); j.ermo.limpa(); j.cronicas.retoma(); j.heroi.renova(); j.cavalo.renova(); j.camara.renova(V.o[0]); j.camara.alt = V.o[1]; j.entrada.limpa(); this.seguida = true;
-    revela(j, structuredClone(V)); j.escola.aposRetoma(); j.companhia.junta(); j.cena.paleta({ dia: `dia${ceuDe(P.noite)}`, preparo: 'entardecer', noite: ceuDe(P.noite), livro: 'aurora' }[P.fase], true); j.tropa.retoma(); this.salvaT = SALVA; j.diz('retoma', { fase: P.fase }); if (P.fase === 'livro') j.diz('livro', this.livroAberto); else if (this.chefe?.hp > 0) j.diz('chefe', {});
+    revela(j, structuredClone(V)); j.escola.aposRetoma(); j.companhia.junta(); j.cena.paleta({ dia: `dia${ceuDe(P.noite)}`, preparo: 'entardecer', noite: ceuDe(P.noite), livro: 'aurora' }[P.fase], true); if (j.dentro) j.cena.paleta(j.cripta.dentro ? 'cripta' : 'escola', true); j.tropa.retoma(); this.salvaT = SALVA; j.diz('retoma', { fase: P.fase }); if (P.fase === 'livro') j.diz('livro', this.livroAberto); else if (this.chefe?.hp > 0) j.diz('chefe', {});
   }
   repoeCaravana(o) { if (CARAVANAS[o.k]) this.j.caravana.repoe({ ...CARAVANAS[o.k], k: o.k }, o); }
   /** Salva o instante atual. Chamado sozinho durante a partida e sempre que a página pode fechar. */

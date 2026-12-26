@@ -144,7 +144,7 @@ try {
   }
 
   /** Botões dos feitiços: só aparecem depois da primeira aula. */
-  function magia(h) { const V = jogo.feiticos, k = V.uso, n = V.sabidos.length, F = fei.FEITICOS[k], b = $('#d10'); if (memo.get('fk') !== `${k}${n > 1}`) { memo.set('fk', `${k}${n > 1}`); b.hidden = !k; $('#d11').hidden = n < 2; if (k) { b.style.setProperty('--fc', `color-mix(in srgb,#${F.cor.toString(16).padStart(6, '0')} 42%,#141a22)`); ic('#d10', k); tx('#d10 span', F.nome); } } if (!k) return; const v = V.falta(k).toFixed(2); if (memo.get('fv') !== v) { memo.set('fv', v); b.style.setProperty('--h', v); } b.classList.toggle('off', !!h.sela); }
+  function magia(h) { const V = jogo.feiticos, k = V.uso, n = V.sabidos.length, F = fei.FEITICOS[k], b = $('#d10'); if (memo.get('fk') !== `${k}${n > 1}`) { memo.set('fk', `${k}${n > 1}`); b.hidden = !k; $('#d11').hidden = n < 2; if (k) { b.style.setProperty('--fc', `color-mix(in srgb,#${F.cor.toString(16).padStart(6, '0')} 42%,#141a22)`); ic('#d10', k); tx('#d10 span', F.curto ?? F.nome); } } if (!k) return; const v = V.falta(k).toFixed(2); if (memo.get('fv') !== v) { memo.set('fv', v); b.style.setProperty('--h', v); } b.classList.toggle('off', !!h.sela); }
 
   /** Apresentação de um senhor: faixas escuras, o olhar vai até ele e volta. */
   let cineT = 0; function cinema(b) { cineT = 2.4; $('#hud').classList.add('cine'); if (!calmo) jogo.camara.mostra(b, 2.2); centro({ lugar: b.c.nome, t: 2.6 }); jogo.heroi.imune = Math.max(jogo.heroi.imune, 2.6); b.pod = Math.max(b.pod, 2.8); b.esp = 2.8; }

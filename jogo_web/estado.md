@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-26, Build 5 com otimização e correções da masmorra. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 6: escola de magia e jornada principal. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -42,6 +42,17 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 - **Aliados:** soldados, legionários e a serpe defendem à noite conforme o que se fez.
 - **Mapa** desenhado como pergaminho: construções, perigos, bruma nas terras fechadas.
 - **Interface** de livro de horas: velino, couro, cercaduras, ícones e escudos feitos em código.
+
+## A Jornada da Vela (Build 6)
+Pedido do William de 26/12, 04:00: juntar escola de magia e jornada épica, só como referência. História, nomes, feitiços e lugares são próprios.
+- **Nove capítulos**, do poço da praça ao Coro Submerso (`src/quest-jornada.js`). Seguem-se em Mochila > Histórias, na bússola e no mapa.
+- **Casa do Fundo:** escola debaixo do mar, com quatro mestres-fantasma e uma aula jogável por sala (`src/quest-escola.js`, `src/world-escola.js`). Desce-se pelo poço, só de dia; o relógio para lá dentro.
+- **Oito feitiços** (`src/entities-feiticos.js`): Centelha, Estilha, Maré e Véu aprendem-se nas aulas; Roda de Brasa, Chão de Vidro, Sorvedouro e Lua Cheia pedem nível e moedas.
+- **Companheiros:** Iria, Bastião e Nuno. Dois viajam e lutam com a Sentinela, também de noite; o outro espera junto ao poço (`src/entities-companhia.js`).
+- **Exame:** três vagas no salão e o Examinador. **Chefe final:** Ausenda, que a meio da luta só volta a ser vulnerável depois de tocados os três sinos do coro. Vencê-la enfraquece os afogados da noite.
+- **Cenas filmadas** com legendas e botão Saltar: abertura, descida, coro e final (`src/core-filme.js`).
+- Cair lá dentro é como cair de dia: acorda-se na última fogueira e pode voltar-se.
+- **Testado (Chromium sem GPU, zero erros):** jornada completa, gravar e reabrir dentro da escola, partidas das builds 3 a 5, quatro tamanhos de ecrã, três entradas e saídas sem memória acumulada, luta final com um robô nos níveis 4, 8 e 12. Falta a prova num iPhone real.
 
 ## Itens, níveis e encomendas
 - **Movimento:** correr gasta fôlego; saltar passa por cima das raízes, e um golpe a cair bate 2,2 vezes mais. O cavalo galopa e salta.
@@ -91,6 +102,7 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | Empurrar para o paul (a cavalo: carga) | K | Empurrar | LT |
 | Esquiva (a cavalo: desmontar) | Q | Esquiva | B |
 | Habilidade da sentinela | F | botão com a cor da Sentinela | RB |
+| Lançar feitiço / trocar de feitiço | Z / N | estrela / setas, depois da primeira aula | cruz esquerda / direita, sem caravana à espera |
 | Beber uma erva | R | Erva | cruz para cima |
 | Usar, montar | E | Usar | A |
 | Mochila | I ou B | botão | cruz para baixo |
@@ -116,6 +128,8 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | `src/world-cidade.js`, `src/world-lugares.js` | cidade e construções dos lugares |
 | `src/world-terras.js` | construções das terras novas, véus e portais |
 | `src/world-carta.js` | desenho do mapa em pergaminho |
+| `src/world-escola.js` | a Casa do Fundo e o Coro Submerso |
+| `src/core-filme.js` | cenas filmadas, legendas e abertura |
 | `src/world-cripta.js` | planta sorteada e construção da cripta |
 | `src/world-oficina.js` | peças e materiais |
 | `src/player.js` | sentinelas, combate, cavalo, interações, câmara |
@@ -125,6 +139,7 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | `src/entities-especies.js`, `src/entities-zonas.js` | a manha de cada espécie; zonas no chão |
 | `src/entities-escultor.js`, `src/entities-corpo.js`, `src/entities-feras.js` | malhas de corpos, cabelos e feras |
 | `src/entities-acolhidos.js` | vida de quem foi acolhido: tarefas, conversa, recolher à noite |
+| `src/entities-feiticos.js`, `src/entities-companhia.js` | feitiços; companheiros de viagem |
 | `src/entities-tropa.js` | soldados, catapultas e aliados da noite |
 | `src/player-oficio.js` | mecânica própria de cada Sentinela e arma |
 | `src/entities-armas.js` | modelos de armas, armaduras, elmos e amuletos |
@@ -133,6 +148,7 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | `src/quest-terras.js`, `src/quest-obras.js`, `src/quest-cronicas.js` | terras fechadas; obras; histórias |
 | `src/quest-caminho.js` | acontecimentos da estrada e lojas |
 | `src/quest-cripta.js` | a descida à cripta |
+| `src/quest-escola.js`, `src/quest-jornada.js` | mestres, aulas, exame e chefe final; capítulos e cenas |
 | `src/quest-guia.js` | guia do primeiro dia e estafermo |
 | `src/quest-itens.js`, `src/quest-talentos.js` | tabelas e contas de itens, níveis, encomendas, talentos e runas |
 | `src/quest-saque.js` | saque no chão, equipar, forja, experiência |

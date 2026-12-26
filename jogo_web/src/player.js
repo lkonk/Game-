@@ -55,6 +55,8 @@ export class Sentinela {
   passo(dt, e, yaw) {
     const p = this.p, j = this.jogo; for (const k of ['imune', 'serieT', 'espera', 'habT', 'aparaT', 'aparaC', 'contra', 'partida', 'bate', 'frio', 'arde', 'veneno', 'danca', 'ultima', 'teia', 'desliza', 'brioT']) this[k] = Math.max(0, this[k] - dt); this.v = 0;
     if (this.hp <= 0) { this.k += dt / 1.2; this.defende = false; this.alvo = null; this.#cai(dt); return; } this.#padece(dt); if (this.hp <= 0) return;
+    // A cruz do comando responde à caravana quando há uma à espera; senão é dos feitiços.
+    if (e.pediu('cruzE')) e.pedidos.add(j.caravana.chamavel ? 'recusar' : 'feitico'); if (e.pediu('cruzD')) e.pedidos.add(j.caravana.chamavel ? 'chamar' : 'trocar');
     this.oficio.passo?.(this, dt); sangra(j.bestas, dt); this.sono = Math.max(0, this.sono - dt * 0.16); if (this.sono >= 1) { this.sono = 0; this.partida = 1.7; this.acao = null; j.diz('adormece', { p }); } if (this.preso) return this.#luta(dt, e);
     const s = Math.sin(yaw), c = Math.cos(yaw), fx = s * e.z - c * e.x, fz = c * e.z + s * e.x, m = Math.hypot(fx, fz); let vx = 0, vz = 0; if (!this.acao && !this.corre) this.folego = Math.min(this.a.folego, this.folego + H.recupera * this.a.recupera * (this.defende ? 0.3 : 1) * dt); if (this.folego < 2) this.cansada = true; else if (this.folego > 30) this.cansada = false; if (e.pediu('curar')) this.cura();
     const cerco = j.bestas.vivas.some((b) => b.alvo === 'heroi' && longe(b.p, p) < 18); this.corre = e.corre && this.teia <= 0 && m > 0.55 && !this.cansada && !this.molhado && !this.acao && !this.defende && !(this.sela && this.carga > 0); if (this.corre) this.folego = Math.max(0, this.folego - (this.sela ? C.custoGalope : cerco ? H.custoCorre : H.custoPasseio) * dt);

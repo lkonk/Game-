@@ -35,7 +35,7 @@ export class Jornada {
 
   // ---------- Em jogo ----------
   passo(dt) {
-    const J = this.J, j = this.j; if (!J || j.p.fase === 'menu' || (this.t -= dt) > 0) return; this.t = 0.3; if (this.cap === 0 && j.escola.dentro) this.avanca(1); this.revê(); const L = this.luta; if (L && !L.b.some((b) => b.hp > 0)) { this.luta = null; if (!J.amigos[L.k]) { j.companhia.entra(L.k); this.revê(); } } if (L && longe(L.p, j.heroi.p) > 70) { for (const b of L.b) { const i = j.bestas.l.indexOf(b); if (i >= 0) j.bestas.tira(i); } this.luta = null; }
+    const J = this.J, j = this.j; if (!J || j.p.fase === 'menu' || (this.t -= dt) > 0) return; this.t = 0.3; if (this.cap === 0 && j.escola.dentro) this.avanca(1); if (this.cap === 0 && !this.dito && j.p.fase === 'dia' && !j.guia.espera && !j.filme.corre && !naCave(j.heroi.p.x) && (this.ouve = (this.ouve ?? 0) + 0.3) > 14) { this.dito = true; j.vigilia.avisa('Alguém canta no fundo do poço da praça.'); j.diz('nota', { p: { x: POCO.x, y: 1, z: POCO.z }, n: 3 }); } this.revê(); const L = this.luta; if (L && !L.b.some((b) => b.hp > 0)) { this.luta = null; if (!J.amigos[L.k]) { j.companhia.entra(L.k); this.revê(); } } if (L && longe(L.p, j.heroi.p) > 70) { for (const b of L.b) { const i = j.bestas.l.indexOf(b); if (i >= 0) j.bestas.tira(i); } this.luta = null; }
   }
   retoma() { this.luta = null; for (const k in this.fig) this.fig[k].f.no.visible = false; }
   #ataca(k, lista) { const j = this.j, p = this.#sitio(LA[k]), l = []; for (const [t, n, el] of lista) for (let i = 0; i < n; i++) { let x = p.x, z = p.z; for (let q = 0; q < 14; q++) { const a = sorte(0, 6.28), d = sorte(7, 11); x = p.x + Math.cos(a) * d; z = p.z + Math.sin(a) * d; if (Math.abs(alt(x, z) - p.y) < 2.2) break; } const b = j.bestas.nasce(t, x, z, true, { id: 'cron', x: p.x, z: p.z, r: 9, nv: 1.5 + j.p.noite * 0.6, elite: el && !i ? { nome: el } : null }); if (b) { b.zanga = 40; l.push(b); } } this.luta = { k, b: l, p }; j.diz('trompa', {}); }
@@ -75,10 +75,10 @@ export function cenaCoro(j) {
   ];
 }
 export function cenaFim(j) {
-  const base = { ceu: 'coro', foco: [CORO.x, CORO.z] }, luz = [0.9, 1.5, 1.7]; return [
+  const base = { ceu: 'coro', foco: [CORO.x, CORO.z] }, luz = [0.9, 1.5, 1.7], iria = new Figura(AMIGOS.iria.forma()); iria.no.visible = false; j.cena.s.add(iria.no); return [
     { ...base, t: 7, de: K(3.4, 1.2, 2.4), ate: K(2.4, 1.5, 3.4), olha: K(0, 1.7, 7), olhaAte: K(0, 1.8, 7), quem: 'Ausenda', fala: 'Eu tocava para ela voltar. Nunca me lembrei de ir eu.', ...comAusenda(j, () => ({ x: 0, y: -0.35, z: 7, r: Math.PI - 0.5, age: ['ferido', 0.5] })) },
     { ...base, t: 7.5, de: K(-4, 1, -6), ate: K(-3, 3, -9), olha: K(0, 3, 7), olhaAte: K(0, 14, 16), fala: 'Uma por uma, as vozes do coro calaram-se. A última era de criança, e ria.', segue: () => { for (let i = 0; i < 3; i++) { const a = sorte(0, 6.28), r = sorte(0, 6); j.cena.efe.solta(CORO.x + Math.cos(a) * r, 0.3, CORO.z + 7 + Math.sin(a) * r, 1, luz, { f: 0.3, tam: 0.2, vida: 2.2, sobe: 5, g: -1.6, forma: 1 }); } } },
-    { ...base, ceu: 'escola', foco: [ESCOLA.x, ESCOLA.z], t: 6, de: E(-5, 2, -16), ate: E(-3.4, 3.2, -13), olha: E(0, 3, 4), olhaAte: E(0, 6, 18), quem: 'Iria', fala: 'O sino está quieto. Acho que amanhã temos aulas.' },
+    { ...base, t: 6.5, de: K(1.9, 1.5, -5.2), ate: K(1.3, 1.55, -6), olha: K(0, 1.3, -9.4), olhaAte: K(0, 1.35, -9), quem: 'Iria', fala: 'O sino está quieto. Acho que amanhã temos aulas.', antes: () => { iria.no.visible = true; }, segue: (_, t, dt) => { iria.anda(dt || 0.016, t < 2.2 ? 1.1 : 0); iria.anima(dt || 0.016, { x: CORO.x, y: 0, z: CORO.z - 11.6 + Math.min(t, 2.2) * 1.1 }, 0.25); }, depois: () => iria.no.removeFromParent() },
     { t: 8, fase: 'dia', ceu: 'dia2', foco: [0, 60], de: [0, 5, 96], ate: [0, 11, 112], olha: [0, 8, 0], olhaAte: [0, 18, 0], titulo: 'A Jornada da Vela', sub: 'O mar já não responde. A porta continua tua.' },
   ];
 }

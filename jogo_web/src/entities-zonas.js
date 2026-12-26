@@ -10,7 +10,7 @@ export class Zonas {
   constructor(jogo) {
     this.j = jogo; this.l = []; const g = new T.PlaneGeometry(2, 2, 8, 8).rotateX(-Math.PI / 2), fs = `varying vec2 v;uniform float tipo,k,t,sem;${RUIDO}
       void main(){vec2 p=v*2.-1.;float r=length(p),a=atan(p.y,p.x),n=rd(p*3.+sem),m=rd(p*7.-sem+vec2(t*.6,-t*.9)),b=smoothstep(1.,.72,r+(n-.5)*.5)*k;vec4 c;
-      if(tipo<.5){float f=smoothstep(.35,.9,m+(1.-r)*.45);c=vec4(mix(vec3(.05,.02,.01),mix(vec3(2.2,.5,.08),vec3(3.,1.9,.6),f*f),f),b*(.55+.45*f));}
+      if(tipo<.5){float f=smoothstep(.35,.9,m+(1.-r)*.45);c=vec4(mix(vec3(.05,.02,.01),mix(vec3(1.15,.22,.03),vec3(1.75,.85,.2),f*f),f),b*(.55+.45*f));}
       else if(tipo<1.5){float e=abs(sin(a*5.+n*4.)*.5+rd(p*9.+sem)-.7);c=vec4(mix(vec3(.55,.8,.95),vec3(1.1,1.25,1.3),smoothstep(.09,.0,e)),b*(.5+.35*smoothstep(.1,.0,e)));}
       else if(tipo<2.5){c=vec4(mix(vec3(.5,.22,.55),vec3(1.1,.6,1.2),m),b*(.18+.4*m));}
       else if(tipo<3.5){float q=smoothstep(.62,.7,rd(p*6.+vec2(0.,t*.35)+sem));c=vec4(mix(vec3(.12,.3,.05),vec3(.7,1.5,.3),q),b*.75);}
