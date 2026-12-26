@@ -11,7 +11,7 @@ export const OPCOES = {
   sens: { g: 'Câmara', t: 'Sensibilidade', faixa: 1, v: 40 },
   inverte: { g: 'Câmara', t: 'Inverter vertical', liga: 1, v: false },
   treme: { g: 'Câmara', t: 'Tremor nos golpes', faixa: 1, v: 100 },
-  quali: { g: 'Imagem', t: 'Qualidade', lista: [['auto', 'Automática'], [2, 'Alta'], [1, 'Média'], [0, 'Baixa']], v: 'auto' },
+  quali: { g: 'Imagem', t: 'Qualidade', lista: [['auto', 'Automática'], [2, 'Alta'], [1, 'Média'], [0, 'Baixa'], [-1, 'Mínima']], v: 'auto' },
   leve: { g: 'Imagem', t: 'Modo de gravação', liga: 1, v: false },
   fps: { g: 'Imagem', t: 'Contador de imagens', liga: 1, v: false },
   depura: { g: 'Imagem', t: 'Depuração (caixas de acerto)', liga: 1, v: false },

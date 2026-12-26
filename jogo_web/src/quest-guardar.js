@@ -1,7 +1,7 @@
 // quest-guardar.js — salvamento automático: uma fotografia da partida a meio, no navegador e na conta de quem joga.
 import { N } from './core.js';
 import { ermoNovo } from './quest-ermo.js';
-import { rpgNovo, TIPOS } from './quest-itens.js';
+import { rpgNovo, TIPOS, paraMao } from './quest-itens.js';
 import { obrasNovas } from './quest-obras.js';
 import { cronNovas } from './quest-cronicas.js';
 import { jornadaNova } from './entities-feiticos.js';
@@ -43,7 +43,7 @@ export class Cofre {
   }
 }
 /** Junta a uma partida guardada os campos que uma build mais nova passou a ter. */
-function completa(p, quem) { if (p.ermo && p.ermo.grelha !== 32 && p.ermo.grelha !== 64) { const c = {}; for (const k in p.ermo.celas ?? {}) c[((k / 20) | 0) * 32 + (k % 20) + 6] = 1; p.ermo.celas = c; p.ermo.grelha = 32; } if (p.ermo && p.ermo.grelha === 32) { const c = {}; for (const k in p.ermo.celas ?? {}) c[((k / 32) | 0) * 64 + (k % 32) + 16] = 1; p.ermo.celas = c; p.ermo.grelha = 64; } const abertas = p.ermo?.abertas ?? null; p.ermo = { ...ermoNovo(), ...p.ermo, abertas }; p.obras = { ...obrasNovas(), ...p.obras }; p.cron = { ...cronNovas(), ...p.cron }; p.jornada = { ...jornadaNova(), ...p.jornada }; if (p.marca && !p.marca.feitas) { const l = p.marca.livre; p.marca = l ? { ...marcaNova(1, [0]), melhor: p.marca.melhor ?? 0, tabuas: p.marca.tabuas ?? 12 } : { ...p.marca, feitas: [], cidade: 0 }; p.velhaMarca = 1; } p.marca = { ...marcaNova(), ...p.marca }; p.dons = { ...donsNovos(), ...p.dons }; p.fundos = { ...fundosNovos(), ...p.fundos }; p.acasos = { ...acasosNovos(), ...p.acasos }; p.feridos ??= 0; p.livre ??= false; const n = rpgNovo(quem), r = { ...n, ...p.rpg }; r.eq = { ...n.eq, ...r.eq }; r.runas = { ...n.runas, ...r.runas }; if (p.rpg?.lume === undefined) r.lume = r.nivel - 1; for (const k in r.eq) if (r.eq[k] && !TIPOS[r.eq[k].t]) r.eq[k] = n.eq[k] ?? null; r.saco = r.saco.filter((i) => TIPOS[i?.t]); p.rpg = r; return p; }
+function completa(p, quem) { if (p.ermo && p.ermo.grelha !== 32 && p.ermo.grelha !== 64) { const c = {}; for (const k in p.ermo.celas ?? {}) c[((k / 20) | 0) * 32 + (k % 20) + 6] = 1; p.ermo.celas = c; p.ermo.grelha = 32; } if (p.ermo && p.ermo.grelha === 32) { const c = {}; for (const k in p.ermo.celas ?? {}) c[((k / 32) | 0) * 64 + (k % 32) + 16] = 1; p.ermo.celas = c; p.ermo.grelha = 64; } const abertas = p.ermo?.abertas ?? null; p.ermo = { ...ermoNovo(), ...p.ermo, abertas }; p.obras = { ...obrasNovas(), ...p.obras }; p.cron = { ...cronNovas(), ...p.cron }; p.jornada = { ...jornadaNova(), ...p.jornada }; if (p.marca && !p.marca.feitas) { const l = p.marca.livre; p.marca = l ? { ...marcaNova(1, [0]), melhor: p.marca.melhor ?? 0, tabuas: p.marca.tabuas ?? 12 } : { ...p.marca, feitas: [], cidade: 0 }; p.velhaMarca = 1; } p.marca = { ...marcaNova(), ...p.marca }; p.dons = { ...donsNovos(), ...p.dons }; p.fundos = { ...fundosNovos(), ...p.fundos }; p.acasos = { ...acasosNovos(), ...p.acasos }; p.feridos ??= 0; p.livre ??= false; const n = rpgNovo(quem), r = { ...n, ...p.rpg }; r.eq = { ...n.eq, ...r.eq }; r.runas = { ...n.runas, ...r.runas }; if (p.rpg?.lume === undefined) r.lume = r.nivel - 1; for (const k in r.eq) if (r.eq[k] && !TIPOS[r.eq[k].t]) r.eq[k] = n.eq[k] ?? null; r.saco = r.saco.filter((i) => TIPOS[i?.t]); r.quem = quem; const antes = r.eq.arma?.t; r.eq.arma = paraMao(quem, r.eq.arma); r.saco = r.saco.map((i) => paraMao(quem, i)); p.rpg = r; if (antes !== r.eq.arma?.t) Object.defineProperty(p, 'armaRefeita', { value: 1, enumerable: false }); return p; }
 
 const FASES = ['dia', 'preparo', 'noite', 'livro'], so = (o, l) => Object.fromEntries(l.map((k) => [k, o[k]]));
 const VIGIA = ['proxima', 'ondaT', 'certos', 'quebrada', 'livroNoite', 'batidaT', 'portaAbrigo', 'avisoAbrigo', 'livroAberto'], HEROI = ['rumo', 'hp', 'folego', 'bolsa', 'habT', 'sela'], CARAVANA = ['fase', 'espera', 'visto', 'trevas'];
@@ -66,5 +66,5 @@ export function revela(j, V) {
   if (V.h.sela) { j.montou = true; Object.assign(c.p, { x: h.p.x, z: h.p.z }); h.monta(); }
   // As bestas voltam com a vida que tinham; as mortas não voltam.
   V.b.forEach((o, i) => { if (!N.bestas[o.t] || o.x > 2900) return; const b = j.bestas.nasce(o.t, o.x, o.z, false, o.casa); if (!b) return; Object.assign(b, { hp: Math.min(b.c.hp, o.hp), rumo: o.rumo, zanga: o.zanga }); b.p.y = o.y; if (o.sobe) b.est = 'sobe'; if (i === V.v.chefe) v.chefe = b; if (o.casa?.id) (j.ermo.grupos[o.casa.id] ??= []).push(b); });
-  j.ermo.emb = num(V.e?.t, 12); j.caravana.recolhe(V.q ?? []); if (V.k) v.repoeCaravana(V.k); for (const d of V.s ?? []) if (TIPOS[d.i?.t]) j.saque.larga({ x: d.x, y: d.y - 0.8, z: d.z }, d.i);
+  j.ermo.emb = num(V.e?.t, 12); j.caravana.recolhe(V.q ?? []); if (V.k) v.repoeCaravana(V.k); for (const d of V.s ?? []) if (TIPOS[d.i?.t]) j.saque.larga({ x: d.x, y: d.y - 0.8, z: d.z }, paraMao(h.quem, d.i));
 }

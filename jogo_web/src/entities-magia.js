@@ -41,7 +41,7 @@ export class Tiros {
         if (r !== 'passou') fim = true;
       }
       if (fim) { this.#estoura(t); this.#tira(i); continue; }
-      t.m.position.set(t.x, t.y, t.z); if (t.malha === 'estilhaco' || t.tipo === 'corte' || t.tipo === 'estilhaco' || t.tipo === 'virote') t.m.lookAt(t.x + t.vx, t.y + t.vy, t.z + t.vz); if (t.tipo === 'lume') { t.m.scale.setScalar(0.12); if (Math.random() < dt * 40) j.cena.arc.q('chama', { x: t.x, y: t.y - 0.6, z: t.z }, { w: 1 + t.t * 1.6, h: 1.4 + t.t * 1.6, dir: [t.vx * 0.05, 1, t.vz * 0.05], cor: t.cor, dur: 0.45 }); }
+      t.m.position.set(t.x, t.y, t.z); if (t.malha === 'estilhaco' || t.tipo === 'corte' || t.tipo === 'estilhaco' || t.tipo === 'virote') t.m.lookAt(t.x + t.vx, t.y + t.vy, t.z + t.vz); if (t.tipo === 'lume') { t.m.scale.setScalar(0.12); if (Math.random() < dt * 40) j.cena.arc.q('chama', { x: t.x, y: t.y - 0.4, z: t.z }, { w: 0.8 + t.t * 1.3, h: 1 + t.t * 1.4 + Math.random() * 0.5, dir: [t.vx * 0.05 + sorte(-0.35, 0.35), 1, t.vz * 0.05 + sorte(-0.35, 0.35)], cor: t.cor, dur: 0.45 }); }
     }
   }
   #estoura(t) {

@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { N, longe, sorte } from './core.js';
 import { alt } from './core-mapa.js';
-import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, TESOUROS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO, RUNA_DE, valor } from './quest-itens.js';
+import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, TESOUROS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO, RUNA_DE, valor, paraMao } from './quest-itens.js';
 import { funde, macio } from './world.js';
 import { podeAprender, RUNAS } from './quest-talentos.js';
 
@@ -48,7 +48,7 @@ export class Saque {
 
   // ---------- Mochila ----------
   guarda(i, calado = false) {
-    const R = this.R; if (R.saco.length >= SACO) { const pior = R.saco.reduce((a, b) => (b.r < a.r || (b.r === a.r && b.nv < a.nv) ? b : a)); if (pior.r > i.r) { this.j.diz('ganho', { texto: `Mochila cheia: +${this.#funde(i)} ferro` }); return; } this.j.diz('ganho', { texto: `Mochila cheia: +${this.desmancha(pior.id)} ferro` }); }
+    const R = this.R; i = paraMao(this.j.heroi.quem, i); if (R.saco.length >= SACO) { const pior = R.saco.reduce((a, b) => (b.r < a.r || (b.r === a.r && b.nv < a.nv) ? b : a)); if (pior.r > i.r) { this.j.diz('ganho', { texto: `Mochila cheia: +${this.#funde(i)} ferro` }); return; } this.j.diz('ganho', { texto: `Mochila cheia: +${this.desmancha(pior.id)} ferro` }); }
     R.saco.push(i); this.j.diz('item', { item: i, melhor: melhor(this.j.heroi.quem, R, this.j.p.melhorias, i), calado });
   }
   #funde(i) { const f = RARIDADES[i.r].ferro + i.m; this.j.p.ermo.ferro += f; return f; }

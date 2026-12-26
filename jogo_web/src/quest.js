@@ -66,8 +66,8 @@ export class Vigilia {
   }
   /** Retoma a partida no instante em que ficou; as que não têm esse instante recomeçam no princípio da fase. */
   continua() {
-    this.ensaio = false; const g = this.cofre.le(); if (!g) return this.nova(); this.j.heroi.veste(g.quem); this.plano = g.plano; this.guardada = { ...g.p, melhorias: new Set(g.p.melhorias) }; if (!g.vivo) { this.repete(); return this.j.terras.retoma(); }
-    try { this.#retoma(g.vivo); } catch (e) { console.warn('A partida salva não abriu inteira; volta ao começo da fase.', e); this.repete(); } this.j.terras.retoma();
+    this.ensaio = false; const g = this.cofre.le(); if (!g) return this.nova(); this.j.heroi.veste(g.quem); this.plano = g.plano; this.guardada = { ...g.p, melhorias: new Set(g.p.melhorias) }; const refeita = g.p.armaRefeita || g.vivo?.p.armaRefeita;
+    if (!g.vivo) this.repete(); else try { this.#retoma(g.vivo); } catch (e) { console.warn('A partida salva não abriu inteira; volta ao começo da fase.', e); this.repete(); } this.j.terras.retoma(); if (refeita) this.avisa('Cada Sentinela luta agora só com a sua arma. As tuas foram refeitas para a tua mão.'); if (this.j.p.armaRefeita) { delete this.j.p.armaRefeita; this.avisa('Cada Sentinela luta agora com a sua própria arma. As tuas foram refeitas.'); }
   }
   #retoma(V) {
     const j = this.j, P = (j.p = { ...partidaNova(), ...structuredClone(V.p), melhorias: new Set(V.p.melhorias) }), grade = P.gradeHp; j.saque.limpa(); j.bestas.limpa(); j.caravana.limpa(true); this.#limpaNoite(); P.gradeHp = grade; j.cripta.retoma(); j.companhia.limpa(); j.feiticos.volta = {}; j.jornada.retoma(); j.escola.retoma(); j.marca.retoma(); j.fundos.retoma(); j.acasos.limpa(); j.caminho.retoma(); j.ermo.limpa(); j.cronicas.retoma(); j.heroi.renova(); j.cavalo.renova(); j.camara.renova(V.o[0]); j.camara.alt = V.o[1]; j.entrada.limpa(); this.seguida = true;

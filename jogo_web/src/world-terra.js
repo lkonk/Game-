@@ -188,7 +188,7 @@ export class Terra {
   /** Larga as parcelas que ficaram para trás, com as suas colisões. Voltam iguais, porque a semente é a do sítio. */
   #larga(c) { const R = this.longe + PARCELA * 2.6; for (const [n, p] of this.parcelas) if (Math.hypot(p.x - c.x, p.z - c.z) > R) { for (const s of p.sols) this.cena.sol.tira(s); this.parcelas.delete(n); } }
 
-  qualidade(n) { this.longe = [250, 300, 360][n]; this.perto = [14, 24, 38][n]; this.muda = true; this.erva.userData.t.k = this.flores.userData.t.k = [0.18, 0.5, 1][n]; this.juncos.userData.t.k = [0.24, 0.54, 1][n]; }
+  qualidade(n) { this.longe = [190, 250, 300, 360][n + 1]; this.perto = [8, 14, 24, 38][n + 1]; this.muda = true; this.erva.userData.t.k = this.flores.userData.t.k = [0.08, 0.18, 0.5, 1][n + 1]; this.juncos.userData.t.k = [0.12, 0.24, 0.54, 1][n + 1]; }
   anima(cam, foco) {
     this.foco.value.set(foco.x, foco.y, foco.z); const c = cam.position; cam.updateMatrixWorld(); this.#lajesVistas(cam); this.#parcelas(c, 1); if ((this.visto.n = (this.visto.n + 1) % 90) === 0) this.#larga(c); this.#floresta(cam);
   }

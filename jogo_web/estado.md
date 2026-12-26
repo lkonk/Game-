@@ -273,6 +273,23 @@ Pedido: jogar fora do Claude, em tela cheia, como um aplicativo.
 - **Casa:** GitHub Pages do próprio repositório (ligado pelo dono em Settings, Pages, neste ramo; publicado às 16:37). Endereço: https://lkonk.github.io/Game-/jogo_web/
 - **Verificado** (Chromium, toque simulado): guarda 86 peças, abre e joga sem rede, anuncia e aplica versão nova, código de partida entre dois navegadores, 772 × 257, 844 × 390 e 390 × 844, zero erros. **Por verificar:** no iPhone e no endereço verdadeiro.
 
+## Armas fixas, cavalo e telemóveis (26/12, noite)
+Pedido: uma arma fixa e um jogo próprio por personagem, o cavaleiro preso à sela, e desempenho afinado do telemóvel mais fraco ao mais potente.
+- **Arma fixa:** Brites alabarda, Fernão martelo, Mécia lança, Frei Gaspar cajado (`INICIAIS`, `paraMao`, `FEITIOS` em `quest-itens.js`). O saque sai sempre da arma de quem joga, em feitio leve, longo ou pesado. As armas de partidas antigas são refeitas para a mão certa, com o mesmo nível, raridade e reforço, e há um aviso.
+- **Jogo próprio** (`player-oficio.js`): Brites guarda distância, marca e devolve a estocada ao aparar. Fernão não é interrompido enquanto bate, abre escudos ao terceiro golpe e avança com o ombro. Mécia acelera a cada golpe seguido, esquiva-se duas vezes, arremessa a lança e mergulha do ar. Gaspar atira chamas guiadas de longe e abre um círculo que queima as bestas e o cura.
+- **Cavalo:** a anca do cavaleiro segue a matriz verdadeira da sela (`Montada.senta`). Laços e garras desmontam primeiro; antes separavam os dois. O passageiro usa a mesma conta.
+- **Aparelhos** (`core-aparelho.js`): cinco classes pela placa gráfica e pela memória, cada uma com início, teto e cadência. Qualidade nova "mínima". O degrau que resultou fica guardado. Ecrãs de 90, 120 e 144 Hz tratados. Se o sistema fechar a página a meio do jogo, volta um degrau abaixo e não passa daí durante três dias.
+
+| Classe | Exemplos | Começa |
+|---|---|---|
+| muito simples | PowerVR GE8320, Adreno 506 | mínima, 30 quadros |
+| de entrada | Moto G06 e G15 (Mali-G52), Adreno 610 | mínima, 30 quadros |
+| intermédio | Galaxy A07, A16 e A17 (Mali-G57), Adreno 619 | baixa, 30 quadros |
+| forte | iPhone 12, Adreno 650 e 720, Mali-G615 | média, 60 quadros |
+| topo | Adreno 750 e 830, Immortalis, Xclipse 940 | média nítida, 60 quadros, pode subir à alta |
+
+- **Verificado** (Chromium, sem telemóvel): desvio da anca à sela 0,000 m parado, a trote, a galope, em curva, a golpear, a saltar e a empinar; golpes, carregado, esquiva e aparo dos quatro heróis; 300 saques por herói; partida antiga convertida; 23 placas; ecrãs de 30 a 144 Hz; recuperação depois de uma queda; menu em nove tamanhos; zero erros. **Por verificar:** em Androids verdadeiros, o equilíbrio entre os quatro heróis com pessoas, e o passageiro na garupa.
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.
