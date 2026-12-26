@@ -270,7 +270,7 @@ Pedido: jogar fora do Claude, em tela cheia, como um aplicativo.
 - **Aplicativo web instalável:** `manifest.json`, ícones em `app/`, `sw.js` (o jogo inteiro guardado no aparelho, abre sem internet) e `src/core-app.js` (botão Instalar com os passos de cada aparelho, tela cheia ao começar onde o navegador deixa, tela que não se apaga, botão "Atualizar o jogo" quando há versão nova). Nada disto corre dentro do artefacto do Claude.
 - **Depois de mudar qualquer peça do jogo:** `python3 app/selar.py`, senão quem instalou fica na versão antiga. `--ver` confirma.
 - **Partida:** a do Claude não passa sozinha. Definições, "Levar a partida para outro aparelho": copiar o código num lado e trazer no outro.
-- **Casa:** GitHub Pages do próprio repositório (tem de ser ligado pelo dono em Settings, Pages). Endereço esperado: https://lkonk.github.io/Game-/jogo_web/
+- **Casa:** GitHub Pages do próprio repositório (ligado pelo dono em Settings, Pages, neste ramo; publicado às 16:37). Endereço: https://lkonk.github.io/Game-/jogo_web/
 - **Verificado** (Chromium, toque simulado): guarda 86 peças, abre e joga sem rede, anuncia e aplica versão nova, código de partida entre dois navegadores, 772 × 257, 844 × 390 e 390 × 844, zero erros. **Por verificar:** no iPhone e no endereço verdadeiro.
 
 ## Por verificar
