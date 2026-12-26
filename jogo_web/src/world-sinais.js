@@ -12,6 +12,7 @@ export function sinais(jogo, h, calmo) {
   const rumoDe = (d) => { if (!d.o) return null; const x = d.p.x - d.o.x, z = d.p.z - d.o.z, n = Math.max(0.1, Math.hypot(x, z)); return [x / n, z / n]; };
   return {
     // ---------- Combate ----------
+    madeira: (d) => { S(d.p, 0, 8 * d.k, [0.62, 0.5, 0.28], { f: 3, tam: 0.07, vida: 0.7, forma: 1, sobe: 1.2, g: 6 }); abala(0.2 * d.k); jogo.pausaDeImpacto = 0.04 * d.k; },
     acerto: (d) => { const r = rumoDe(d), y = 1.1; if (d.tipo === 'empurrao') { poeira(d.p, 5); S(d.p, y, 5, PO, { f: 3, tam: 0.3, a: 0.4, forma: 2, rumo: r }); } else { S(d.p, y, d.certeiro ? 22 : 12, d.luz ? BRASA : LODO, { f: d.certeiro ? 5 : 3.4, tam: 0.11, rumo: r, sobe: 0.8 }); S(d.p, y, d.certeiro ? 12 : 5, jogo.heroi.corGume(2), { f: 7, tam: 0.05, vida: 0.3, forma: 1, rumo: r }); } abala(d.tipo === 'pesado' ? 0.55 : d.certeiro ? 0.45 : 0.3); },
     dano: (d) => h.numero(d.b, d.n, d.e ? `e-${d.e}` : d.certeiro ? 'c' : ''), pegou: (d) => { E.onda(d.p, 1.8, CORES[d.e], 0.4); S(d.p, 1, 18, CORES[d.e], { f: 2.6, tam: 0.12, vida: 0.6, sobe: 1.4, g: 1, forma: d.e === 'gelo' ? 1 : 0 }); h.numero(d.b, PEGA[d.e], `e-${d.e}`); },
     morre: (d) => { if (d.como !== 'agua') { S(d.p, 0.9, 16, LODO, { f: 3, tam: 0.16 }); S(d.p, 0.6, 6, FUMO, { f: 1, tam: 0.7, forma: 2, sobe: 1.6, g: -0.4, vida: 1.3, a: 0.45 }); } abala(d.b.c.nome || d.b.t === 'barqueiro' ? 1.2 : 0.4); }, estilhaca: (d) => { S(d.p, 1, 20, CORES.gelo, { f: 5, tam: 0.12, forma: 3, vida: 0.8, g: 12 }); },

@@ -8,7 +8,7 @@ import { MELHORIAS } from './quest.js';
 import { gera, RARIDADES, REFORCO, ENCOMENDAS, VETERANOS, PERIGO, XP, ESPACOS } from './quest-itens.js';
 import { RUNAS } from './quest-talentos.js';
 
-export const ermoNovo = () => ({ cripta: null, caminho: null, loja: null, acesos: {}, vistos: {}, limpos: {}, arcas: {}, salvos: {}, colhidos: {}, cavados: {}, celas: {}, grelha: 32, boatos: {}, badalos: [], sinos: [], ferro: 0, ouro: 0, ultimo: null, falou: false });
+export const ermoNovo = () => ({ cripta: null, caminho: null, loja: null, marca: null, acesos: {}, vistos: {}, limpos: {}, arcas: {}, salvos: {}, colhidos: {}, cavados: {}, celas: {}, grelha: 32, boatos: {}, badalos: [], sinos: [], ferro: 0, ouro: 0, ultimo: null, falou: false });
 /** Quem guarda cada lugar; `chefe` traz um badalo. */
 const GUARDAS = {
   cruz: [['enforcado', 2]], moinho: [['afogado', 2], ['rastejo', 1]], areal: [['afogado', 4], ['rastejo', 1]], valas: [['afogado', 3], ['rastejo', 2]], carvao: [['enforcado', 2], ['rastejo', 1]], lancas: [['lanceiro', 3], ['casco', 1]],

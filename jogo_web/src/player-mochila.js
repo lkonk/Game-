@@ -3,6 +3,7 @@ import * as T from 'three';
 import { funde } from './world.js';
 import { Figura, chapeu } from './entities.js';
 import { ARMAS, PEITOS, ELMOS, amuleto } from './entities-armas.js';
+import { RAMOS, TALENTOS, RUNAS, doRamo, podeAprender } from './quest-talentos.js';
 import { TIPOS, RARIDADES, ESPACOS, ROTULOS, PONTOS, HABIL, ENCOMENDAS, SACO, atributos, compara, melhor, falta } from './quest-itens.js';
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
@@ -22,13 +23,13 @@ class Miniaturas {
 export class Mochila {
   /** `raiz` é o ecrã; `fecha` devolve ao jogo. */
   constructor(jogo, raiz, fecha) {
-    this.j = jogo; this.raiz = raiz; this.mini = new Miniaturas(jogo.rend); this.aba = 'itens'; this.sel = null; const q = (s) => raiz.querySelector(s); this.e = { abas: q('#ma'), ferro: q('#mf'), itens: q('#m1'), eq: q('#eq'), saco: q('#sc'), det: q('#de'), nivel: q('#m2'), enc: q('#m3') };
+    this.j = jogo; this.raiz = raiz; this.mini = new Miniaturas(jogo.rend); this.aba = 'itens'; this.sel = null; const q = (s) => raiz.querySelector(s); this.e = { abas: q('#ma'), ferro: q('#mf'), itens: q('#m1'), eq: q('#eq'), saco: q('#sc'), det: q('#de'), nivel: q('#m2'), tal: q('#m4'), enc: q('#m3') }; this.tal1 = 'l1';
     q('#mx').onclick = fecha; for (const b of this.e.abas.children) b.onclick = () => { this.aba = b.dataset.a; this.mostra(); };
   }
   abre(aba) { this.aba = aba ?? (this.j.p.rpg.pontos ? 'nivel' : 'itens'); this.sel = null; this.mostra(); }
   get R() { return this.j.p.rpg; }
   mostra() {
-    const R = this.R, a = this.aba; for (const b of this.e.abas.children) b.setAttribute('aria-selected', b.dataset.a === a); this.e.abas.children[1].textContent = `Nível ${R.nivel}`; this.e.abas.children[1].classList.toggle('n', R.pontos > 0); this.e.ferro.textContent = `${this.j.p.ermo.ferro} de ferro`; this.e.itens.hidden = a !== 'itens'; this.e.nivel.hidden = a !== 'nivel'; this.e.enc.hidden = a !== 'enc'; this[a](); }
+    const R = this.R, a = this.aba; for (const b of this.e.abas.children) b.setAttribute('aria-selected', b.dataset.a === a); this.e.abas.children[1].textContent = `Nível ${R.nivel}`; this.e.abas.children[1].classList.toggle('n', R.pontos > 0); this.e.abas.children[2].classList.toggle('n', R.lume > 0 && Object.keys(TALENTOS).some((k) => podeAprender(R, k))); this.e.tal.hidden = a !== 'tal'; this.e.ferro.textContent = `${this.j.p.ermo.ferro} ferro, ${this.j.p.ermo.ouro} moedas`; this.e.itens.hidden = a !== 'itens'; this.e.nivel.hidden = a !== 'nivel'; this.e.enc.hidden = a !== 'enc'; this[a](); }
   #cela(i, rot, f) {
     const b = el('button', 'ce'); b.type = 'button'; if (!i) { b.classList.add('vz'); b.append(el('span', '', rot ?? '')); b.disabled = true; return b; } b.style.setProperty('--c', RARIDADES[i.r].cor); b.setAttribute('aria-label', `${i.n}, ${RARIDADES[i.r].nome}`); const im = el('img'); im.src = this.mini.de(i); im.alt = ''; im.draggable = false; b.append(im); if (i.m) b.append(el('b', '', `+${i.m}`)); b.setAttribute('aria-pressed', this.sel === i.id); b.onclick = f; return b;
   }
@@ -41,7 +42,7 @@ export class Mochila {
     if (!i) {
       d.append(el('h2', '', h.nome)); for (const k of ['dano', 'golpe', 'vida', 'defesa', 'folego', 'critico']) { const l = el('div'); l.append(el('dt', '', ROTULOS[k][0]), el('dd', '', ROTULOS[k][1](h.a[k]))); linhas.append(l); } d.append(linhas); if (R.saco.some((x) => melhor(h.quem, R, mel, x))) bt('Equipar o melhor', 'sim', () => { S.melhorConjunto(); this.mostra(); }); else { const m = S.inferiores.length; if (m) bt(`Desmanchar ${m} ${m === 1 ? 'inferior' : 'inferiores'}`, '', () => { S.desmanchaInferiores(); this.mostra(); }); } if (!R.saco.length) d.append(el('p', '', 'Abate bestas com nome e abre arcas.')); d.append(botoes); return;
     }
-    const t = el('h2', '', i.n + (i.m ? ` +${i.m}` : '')); t.style.color = RARIDADES[i.r].cor; d.append(t, el('p', '', `${TIPOS[i.t].nome}, ${RARIDADES[i.r].nome.toLowerCase()}, nível ${i.nv}`)); const s = TIPOS[i.t].s, sem = { ...R.eq, [s]: posto ? (s === 'arma' ? i : null) : i }, a = atributos(h.quem, R, mel), b = atributos(h.quem, R, mel, sem);
+    const t = el('h2', '', i.n + (i.m ? ` +${i.m}` : '')); t.style.color = RARIDADES[i.r].cor; d.append(t, el('p', '', `${TIPOS[i.t].nome}, ${RARIDADES[i.r].nome.toLowerCase()}, nível ${i.nv}`)); if (i.e) { const r = el('p', '', `${RUNAS[i.e][0]}. ${RUNAS[i.e][1]}`); r.style.color = RUNAS[i.e][2]; d.append(r); } const s = TIPOS[i.t].s, sem = { ...R.eq, [s]: posto ? (s === 'arma' ? i : null) : i }, a = atributos(h.quem, R, mel), b = atributos(h.quem, R, mel, sem);
     if (posto && s === 'arma') for (const k of ['dano', 'golpe', 'alcance']) { const l = el('div'); l.append(el('dt', '', ROTULOS[k][0]), el('dd', '', ROTULOS[k][1](a[k]))); linhas.append(l); } else for (const [n, x, y, q] of posto ? compara(b, a) : compara(a, b)) { const l = el('div'), dd = el('dd', q > 0 ? 'm' : 'p', posto ? y : `${x} → ${y}`); l.append(el('dt', '', n), dd); linhas.append(l); }
     d.append(linhas); if (posto) { if (s !== 'arma') bt('Tirar', '', () => { S.despe(s); this.sel = null; this.mostra(); }); } else { bt('Equipar', 'sim', () => { S.equipa(i.id); this.mostra(); }); bt('Desmanchar', '', () => { S.desmancha(i.id); this.sel = null; this.mostra(); }); } d.append(botoes); if (!posto) d.append(el('p', 'q', `Desmanchada dá ${RARIDADES[i.r].ferro + i.m} de ferro.`));
   }
@@ -49,6 +50,11 @@ export class Mochila {
     const R = this.R, S = this.j.saque, o = this.e.nivel, H = HABIL[this.j.heroi.quem]; o.textContent = ''; const x = el('div', 'xp'), b = el('div', 'b'), f = el('i'); f.style.transform = `scaleX(${R.xp / falta(R.nivel)})`; b.append(f); x.append(b, el('span', '', `${R.xp} de ${falta(R.nivel)} de experiência${R.pontos ? `. ${R.pontos === 1 ? '1 ponto' : `${R.pontos} pontos`} por gastar.` : '.'}`)); o.append(x);
     for (const k in PONTOS) { const l = el('div', 'pt'), t = el('div'); t.append(el('b', '', `${PONTOS[k][0]} ${R[k]}`), el('span', '', PONTOS[k][1])); const m = el('button', 'sim', '+'); m.type = 'button'; m.setAttribute('aria-label', `Mais ${PONTOS[k][0]}`); m.disabled = !R.pontos; m.onclick = () => { S.gasta(k); this.mostra(); }; l.append(t, m); o.append(l); }
     const l = el('div', 'pt'), t = el('div'); t.append(el('b', '', H.nome), el('span', '', `${H.diz} ${R.nivel >= 5 ? 'Recarrega mais depressa desde o nível 5.' : 'No nível 5 recarrega mais depressa.'}`)); l.append(t); o.append(l);
+  }
+  /** Três ramos, de cima para baixo. O de cima abre o seguinte. */
+  tal() {
+    const R = this.R, o = this.e.tal, s = this.tal1, t = TALENTOS[s]; o.textContent = ''; const g = el('div', 'rm'); for (const r in RAMOS) { const c = el('div', 'ra'); c.append(el('h2', '', RAMOS[r][0])); const f = el('div'); for (const k of doRamo(r)) { const b = el('button', R.tal[k] ? 'tm' : podeAprender(R, k) ? 'pd' : ''); b.type = 'button'; b.setAttribute('aria-label', TALENTOS[k].nome); b.setAttribute('aria-pressed', k === s); b.textContent = k[1]; b.onclick = () => { this.tal1 = k; this.tal(); }; f.append(b); } c.append(f); g.append(c); }
+    const d = el('div', 'td'); d.append(el('h2', '', t.nome), el('p', '', t.diz), el('p', 'q', R.tal[s] ? 'Já o sabes.' : podeAprender(R, s) ? `${RAMOS[t.ramo][1]}` : R.lume ? 'Aprende primeiro o anterior deste ramo.' : 'Falta-te lume. Cada nível dá um.')); if (podeAprender(R, s)) { const b = el('button', 'sim', 'Aprender'); b.type = 'button'; b.onclick = () => { this.j.saque.aprende(s); this.mostra(); }; d.append(b); } o.append(el('p', 'lm', R.lume === 1 ? '1 lume por gastar.' : `${R.lume} lumes por gastar.`), g, d);
   }
   enc() {
     const R = this.R, S = this.j.saque, o = this.e.enc; o.textContent = ''; let n = 0; for (const id in R.enc) { const q = ENCOMENDAS[id], v = S.progresso(id), l = el('div', 'pt'), t = el('div'), b = el('div', 'b'), f = el('i'); f.style.transform = `scaleX(${v / q.n})`; b.append(f); t.append(el('b', '', q.t), el('span', '', `${q.d} ${v} de ${q.n}. Paga ${this.j.ermo.paga(q)}.`), b); l.append(t); o.append(l); n++; }

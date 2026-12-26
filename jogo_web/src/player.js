@@ -164,7 +164,7 @@ export class Sentinela {
   #usa(e) {
     this.sugestao = this.#sugere(); if (e.pediu('usar') && this.espera <= 0 && this.sugestao) { this.espera = 0.25; if (this.sugestao.ok) this.sugestao.f(); else this.jogo.diz('nao', {}); }
     this.ouve = longe(this.p, { x: 0, z: 0 }) < N.grade.voz; if (e.pediu('grade')) { if (this.ouve) this.jogo.vigilia.ordenaGrade(); else this.jogo.vigilia.avisa('Daqui o porteiro não te ouve.'); }
-    if (e.pediu('assobio')) this.jogo.cavalo.chama(); if (e.pediu('chamar')) this.jogo.vigilia.chama(); if (e.pediu('recusar')) this.jogo.vigilia.recusa();
+    if (e.pediu('assobio') && !this.jogo.cripta.dentro) this.jogo.cavalo.chama(); if (e.pediu('chamar')) this.jogo.vigilia.chama(); if (e.pediu('recusar')) this.jogo.vigilia.recusa();
   }
   anima(dt) {
     if (this.sela) { this.ferT = 0; const c = this.jogo.cavalo, k = c.v / C.vel; if (this.acao) this.f.age(this.acao, this.k); else this.f.age('monta', k); this.f.põe({ q: [0, 0, 0], pD: [-0.95, 0, -0.62], cD: [1.15], pE: [-0.95, 0, 0.62], cE: [1.15] }); this.f.qy = 0.92; this.f.no.userData.v = c.v; const s = { x: this.p.x - Math.sin(c.rumo) * 0.06, y: c.p.y + 0.68 + (c.f.c.position.y - 1.18), z: this.p.z - Math.cos(c.rumo) * 0.06 }; this.f.rumo = c.rumo; this.f.anima(dt, s, c.rumo, this.acao ? 26 : 13); this.#luzes(0.7); this.#gume(dt); return; }
@@ -192,8 +192,13 @@ export class Montada {
   /** Assobio: se estiver longe demais aparece fora de vista, atrás de quem o chama. */
   chama() {
     const h = this.jogo.heroi, sol = this.jogo.cena.sol, o = h.p; if (this.est === 'montado') return; this.jogo.diz('assobio', { p: o }); if (o.z < 0 && o.z > -4 && h.noAlto) return;
-    if (longe(this.p, o) > 45 || (o.z < 0) !== (this.p.z < 0)) { const yaw = this.jogo.camara.yaw + Math.PI; let feito = false; for (let i = 0; i < 24 && !feito; i++) { const a = yaw + (i % 2 ? 1 : -1) * i * 0.13, d = o.z < 0 ? 9 : i < 12 ? 20 : 9, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, y = sol.alt(x, z), q = { x, y, z, raio: 1 }; if (y < -0.6 || (o.z < 2) !== (z < 2) || Math.abs(y - o.y) > 6) continue; sol.afasta(q); if (Math.hypot(q.x - x, q.z - z) > 0.05 || sol.chao(q) - y > 0.2) continue; this.poe(x, z, a + Math.PI); feito = true; } if (!feito) { if (o.z > 0 && o.z < 80) this.poe(0, Math.max(3, o.z - 9), 0); else return this.jogo.vigilia.avisa('O cavalo não chega aqui.'); } }
-    this.est = 'vem'; this.vt = 0;
+    if ((longe(this.p, o) > 45 || (o.z < 0) !== (this.p.z < 0) || sol.vista({ x: this.p.x, y: this.p.y + 1.3, z: this.p.z }, { x: o.x, y: o.y + 1.3, z: o.z }) < 1) && !this.#surge()) { if (o.z > 0 && o.z < 80) this.poe(0, Math.max(3, o.z - 9), 0); else return this.jogo.vigilia.avisa('O cavalo não chega aqui.'); }
+    this.est = 'vem'; this.vt = 0; this.dm = 99; this.dt = 0;
+  }
+  /** Aparece num sítio livre atrás de quem o chamou, com caminho aberto até lá. */
+  #surge() {
+    const j = this.jogo, sol = j.cena.sol, o = j.heroi.p, yaw = j.camara.yaw + Math.PI; for (let i = 0; i < 48; i++) { const n = i % 24, a = yaw + (n % 2 ? 1 : -1) * n * 0.13, d = i > 23 ? 5 : o.z < 0 ? 9 : n < 12 ? 20 : 9, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, y = sol.alt(x, z), q = { x, y, z, raio: 1 }; if (y < -0.6 || (o.z < 2) !== (z < 2) || Math.abs(y - o.y) > 6) continue; sol.afasta(q); if (Math.hypot(q.x - x, q.z - z) > 0.05 || sol.chao(q) - y > 0.2 || (d < 12 && sol.vista({ x, y: y + 1.3, z }, { x: o.x, y: o.y + 1.3, z: o.z }) < 1)) continue; this.poe(x, z, a + Math.PI); return true; }
+    return false;
   }
   passo(dt) {
     if (this.est === 'montado') return; const p = this.p, j = this.jogo, sol = j.cena.sol, h = j.heroi, fera = j.bestas.vivas.find((b) => longe(b.p, p) < 6);
@@ -203,7 +208,7 @@ export class Montada {
       const aberto = j.p.gradeAlt > 0.6 || j.p.gradeHp <= 0, casa = C.casa, fora = p.z > -3.4; x = casa.x; z = casa.z; if (fora) { const alinhado = Math.abs(p.x) < 1.1; x = 0; z = p.z > 3 ? (aberto || p.z > 6 ? p.z - 5 : 3) : alinhado && (aberto || p.z < -0.8) ? -4.5 : 3; vm = p.z > 8 ? 9.5 : 4.2; if (!aberto && p.z > 0 && p.z < 3.4) { this.v = 0; return; } }
       if (!fora && Math.hypot(x - p.x, z - p.z) < 0.5) { this.est = 'casa'; this.v = 0; this.rumo = casa.r; return; }
     } else if (this.est === 'foge') { this.ft -= dt; if (this.ft <= 0) { this.est = 'solto'; return; } const a = fera ? Math.atan2(p.x - fera.p.x, p.z - fera.p.z) : this.rumo; x = p.x + Math.sin(a) * 6; z = p.z + Math.cos(a) * 6; vm = 9; }
-    else { x = h.p.x; z = h.p.z; const d = longe(p, h.p); vm = d > 7 ? 10 : 4; if (d < 2.3 || (this.vt += dt) > 7) { this.est = 'solto'; return; } }
+    else { x = h.p.x; z = h.p.z; const d = longe(p, h.p); vm = d > 7 ? 10 : 4; if (d < 2.3 || (this.vt += dt) > 9) { this.est = 'solto'; return; } if (d < this.dm - 0.5) { this.dm = d; this.dt = 0; } else if ((this.dt += dt) > 0.9) { this.dt = 0; this.dm = 99; this.#surge(); this.est = 'vem'; } }
     this.rumo = vira(this.rumo, Math.atan2(x - p.x, z - p.z), 5 * dt); this.v += prende(vm - this.v, -12 * dt, 9 * dt); p.x += Math.sin(this.rumo) * this.v * dt; p.z += Math.cos(this.rumo) * this.v * dt; if (naPorta && p.z < -3.4) { p.y = 0; return; } if (sol.limita(p, ax, az, -1.4) && this.est === 'foge') this.rumo += 1.2; sol.afasta(p, true); p.y += (sol.chao(p) - p.y) * Math.min(1, dt * 14);
   }
   anima(dt) {
@@ -221,11 +226,11 @@ export class Camara {
   espreita(p, t) { this.foco = { p, t }; }
   passo(dt, e, h) {
     if (h.alvo && !h.sela) { this.yaw = vira(this.yaw, Math.atan2(h.alvo.p.x - h.p.x, h.alvo.p.z - h.p.z), Math.min(1, dt * 60) * 5 * dt); this.alt += (prende(0.3 - (h.alvo.p.y - h.p.y) * 0.03 - (h.alvo.c.h > 2.6 ? 0.12 : 0), 0.05, 0.5) - this.alt) * Math.min(1, dt * 2.5); e.ox *= 0.25; }
-    this.yaw -= e.ox; this.alt = prende(this.alt + e.oy, -0.3, 1.1); e.ox = e.oy = 0; const k = this.nova ? 1 : 1 - Math.exp(-13 * dt), o = this.o, p = h.p; this.nova = false; o.x += (p.x - o.x) * k; o.z += (p.z - o.z) * k; o.y += (p.y + (h.sela ? 2.25 : 1.7) - o.y) * k;
+    this.yaw -= e.ox; this.alt = prende(this.alt + (e.inverte ? -e.oy : e.oy), -0.3, 1.1); e.ox = e.oy = 0; const k = this.nova ? 1 : 1 - Math.exp(-13 * dt), o = this.o, p = h.p; this.nova = false; o.x += (p.x - o.x) * k; o.z += (p.z - o.z) * k; o.y += (p.y + (h.sela ? 2.25 : 1.7) - o.y) * k;
     const D = (this.c.aspect < 1 ? 7.6 : 6.3) + (h.noAlto ? 1.2 : 0) + (h.sela ? 1.5 : 0) + (this.larga += ((h.corre ? 0.9 : 0) - this.larga) * Math.min(1, dt * 4)), c = Math.cos(this.alt), s = Math.sin(this.alt), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw); let f = this.sol.vista(o, { x: o.x - sy * c * D, y: o.y + s * D, z: o.z - cy * c * D }); if (s < 0 && o.z < 80) f = Math.min(f, Math.max(0.1, (o.y + (h.molhado ? 0.5 : -0.35)) / (-s * D)));
     const q = Math.max(1.4, D * f - (f < 1 ? 0.2 : 0)); this.d += (q - this.d) * (q < this.d ? 1 : 1 - Math.exp(-4 * dt)); this.abalo = Math.max(0, this.abalo - dt * 1.7); const a = this.abalo ** 2 * 0.3 * (this.treme ?? 1), r = () => (Math.random() - 0.5) * a;
     this.c.position.set(o.x - sy * c * this.d + r(), Math.max(o.y + s * this.d + r(), this.sol.alt(o.x - sy * c * this.d, o.z - cy * c * this.d) + 0.32, h.p.z > -2 && o.y < 1.4 ? -0.5 : -9), o.z - cy * c * this.d); this.tmp.set(o.x, o.y, o.z);
-    if (this.cine) { const q = this.cine, b = q.b; q.t -= dt; if (q.t <= 0 || b.hp <= 0) { this.cine = null; this.nova = true; } else { const k = Math.min(1, (q.d - q.t) * 2.2, q.t * 2.6), dx = h.p.x - b.p.x, dz = h.p.z - b.p.z, n = Math.max(0.1, Math.hypot(dx, dz)), D = Math.min(n * 0.7, b.c.h * 1.25 + 1.6), e2 = k * k * (3 - 2 * k), g = Math.sin((q.d - q.t) * 0.5) * 0.3, X = b.p.x + ((dx * Math.cos(g) - dz * Math.sin(g)) / n) * D, Z = b.p.z + ((dz * Math.cos(g) + dx * Math.sin(g)) / n) * D; this.v2 ??= new T.Vector3(); this.v2.set(X, Math.max(b.p.y + b.c.h * 0.42, this.sol.alt(X, Z) + 0.5), Z); this.c.position.lerp(this.v2, e2); this.v2.set(b.p.x, b.p.y + b.c.h * 0.68, b.p.z); this.tmp.lerp(this.v2, e2); this.c.lookAt(this.tmp); return; } }
+    if (this.cine) { const q = this.cine, b = q.b; q.t -= dt; if (q.t <= 0 || b.hp <= 0) { this.cine = null; this.nova = true; } else { const k = Math.min(1, (q.d - q.t) * 2.2, q.t * 2.6), dx = h.p.x - b.p.x, dz = h.p.z - b.p.z, n = Math.max(0.1, Math.hypot(dx, dz)), D0 = b.c.h * 1.45 + 1.3, e2 = k * k * (3 - 2 * k), g = Math.sin((q.d - q.t) * 0.5) * 0.3 + (n < D0 + 1.5 ? 0.55 : 0), y0 = b.p.y + b.c.h * 0.6, D = Math.max(1.6, D0 * this.sol.vista({ x: b.p.x, y: y0, z: b.p.z }, { x: b.p.x + ((dx * Math.cos(g) - dz * Math.sin(g)) / n) * D0, y: y0, z: b.p.z + ((dz * Math.cos(g) + dx * Math.sin(g)) / n) * D0 }) - 0.2), X = b.p.x + ((dx * Math.cos(g) - dz * Math.sin(g)) / n) * D, Z = b.p.z + ((dz * Math.cos(g) + dx * Math.sin(g)) / n) * D; this.v2 ??= new T.Vector3(); this.v2.set(X, Math.max(b.p.y + b.c.h * 0.42, this.sol.alt(X, Z) + 0.5), Z); this.c.position.lerp(this.v2, e2); this.v2.set(b.p.x, b.p.y + b.c.h * 0.58, b.p.z); this.tmp.lerp(this.v2, e2); this.c.lookAt(this.tmp); return; } }
     if (this.foco && (this.foco.t -= dt) <= 0) this.foco = null; if (this.foco) { const z = this.foco.p.z; this.e = [new T.Vector3(1.2, 3.1, Math.max(4, z - 7.5)), new T.Vector3(0, 1.15, z)]; } this.m += ((this.foco ? 1 : 0) - this.m) * (1 - Math.exp(-4.5 * dt));
     if (this.m > 0.01 && this.e) { this.c.position.lerp(this.e[0], this.m); this.tmp.lerp(this.e[1], this.m); } this.c.lookAt(this.tmp);
   }

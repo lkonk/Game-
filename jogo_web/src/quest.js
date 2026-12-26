@@ -33,7 +33,7 @@ const SALVA = 5;
 /** O que pede para salvar já: ganhos, mudanças de equipamento e tudo o que custaria repetir. */
 const APRESSA = new Set(['ganho', 'item', 'equipa', 'desmancha', 'nivel', 'fogo', 'arca', 'badalo', 'sinoTocou', 'salvou', 'limpo', 'senhorCaiu', 'forja', 'encomenda', 'cumprida', 'viagem', 'entrou', 'turfa', 'livro', 'noite', 'lugar', 'monta', 'cripta', 'talento', 'moedas', 'evento', 'aparou']);
 
-export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, dif: 1, ermo: ermoNovo(), rpg: rpgNovo() });
+export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, dif: 1, guia: null, ermo: ermoNovo(), rpg: rpgNovo() });
 
 export class Vigilia {
   constructor(jogo) { this.j = jogo; this.plano = null; this.guardada = null; this.cofre = new Cofre(); this.salvaT = SALVA; this.livroAberto = null; }
@@ -67,7 +67,7 @@ export class Vigilia {
   /** Manhã: a grade sobe e a terra fica aberta até ao entardecer. */
   #dia(repetida = false) {
     const j = this.j, P = j.p, fora = !repetida && j.heroi.hp > 0 && j.heroi.p.z > 95 && this.seguida; P.fase = 'dia'; P.resta = N.dia; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.gradeAlt = P.gradeAlvo = 1; P.densidade = 0.12; this.#limpaNoite(); if (!repetida) this.#guarda();
-    j.bestas.limpa(); j.ermo.novoDia(repetida); j.caravana.limpa(P.noite === 0 || repetida || !this.seguida); const b = j.heroi.bolsa; j.heroi.renova(fora); if (fora) j.heroi.bolsa = b; else { j.cavalo.renova(); j.camara.renova(P.noite ? 0 : Math.PI); if (!P.noite) Object.assign(j.heroi, { rumo: Math.PI }).p.z = N.praca; } this.seguida = true; j.entrada.limpa(); j.cena.paleta(`dia${P.noite}`, !fora); j.diz('dia', { noite: P.noite }); this.avisa(P.noite ? `Dia ${P.noite + 1}. A terra está aberta até ao entardecer.` : 'A Portagem acorda. O deão espera-te à porta da Sé.');
+    j.bestas.limpa(); j.ermo.novoDia(repetida); j.caravana.limpa(P.noite === 0 || repetida || !this.seguida); const b = j.heroi.bolsa; j.heroi.renova(fora); if (fora) j.heroi.bolsa = b; else { j.cavalo.renova(); j.camara.renova(P.noite ? 0 : Math.PI); if (!P.noite) Object.assign(j.heroi, { rumo: Math.PI }).p.z = N.praca; } this.seguida = true; j.entrada.limpa(); j.cena.paleta(`dia${P.noite}`, !fora); j.diz('dia', { noite: P.noite }); if (!P.noite && !repetida && j.guia.liga) j.guia.comeca(); else this.avisa(P.noite ? `Dia ${P.noite + 1}. A terra está aberta até ao entardecer.` : 'A Portagem acorda. O deão espera-te à porta da Sé.');
   }
   /** Entardecer: o sino chama toda a gente para dentro. Guarda-se aqui, para uma noite perdida não custar o dia. */
   #entardece(repetida = false) {
@@ -81,7 +81,7 @@ export class Vigilia {
     const j = this.j, P = j.p; this.#grade(dt); if ((this.salvaT -= dt) <= 0) this.salva();
     if (this.fim) { if (this.fim.t > 0 && (this.fim.t -= dt) <= 0) { P.fase = 'fim'; j.diz('fim', this.fim); } return; }
     if (this.desmaio > 0) { if ((this.desmaio -= dt) <= 0) j.ermo.acorda(); return; }
-    if (P.fase === 'dia') { if (j.cripta.dentro) return; P.resta -= dt; if (P.resta <= 0) this.#entardece(); return; }
+    if (P.fase === 'dia') { if (j.cripta.dentro || j.guia.espera) return; P.resta -= dt; if (P.resta <= 0) this.#entardece(); return; }
     if (P.fase === 'preparo') { P.resta -= dt; if (P.resta <= 0) { if (P.gradeAlvo && P.gradeHp > 0) { P.gradeAlvo = 0; j.diz('gradeCai', {}); } P.fase = 'noite'; P.t = 0; j.cena.paleta(P.noite); P.densidade = NOITES[P.noite].dens; j.diz('noite', { n: P.noite }); this.avisa(j.heroi.p.z > 70 ? `${NOITES[P.noite].nome}. A porta ficou sem ti.` : NOITES[P.noite].nome); } return; }
     if (P.fase !== 'noite') return;
     P.t += dt; P.resta = Math.max(0, N.duracaoNoite - P.t); const no = NOITES[P.noite], gasto = (100 / N.fogo.dura) * (P.melhorias.has('oleo') ? 0.71 : 1) * (P.noite === 1 ? N.fogo.chuva : 1);
