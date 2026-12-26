@@ -10,6 +10,7 @@ import { ARMAS, escudo } from './entities-armas.js';
 import { Fera } from './entities-feras.js';
 import { Zonas } from './entities-zonas.js';
 import { JEITO, FORMAS, MANHAS } from './entities-especies.js';
+import './entities-hoste.js';
 import { semente } from './core-mapa.js';
 import { Tiros, conjura, pega, sente, dispara, CORES } from './entities-magia.js';
 
@@ -64,7 +65,7 @@ export class Bestas {
   #arruma(b) { if (this.jogo.heroi.preso?.b === b) this.jogo.heroi.solta(); b.f.no.visible = false; b.f.gira = null; if (b.f.corpo) b.f.corpo.rotation.x = b.f.corpo.position.z = 0; (this.livres[b.t] ??= []).push(b.f); }
   /** Sobe da água na berma, ou aparece ao fundo da calçada. Com `casa` é uma besta do ermo: guarda um sítio e só persegue até certa distância. */
   nasce(t, x, z, daAgua = true, casa = null) {
-    const j = this.jogo, base = N.bestas[t]; if (!base || (t !== 'barqueiro' && !base.nome && this.vivas.filter((b) => !b.casa === !casa).length >= (casa ? N.maxErmo : N.maxBestas))) return null;
+    const j = this.jogo, base = N.bestas[t]; if (!base || (t !== 'barqueiro' && !base.nome && this.vivas.filter((b) => !b.casa === !casa).length >= (casa ? (casa.id === 'marca' ? 16 : N.maxErmo) : N.maxBestas))) return null;
     const y0 = casa ? (casa.y ?? alt(x, z)) : 0, f = this.livres[t]?.pop() ?? this.#faz(t); f.no.visible = true; f.rumo = null; f.brilho = 0; f.mat.emissive.setRGB(0, 0, 0); f.base = [...(f.base0 ??= f.base)]; f.estado(...f.base); f.corpo.position.y = 0; if (!f.fera) f.corpo.scale.y = f.h / 1.8;
     const elite = casa?.elite ?? null, D = N.dificuldades[j.p.dif ?? 1], nv = casa?.nv ?? 1 + j.p.noite * 0.75, kh = (1 + (nv - 1) * N.ermo.nivelHp) * (elite ? N.ermo.elite.hp : 1) * D.hp * (!casa && j.p.jornada?.ausenda ? 0.82 : 1), kd = (1 + (nv - 1) * N.ermo.nivelDano) * (elite ? N.ermo.elite.dano : 1) * D.dano, c = { ...base, hp: base.hp * kh, dano: base.dano * kd, h: base.h * (elite ? N.ermo.elite.h : 1), recuo: base.recuo * (elite ? 0.55 : 1), alcance: base.alcance * (elite && !base.tiro ? 1.1 : 1) };
     f.no.scale.setScalar(elite ? N.ermo.elite.h : 1); f.mat.color.set(elite ? 0xffb9a0 : 0xffffff); this.#aura(f, elite);
@@ -86,7 +87,7 @@ export class Bestas {
     if (b.hp <= 0 || b.est === 'sobe' || b.some) return false; const j = this.jogo; b.zanga = 12;
     if (b.c.escudo && !(b.aberta > 0) && b.est !== 'arma' && dano < 90 && this.#defronte(b, o)) { if (tipo === 'golpe' || tipo === 'tiro') { b.defT = 0.4; b.visto = 3; j.diz('escudo', { p: b.p }); if (tipo === 'golpe') j.heroi.ressalta(); return false; } if (tipo === 'pesado' || tipo === 'empurrao') { this.atordoa(b, tipo === 'pesado' ? 2 : 1.5); j.diz('escudoAbre', { p: b.p }); if (tipo === 'empurrao') return true; } }
     const mn = MANHAS[b.t]; if (mn?.fere && dano < 200) { const q = mn.fere(this, b, { dano, o, tipo, forca, certeiro }); if (q === false) return false; dano = q; }
-    const luz = this.aLuz(b.p), aberta = b.aberta > 0 && tipo !== 'empurrao'; if (aberta) certeiro = true; if (b.preso > 0 && dano > 0) { dano *= 1.35; j.diz('estilhaca', { p: b.p }); }
+    if (b.casca > 0 && dano > 0 && dano < 90) { b.casca--; dano *= 0.2; j.diz('escudo', { p: b.p }); } const luz = this.aLuz(b.p), aberta = b.aberta > 0 && tipo !== 'empurrao'; if (aberta) certeiro = true; if (b.preso > 0 && dano > 0) { dano *= 1.35; j.diz('estilhaca', { p: b.p }); }
     const tira = (dano + (luz && tipo !== 'empurrao' && dano < 90 ? 0.8 + dano * 0.2 : 0)) * (certeiro ? 2 : 1); b.hp -= tira; b.visto = 5; if (tira > 0 && tira < 90) j.diz('dano', { b, n: Math.round(tira * 10), certeiro }); b.f.brilho = 1; const d = Math.max(0.2, longe(b.p, o)), k = forca * b.c.recuo; b.f.tranco?.((b.p.x - o.x) / d, (b.p.z - o.z) / d, prende(forca * (0.35 + b.c.recuo * 0.5), 0, 6)); b.kx += ((b.p.x - o.x) / d) * k; b.kz += ((b.p.z - o.z) / d) * k;
     if (b.hp > 0) { if (!(b.aberta > 0) && !(b.preso > 0) && (b.c.recuo > 0.5 || ((tipo === 'empurrao' || tipo === 'pesado') && b.c.recuo > 0))) { if (b.ato && !['rola', 'costas', 'caiu', 'pica', 'salta'].includes(b.ato.n)) b.ato = null; b.est = 'tonta'; b.k = tipo === 'empurrao' || tipo === 'pesado' ? 0.75 : 0.36; } if (b.c.nome && !b.furia && b.hp < b.c.hp * 0.5) { b.furia = true; b.pod = 0.4; b.magia = null; j.diz('furia', { p: b.p, b }); } j.diz('acerto', { p: b.p, b, luz, tipo, certeiro, o }); } else this.#morre(b, tipo); return true;
   }
@@ -97,7 +98,7 @@ export class Bestas {
   }
   /** Para as manhas: andar à maneira da besta e pousá-la no chão. */
   mover(b, a, k, dt) { this.#move(b, a, k * (b.pressa > 0 ? 1.35 : 1), dt, this.jogo, false); }
-  #morre(b, como) { const j = this.jogo; b.hp = 0; b.est = 'morta'; b.k = 0; b.como = como; b.magia = null; j.p.abates++; if (j.heroi.preso?.b === b) j.heroi.solta(); MANHAS[b.t]?.morre?.(this, b, como); b.ato = null; b.afunda = 0; j.diz('morre', { b, p: b.p, como }); j.saque.morreu(b); j.ermo.morreu(b); j.cripta?.morreu(b); j.escola?.morreu(b); j.heroi.abateu(b); if (b.c.estoura && como !== 'agua') { b.rebenta = 0.7; j.cena.efe.avisa(b.p, b.c.estoura, 0.7, [1.8, 0.6, 0.12]); } }
+  #morre(b, como) { const j = this.jogo; b.hp = 0; b.est = 'morta'; b.k = 0; b.como = como; b.magia = null; j.p.abates++; if (j.heroi.preso?.b === b) j.heroi.solta(); MANHAS[b.t]?.morre?.(this, b, como); b.ato = null; b.afunda = 0; j.diz('morre', { b, p: b.p, como }); j.saque.morreu(b); j.ermo.morreu(b); j.cripta?.morreu(b); j.escola?.morreu(b); j.marca?.morreu(b); j.heroi.abateu(b); if (b.c.estoura && como !== 'agua') { b.rebenta = 0.7; j.cena.efe.avisa(b.p, b.c.estoura, 0.7, [1.8, 0.6, 0.12]); } }
   /** O corpo de brasa rebenta e leva tudo o que estiver à volta. */
   #rebenta(b) { const j = this.jogo, r = b.c.estoura, h = j.heroi; j.cena.efe.onda(b.p, r * 1.25, CORES.fogo, 0.5); j.diz('explode', { p: b.p }); for (const x of this.vivas) if (x !== b && longe(x.p, b.p) < r + x.c.raio) { this.fere(x, 3 + b.c.dano * 0.12, b.p, 8, 'fogo'); if (x.hp > 0) this.pega(x, 'fogo', 1); } if (longe(h.p, b.p) < r && Math.abs(h.p.y - b.p.y) < 2) h.sofre(b.c.dano, b.p, 11, { chao: true, efe: 'fogo' }); }
   passo(dt) {
@@ -110,6 +111,7 @@ export class Bestas {
   #pensa(b, j, P) {
     const h = j.heroi, c = j.caravana, dh = longe(b.p, h.p), perto = Math.abs(b.p.y - (b.voaA ?? 0) - h.p.y) < (b.casa ? 2.6 : 1.5) && h.hp > 0, dentro = b.p.z < -0.4;
     const am = (b.c.nome && b.t !== 'examinador') || b.voa > 0.5 ? null : j.companhia?.perto(b.p, 4.6); if (am && !(perto && dh < longe(am.p, b.p) - 0.4)) { b.alvo = 'tropa'; b.sold = am; return; }
+    if (b.casa?.id === 'marca' && j.marca.dentro) return j.marca.pensa(b, h, dh);
     if (b.casa) { const fc = longe(b.casa, b.p); b.alvo = perto && fc < N.ermo.persegue && dh < (b.zanga > 0 || b.alvo === 'heroi' ? 28 : (b.c.tiro ? 1.25 : 1) * N.ermo.vista * (h.sela ? 1.3 : 1)) && !j.vigilia.desmaio ? 'heroi' : 'casa'; return; }
     const so = j.tropa?.perto(b.p, 3.6); if (so && !b.c.nome && b.t !== 'barqueiro' && !(b.voa > 0.5) && !(perto && dh < longe(so.p, b.p) - 0.4)) { b.alvo = 'tropa'; b.sold = so; return; }
     if (dentro) { b.alvo = perto && dh < 6.5 && h.p.z < 1 ? 'heroi' : 'abrigo'; return; }
@@ -124,7 +126,7 @@ export class Bestas {
       return { x: h.p.x, z: h.p.z, r: b.c.alcance, faz: () => { if (b.c.estoura) { b.hp = 0.01; this.#morre(b, 'fogo'); b.rebenta = 0.05; return; } const d = longe(b.p, h.p); if (d < b.c.alcance + 0.75 && Math.abs(h.p.y - b.p.y) < 2 && this.#defronte(b, h.p)) { if (b.m.falso) { h.sofre(1, b.p, 2, { b }); return; } const r = h.sofre(b.c.dano, b.p, b.t === 'barqueiro' || b.c.nome ? 12 : 6, { b, efe: b.c.toque }); MANHAS[b.t]?.bate?.(this, b, h, r); } } };
     }
     if (b.alvo === 'tropa') { const s = b.sold; if (!s || s.est === 'caido') { b.alvo = 'grade'; b.pensa = 0; return null; } return { x: s.p.x, z: s.p.z, r: Math.min(b.c.alcance, 2.2) * 0.9, faz: () => { if (b.c.estoura) { b.hp = 0.01; this.#morre(b, 'fogo'); b.rebenta = 0.05; (s.k in j.companhia.l ? j.companhia : j.tropa).sofre(s, b.c.dano, b.p); return; } if (longe(b.p, s.p) < b.c.alcance + 1) (s.k in j.companhia.l ? j.companhia : j.tropa).sofre(s, b.c.dano, b.p); } }; }
-    if (b.alvo === 'casa') { if (!b.passeio || (b.pt = (b.pt ?? 0) - 0.016) < 0) { b.pt = sorte(3, 8); const a = sorte(0, 6.28), r = sorte(0, b.casa.r); b.passeio = { x: b.casa.x + Math.cos(a) * r, z: b.casa.z + Math.sin(a) * r }; } return { ...b.passeio, r: 0.8, lento: 0.45 }; }
+    if (b.alvo === 'casa' && b.casa.id === 'marca') return j.marca.meta(b); if (b.alvo === 'casa') { if (!b.passeio || (b.pt = (b.pt ?? 0) - 0.016) < 0) { b.pt = sorte(3, 8); const a = sorte(0, 6.28), r = sorte(0, b.casa.r); b.passeio = { x: b.casa.x + Math.cos(a) * r, z: b.casa.z + Math.sin(a) * r }; } return { ...b.passeio, r: 0.8, lento: 0.45 }; }
     if (b.alvo === 'caravana') { const a = c.maisPerto(b.p); return a && { x: a.p.x, z: a.p.z, r: perto, faz: () => { if (longe(b.p, a.p) < perto + 0.8) c.perde(a); } }; }
     if (b.alvo === 'fogo') { const f = FOGOS[b.fogo]; return { x: f.x, z: f.z, r: 2.4, faz: () => { P.fogos[b.fogo] = Math.max(0, P.fogos[b.fogo] - b.c.apaga); j.diz('badalada', { p: b.p }); if (P.fogos[b.fogo] === 0) j.diz('apagou', { i: b.fogo }); } }; }
     if (b.alvo === 'abrigo') return { x: ABRIGO.x + b.lado * 2.4, z: ABRIGO.z + 0.4, r: 0.7, olha: PI, faz: () => j.vigilia.atacamAbrigo(b.t === 'casco' || b.t === 'barqueiro' ? 2 : 1) };

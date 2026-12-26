@@ -11,7 +11,7 @@ const PI = Math.PI, PAU = 0x6b4a2e, TABUA = 0x7a5a38, FERRO = 0x3a4040, PEDRA = 
 /** Postos na calçada, por ordem de chegada, e o caminho desde o quartel. */
 const POSTOS = [[-2.3, 5], [2.3, 5], [-1.3, 6.6], [1.3, 6.6], [-2.6, 8.4], [2.6, 8.4]], AVANCA = 17, SAIDA = [[-21, -9.5], [-9, -8.5], [-1.2, -5.5], [0, 1.6]], TREINO = [[-23.5, -6], [-20.5, -6], [-17.5, -6], [-23.5, -9], [-20.5, -9], [-17.5, -9]];
 const MURO = N.muro.h, CATAS = [-20.5, 20.5];
-const SOLDADO = (i) => comTraje({ h: 1.78 + (i % 3) * 0.05, ombros: 1.02, pele: [0xc4987a, 0xa06e50, 0xcaa486][i % 3], barba: [0x3a281a, null, 0x5a4028][i % 3], cabelo: ['solto', 0x2e2018], mao: i % 2 ? lanca : alabarda, capa: i === 5 ? 0x4c1816 : undefined, capaBarra: 0x7a6034, estilo: 'heroi' }, i === 5 ? 'capitao' : 'soldado');
+export const SOLDADO = (i) => comTraje({ h: 1.78 + (i % 3) * 0.05, ombros: 1.02, pele: [0xc4987a, 0xa06e50, 0xcaa486][i % 3], barba: [0x3a281a, null, 0x5a4028][i % 3], cabelo: ['solto', 0x2e2018], mao: i % 2 ? lanca : alabarda, capa: i === 5 ? 0x4c1816 : undefined, capaBarra: 0x7a6034, estilo: 'heroi' }, i === 5 ? 'capitao' : 'soldado');
 const FANTASMA = (i) => comTraje({ h: 1.9, pele: 0xb0bcc0, mao: lanca, estilo: 'heroi' }, 'setimo');
 export const MAGO = () => comTraje({ h: 1.82, magro: 0.94, pele: 0xc4a68c, barba: 0xb4b2aa, barbaL: 2.1, cabelo: ['longo', 0xb4b2aa], mao: cajado }, 'mago');
 export const PRINCESA = () => comTraje({ mulher: true, h: 1.68, pele: 0xd2a686, cabelo: ['tranca', 0x7a3c1c], labios: 0x9a4f42 }, 'princesa');

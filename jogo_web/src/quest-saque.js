@@ -7,9 +7,9 @@ import { funde, macio } from './world.js';
 import { podeAprender, RUNAS } from './quest-talentos.js';
 
 /** Probabilidade de cada besta deixar uma peça. */
-const CAI = { afogado: 0.035, rastejo: 0.04, enforcado: 0.1, lanceiro: 0.2, sineiro: 0.4, casco: 0.5, arqueiro: 0.14, escudeiro: 0.24, brasido: 0.08, carpideira: 0.18, gelado: 0.18, lobo: 0.06, tecedeira: 0.16, vulto: 0.18, semeador: 0.18, gargula: 0.24, ramudo: 0.24, draco: 0.2, alferes: 0.4 };
+const CAI = { afogado: 0.035, rastejo: 0.04, enforcado: 0.1, lanceiro: 0.2, sineiro: 0.4, casco: 0.5, arqueiro: 0.14, escudeiro: 0.24, brasido: 0.08, carpideira: 0.18, gelado: 0.18, lobo: 0.06, tecedeira: 0.16, vulto: 0.18, semeador: 0.18, gargula: 0.24, ramudo: 0.24, draco: 0.2, alferes: 0.4, ferrugento: 0.2, escalador: 0.12, sapador: 0.22, tambor: 0.4, carneiro: 0.4, trabuco: 0.45, arpoeiro: 0.22 };
 /** Moedas que cada besta traz nos bolsos. */
-const BOLSO = { afogado: 0.35, enforcado: 0.5, lanceiro: 0.8, casco: 1, arqueiro: 0.7, escudeiro: 0.9, carpideira: 0.6, gelado: 0.7, sineiro: 1, alferes: 1.4, vulto: 0.8, gargula: 0.6 };
+const BOLSO = { afogado: 0.35, enforcado: 0.5, lanceiro: 0.8, casco: 1, arqueiro: 0.7, escudeiro: 0.9, carpideira: 0.6, gelado: 0.7, sineiro: 1, alferes: 1.4, vulto: 0.8, gargula: 0.6, ferrugento: 0.9, escalador: 0.6, sapador: 0.9, tambor: 1.2, carneiro: 1.2, trabuco: 1.3, arpoeiro: 0.9 };
 
 export class Saque {
   constructor(jogo) {

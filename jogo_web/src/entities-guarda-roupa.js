@@ -6,7 +6,7 @@ const P = V.PENDURA, um = (l) => l[(Math.random() * l.length) | 0], LINHO = 0x8f
 /** As cores velhas da ficha ficam sem efeito: o corpo é feito das peças do `fato`. */
 const limpo = { tronco: undefined, cabeca: undefined, ombro: undefined, manguito: undefined, gola: undefined, barra: undefined, saia: undefined, manga: undefined };
 const bragas = (c = 0x33291f, b = COURO, o = {}) => [V.calcas(c, { folga: 0.6 }), V.botas(b, { cano: 0.28, virola: V.tom(b, 1.6), ...o })];
-const ferro = (c, o, x = {}) => [V.calcas(0x24201c, { folga: 0.2 }), V.grevas(c, { orla: o, ...x })];
+export const ferro = (c, o, x = {}) => [V.calcas(0x24201c, { folga: 0.2 }), V.grevas(c, { orla: o, ...x })];
 
 // ---------- Gente da Portagem ----------
 const CAMPONES = [

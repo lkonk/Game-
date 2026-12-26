@@ -4,7 +4,10 @@ import { prende } from './core.js';
 /** Quadrado de 2048 m. +z é o norte; no ecrã do mapa o leste fica em -x. `celas` é a grelha de 32 m do que já se explorou. */
 export const MAPA = { x0: -1024, z0: -150, lado: 2048, passo: 4, n: 513, celas: 64, borda: 992, norte: 1864 };
 /** Debaixo da terra: tudo o que está para lá de `x` é a cripta, com chão próprio. `alt` é trocado por quem a constrói. */
-export const CAVE = { x: 1400, ox: 2000, oz: 200, alt: () => 0 };
+export const CAVE = { x: 1400, ox: 2000, oz: 200, alt: () => 0, penha: () => 0 };
+/** Penhalta, a segunda região: também fica para lá de `x`, mas a céu aberto. `CAVE.penha` é o seu relevo. */
+export const PENHA = { x: 3400, z: 400, de: 2900 };
+export const naPenha = (x) => x > PENHA.de;
 export const naCave = (x) => x > CAVE.x;
 export const CIDADE = { x: 60, z0: -121, z1: 0 };
 export const suave = (a, b, v) => { const t = prende((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -130,7 +133,7 @@ export const ALT = new Float32Array(NN * NN), VIA = new Float32Array(NN * NN).fi
 }
 const le = (A, x, z) => { const u = prende((x - X0) / PS, 0, NN - 1.001), v = prende((z - ZZ) / PS, 0, NN - 1.001), i = u | 0, k = v | 0, f = u - i, g = v - k, o = k * NN + i, a = A[o], b = A[o + 1], c = A[o + NN], d = A[o + NN + 1]; return f + g <= 1 ? a + f * (b - a) + g * (c - a) : d + (1 - f) * (c - d) + (1 - g) * (b - d); };
 /** Altura do terreno, exatamente sobre os triângulos que se veem. */
-export const alt = (x, z) => (x > CAVE.x ? CAVE.alt(x, z) : le(ALT, x, z));
+export const alt = (x, z) => (x > PENHA.de ? CAVE.penha(x, z) : x > CAVE.x ? CAVE.alt(x, z) : le(ALT, x, z));
 /** Distância à estrada mais próxima. */
 export const aEstrada = (x, z) => (x > CAVE.x ? 99 : le(VIA, x, z));
 /** Fundura da vala neste ponto, 0 fora delas. */
@@ -146,9 +149,9 @@ export const AGUA = -0.75, FUNDO = -1.75;
 
 const breu = (x, z) => 1 - suave(0.8, 1.12, Math.hypot((x - 172) / 88, (z - 262) / 108) + (ruido(x / 22, z / 22) - 0.5) * 0.35);
 export const naCidade = (x, z) => Math.abs(x) < CIDADE.x && z < CIDADE.z1 && z > CIDADE.z0;
-export const REGIOES = { escola: 'Casa do Fundo', coro: 'Coro Submerso', portagem: 'Portagem', paul: 'Paul dos Afogados', breu: 'Mata do Breu', lancas: 'Campo das Lanças', cinza: 'Santa Cinza', serra: 'Serra Calva', ermo: 'Terras de Cinza', neve: 'Cumes Brancos', brasa: 'Terra Ardida', lumes: 'Baixa dos Lumes', reis: 'Campos dos Reis', lagoa: 'Lagoa Negra', costa: 'Costa do Farol', cripta: 'Cripta da Sé', roxo: 'Vale Roxo', papoila: 'Campos de Papoila', azul: 'Floresta Azul', lua: 'Colinas da Lua', outono: 'Terras do Carvalho-Rei' };
+export const REGIOES = { marca: 'Penhalta', escola: 'Casa do Fundo', coro: 'Coro Submerso', portagem: 'Portagem', paul: 'Paul dos Afogados', breu: 'Mata do Breu', lancas: 'Campo das Lanças', cinza: 'Santa Cinza', serra: 'Serra Calva', ermo: 'Terras de Cinza', neve: 'Cumes Brancos', brasa: 'Terra Ardida', lumes: 'Baixa dos Lumes', reis: 'Campos dos Reis', lagoa: 'Lagoa Negra', costa: 'Costa do Farol', cripta: 'Cripta da Sé', roxo: 'Vale Roxo', papoila: 'Campos de Papoila', azul: 'Floresta Azul', lua: 'Colinas da Lua', outono: 'Terras do Carvalho-Rei' };
 export function regiao(x, z) {
-  if (x > CAVE.x) return x < 2200 ? 'cripta' : z < 380 ? 'escola' : 'coro'; if (naCidade(x, z)) return 'portagem'; const zo = zona(x, z); if (zo) return zo; if (PESO.lagoa(x, z) > 0.5) return 'lagoa'; if (x > 330 && z < 190) return 'costa'; if (z < 92 && alt(x, z) < 0.9) return 'paul'; if (breu(x, z) > 0.45) return 'breu'; const d = (id) => Math.hypot(x - LUGAR[id].x, z - LUGAR[id].z);
+  if (x > PENHA.de) return 'marca'; if (x > CAVE.x) return x < 2200 ? 'cripta' : z < 380 ? 'escola' : 'coro'; if (naCidade(x, z)) return 'portagem'; const zo = zona(x, z); if (zo) return zo; if (PESO.lagoa(x, z) > 0.5) return 'lagoa'; if (x > 330 && z < 190) return 'costa'; if (z < 92 && alt(x, z) < 0.9) return 'paul'; if (breu(x, z) > 0.45) return 'breu'; const d = (id) => Math.hypot(x - LUGAR[id].x, z - LUGAR[id].z);
   if (d('lancas') < 72 || d('valas') < 46) return 'lancas'; if (d('abadia') < 66) return 'cinza'; if (d('torre') < 60 || d('dentes') < 52) return 'serra'; return 'ermo';
 }
 const MATA = { roxo: (x, z) => 0.05 + 0.3 * suave(0.58, 0.76, ruido(x / 50, z / 50)), papoila: (x, z) => 0.012 + 0.34 * suave(0.7, 0.8, ruido(x / 46 + 3, z / 46)), azul: (x, z) => 0.26 + 0.5 * suave(0.35, 0.65, ruido(x / 40, z / 40)), lua: (x, z) => 0.02 + 0.3 * suave(0.66, 0.78, ruido(x / 44, z / 44 + 6)), outono: (x, z) => 0.2 + 0.4 * suave(0.4, 0.66, ruido(x / 48 + 8, z / 48)) };

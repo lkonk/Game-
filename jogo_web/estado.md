@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-26, Build 7: todos os personagens refeitos. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 8: segunda região a defender, Penhalta. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -53,6 +53,28 @@ Pedido do William de 26/12, 04:00: juntar escola de magia e jornada épica, só 
 - **Cenas filmadas** com legendas e botão Saltar: abertura, descida, coro e final (`src/core-filme.js`).
 - Cair lá dentro é como cair de dia: acorda-se na última fogueira e pode voltar-se.
 - **Testado (Chromium sem GPU, zero erros):** jornada completa, gravar e reabrir dentro da escola, partidas das builds 3 a 5, quatro tamanhos de ecrã, três entradas e saídas sem memória acumulada, luta final com um robô nos níveis 4, 8 e 12. Falta a prova num iPhone real.
+
+## Penhalta, a segunda região (Build 8)
+Abre ao vencer a sétima noite (`P.livre`). Um estafeta, Lopo, espera na praça da Portagem (-9.5, -47) e leva a Penhalta. O dia da Portagem fica parado enquanto lá se está. Para testar sem jogar os sete dias: Definições, "Ensaiar a segunda região" (não mexe na partida guardada).
+
+- **Regra:** cinco noites contra a Hoste da Ferrugem. Três entradas para defender e o farol no centro. Perde-se se o farol se apagar ou se a Sentinela cair; a noite recomeça ao entardecer, um pouco mais branda por cada queda seguida (até três). Depois da quinta, vigílias sem fim, com chefe de três em três.
+- **Dia (170 s):** quatro patrulhas, arcas nas ruínas e madeira no campo. A castelã Aldonça troca tábuas e ferro por balistas, caldeirão de breu, estacas, sino de gelo e guarda (dois níveis cada). As portas reparam-se com tábuas.
+- **Noites:** A vanguarda; Os que cavam; Ferro e corda; Chuva de pedra; O Marechal. Ao fim de cada noite o sol queima quem sobrar, por isso nenhuma fica presa.
+- **Nível dos inimigos:** `nv` em `quest-marca.js`: cresce com o nível da Sentinela e com a noite.
+
+| Inimigo | Ataque novo | Resposta |
+|---|---|---|
+| Ferrugento | varre em leque com a alabarda | entrar por dentro ou esquivar para trás |
+| Escalador | trepa a muralha e salta de lá | apanhá-lo a trepar |
+| Sapador | cava por baixo do campo e deixa um barril aceso à porta | empurrar ou apagar antes do fim do pavio |
+| Tambor | o rufo dá casca de ferro aos outros | calar o tambor primeiro |
+| Carneiro | carrega a direito e parte portas | desviar no fim; contra pedra fica tonto |
+| Trabuco | atira pedras em arco às portas | ir lá acima |
+| Arpoeiro | prende e puxa com a corrente | esquivar ou cortar a corrente |
+| O Porta-Torre | traz a torre às costas, pisa, varre com o tronco e atira pedras | pela frente trava tudo; dar a volta e bater-lhe nos calcanhares |
+| O Marechal da Ferrugem | âncora em roda, íman, chuva de lâminas, três fases | sair do círculo antes de rebentar |
+
+Verificado em Chromium sem GPU, zero erros na consola: as cinco noites simuladas até ao fim, a sexta, a derrota pelo farol, a viagem pelo estafeta, guardar e reabrir de dia e a meio da noite, o ensaio sem tocar na partida, partidas antigas, a campanha da escola, e o HUD a 772 × 257, 844 × 390 e 390 × 844. Peso: cerca de 180 a 210 mil triângulos, como a cidade. Um robô de nível 12 ganha a maior parte das noites 1 a 3 com defesas, mas perdeu sempre com o Marechal; a dificuldade com pessoas está por medir.
 
 ## Personagens (Build 7)
 Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do resto do jogo; 52 imagens só como referência, nada copiado.
@@ -160,6 +182,7 @@ Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do 
 | `src/quest-caminho.js` | acontecimentos da estrada e lojas |
 | `src/quest-cripta.js` | a descida à cripta |
 | `src/quest-escola.js`, `src/quest-jornada.js` | mestres, aulas, exame e chefe final; capítulos e cenas |
+| `src/quest-marca.js`, `src/entities-hoste.js`, `src/world-marca.js` | Penhalta: regras e defesas; a Hoste da Ferrugem; a fortaleza |
 | `src/quest-guia.js` | guia do primeiro dia e estafermo |
 | `src/quest-itens.js`, `src/quest-talentos.js` | tabelas e contas de itens, níveis, encomendas, talentos e runas |
 | `src/quest-saque.js` | saque no chão, equipar, forja, experiência |
