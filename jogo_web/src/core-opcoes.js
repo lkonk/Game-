@@ -14,6 +14,8 @@ export const OPCOES = {
   quali: { g: 'Imagem', t: 'Qualidade', lista: [['auto', 'Automática'], [2, 'Alta'], [1, 'Média'], [0, 'Baixa']], v: 'auto' },
   leve: { g: 'Imagem', t: 'Modo de gravação', liga: 1, v: false },
   fps: { g: 'Imagem', t: 'Contador de imagens', liga: 1, v: false },
+  depura: { g: 'Imagem', t: 'Depuração (caixas de acerto)', liga: 1, v: false },
+  som: { g: 'Som', t: 'Som', liga: 1, v: true },
   mestre: { g: 'Som', t: 'Volume geral', faixa: 1, v: 90 },
   musica: { g: 'Som', t: 'Música', faixa: 1, v: 80 },
   efeitos: { g: 'Som', t: 'Efeitos', faixa: 1, v: 90 },

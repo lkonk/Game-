@@ -66,6 +66,12 @@ Pedido do William de 26/12, 04:00: juntar escola de magia e jornada épica, só 
 - **Interface:** `src/core-hud.css` por cima da iluminura; em luta recolhe-se o que não serve.
 - **Ensaio:** Definições, "Ensaiar poderes e masmorras": nível 12, todos os dons, à porta de um fundo. Não mexe na partida guardada; sai-se pela Pausa.
 
+## Checklist técnica (26/12, 14:17)
+Pedido do William, com cinco skills em `.claude/skills/` (`game-vfx`, `sound-effects`, `vulk-design-system`, `vulk-tailwind`, `vulk-gsap`; versões em `skills-lock.json`).
+- **Já existia**: passo fixo com `deltaTime` limitado a 0,1 s, fases da partida, ecrã adaptável, entrada única (teclado, rato, toque, comando), simulação separada do desenho, reserva de inimigos e partículas, paragem de impacto, clarão no golpe, sons sintetizados com variação.
+- **Novo**: `src/core-anima.js` (GSAP 3.15.1 por CDN: ecrãs, contadores, avisos, botões; sem GSAP ou com movimento reduzido o jogo funciona igual), `src/core-depura.js` (constante `DEBUG`, Definições ou `?debug`: fps, custo, entidades e volumes de acerto), `src/quest-recordes.js` (recorde em `localStorage`, `calcada-recorde`; os ensaios não contam), tremor da câmara no sentido do golpe (`Camara.golpe`), som ligado ou desligado guardado nas definições, margem menor nos choques dos inimigos contra a Sentinela.
+- **Tailwind não entra no jogo**: sem etapa de build compilaria o CSS no telemóvel. As regras das skills aplicam-se a `src/core-hud.css`.
+
 ## Penhalta, a segunda região (Build 8)
 Abre ao vencer a sétima noite (`P.livre`). Um estafeta, Lopo, espera na praça da Portagem (-9.5, -47) e leva a Penhalta. O dia da Portagem fica parado enquanto lá se está. Para testar sem jogar os sete dias: Definições, "Ensaiar a segunda região" (não mexe na partida guardada).
 

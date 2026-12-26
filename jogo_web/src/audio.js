@@ -26,7 +26,8 @@ export class Som {
     const leito = this.leito = (b, t, f, q) => { const s = c.createBufferSource(), h = c.createBiquadFilter(), g = ganho(0, this.amb); s.buffer = b; s.loop = true; h.type = t; h.frequency.value = f; h.Q.value = q; s.connect(h).connect(g); s.start(0, Math.random() * 2); return { b: h, g }; };
     this.L = { vento: leito(this.castanho, 'lowpass', 420, 0.6), assobio: leito(this.br, 'bandpass', 900, 14), folha: leito(this.br, 'bandpass', 3100, 0.7), agua: leito(this.br, 'bandpass', 640, 0.7), gente: leito(this.castanho, 'bandpass', 520, 1.4), brasa: leito(this.castanho, 'lowpass', 130, 0.8), fogo: leito(this.castanho, 'lowpass', 460, 0.4),  febre: leito(this.castanho, 'lowpass', 90, 2) }; this.musica = new Musica(this); this.mat = new Materias(c);
   }
-  cala() { this.mudo = !this.mudo; this.#mestre(); return this.mudo; }
+  /** Cala ou devolve o som todo; a escolha fica guardada nas definições. */
+  cala(on = !this.mudo) { this.mudo = on; this.#mestre(); return this.mudo; }
   #mestre() { if (this.c) this.g.gain.setTargetAtTime(this.mudo ? 0 : this.vol.mestre, this.c.currentTime, 0.05); }
   /** `k`: mestre, musica, efeitos ou ambiente; `v` de 0 a 1. */
   volume(k, v) { this.vol[k] = v; if (!this.c) return; if (k === 'mestre') this.#mestre(); else ({ musica: this.mus, efeitos: this.efe, ambiente: this.amb })[k].gain.setTargetAtTime(k === 'musica' ? v * 0.8 : v, this.c.currentTime, 0.05); }
