@@ -125,5 +125,5 @@ export class Cidade {
       p.m.visible = d < l; if (p.dela.length) p.dela.forEach((m, i) => { m.visible = p.m.visible && (d < 45) === !i; }); if (p.gira && p.m.visible) p.m.rotation.z = (p.ang = (p.ang ?? 0) + p.gira * dt); }
     if (prox && (this.vez % 5 === 0 || this.pressa > 0)) this.#ergue(prox); if (this.pressa > 0) this.pressa--;
   }
-  qualidade(n) { this.k = [0.55, 0.8, 1][n]; }
+  qualidade(n) { this.k = [0.9, 1.1, 1.3][n]; }
 }

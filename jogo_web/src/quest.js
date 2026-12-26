@@ -24,6 +24,12 @@ export const MELHORIAS = {
   cesto: ['Cesto de vime', 'Levas mais 3 torrões de cada vez.'], oleo: ['Óleo de foca', 'Os fogos duram mais 40 %.'], gume: ['Gume novo', 'Mais 6 de dano em cada golpe.'],
   grade: ['Grade chapeada', 'A grade aguenta mais 60 % e sobe mais depressa.'], cota: ['Cota remendada', 'Mais 35 de vida.'], besta: ['Duas besteiras', 'Disparam da muralha enquanto o fogo de lá arder.'],
 };
+/** Quando as melhorias acabam, a manhã oferece provisões: o livro tem sempre o que escolher. */
+export const PROVISOES = {
+  turfa: ['Dia de turfeira', 'Mais 40 de turfa para os fogos.', (P) => { P.turfa += 40; }], pao: ['Fornada grande', 'Mais 12 de pão para o abrigo.', (P) => { P.pao += 12; }], ervas: ['Colheita da boticária', 'Mais 5 ervas.', (P) => { P.ervas += 5; }], ferro: ['Sucata da calçada', 'Mais 12 de ferro para a ferreira.', (P) => { P.ermo.ferro += 12; }],
+};
+/** Três escolhas para a manhã: primeiro as melhorias que faltam, depois provisões. */
+export const ofertas = (P, l = []) => { const o = l.filter((m) => PROVISOES[m] || (MELHORIAS[m] && !P.melhorias.has(m))); for (const k of Object.keys(PROVISOES)) if (o.length < 3 && !o.includes(k)) o.push(k); return o; };
 const NOITES = [
   { nome: 'Noite da maré baixa', ritmo: 7.6, tipos: ['afogado', 'afogado', 'afogado', 'rastejo'], certos: [[95, 'sineiro'], [150, 'casco']], dens: 0.6 },
   { nome: 'Noite de chuva', ritmo: 6.6, tipos: ['afogado', 'afogado', 'rastejo', 'arqueiro'], certos: [[40, 'sineiro'], [80, 'casco'], [150, 'casco']], dens: 0.72 },
@@ -74,7 +80,7 @@ export class Vigilia {
   #guarda() { this.guardada = structuredClone(this.j.p); this.salvaT = 0; this.#escreve(null, true); }
   /** Manhã: a grade sobe e a terra fica aberta até ao entardecer. */
   #dia(repetida = false) {
-    const j = this.j, P = j.p, fora = !repetida && j.heroi.hp > 0 && j.heroi.p.z > 95 && this.seguida; P.fase = 'dia'; P.resta = N.dia; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.gradeAlt = P.gradeAlvo = 1; P.densidade = 0.12; this.#limpaNoite(); if (!repetida) this.#guarda();
+    const j = this.j, P = j.p, fora = !repetida && j.heroi.hp > 0 && j.heroi.p.z > 95 && this.seguida; P.fase = 'dia'; P.resta = N.dia; P.t = 0; P.fogos = [0, 0, 0, 0, 0]; P.gradeAlt = P.gradeAlvo = 1; P.densidade = 0; this.#limpaNoite(); if (!repetida) this.#guarda();
     j.bestas.limpa(); j.ermo.novoDia(repetida); j.tropa.novoDia(); j.cronicas.novoDia(); j.caravana.limpa(P.noite === 0 || repetida || !this.seguida); const b = j.heroi.bolsa; j.heroi.renova(fora); if (fora) j.heroi.bolsa = b; else { j.cavalo.renova(); j.camara.renova(P.noite ? 0 : Math.PI); if (!P.noite) Object.assign(j.heroi, { rumo: Math.PI }).p.z = N.praca; } this.seguida = true; j.entrada.limpa(); j.cena.paleta(`dia${ceuDe(P.noite)}`, !fora); j.diz('dia', { noite: P.noite }); if (!P.noite && !repetida && j.guia.liga) j.guia.comeca(); else this.avisa(P.noite ? `Dia ${P.noite + 1}. A terra está aberta até ao entardecer.` : 'A Portagem acorda. O deão espera-te à porta da Sé.');
   }
   /** Entardecer: o sino chama toda a gente para dentro. Guarda-se aqui, para uma noite perdida não custar o dia. */
@@ -151,9 +157,9 @@ export class Vigilia {
     if (P.roubo) { const t = Math.min(P.turfa, 9), a = Math.min(P.pao, 2); P.turfa -= t; P.pao -= a; P.gente = Math.max(1, P.gente - 2); linha('Os soldados fugiram antes da luz.', `-2 pessoas, -${t} turfa, -${a} pão.`, -1); P.roubo = false; }
     if (P.noite === N.noites - 1 && !P.livre) { this.#desfecho(); return; }
     const come = Math.ceil(P.gente / 3), falta = Math.max(0, come - P.pao); P.pao = Math.max(0, P.pao - come); if (falta) { P.gente = Math.max(1, P.gente - falta); P.perdidos += falta; } linha(`O abrigo comeu ${come} de pão.`, falta ? `Faltaram ${falta}. -${falta} pessoas.` : `Sobram ${P.pao}.`, falta ? -1 : 0);
-    const cava = 8 + P.gente; P.turfa += cava; linha(`${P.gente} pessoas cavaram turfa.`, `+${cava} turfa.`, 1); P.fase = 'livro'; this.livroAberto = { linhas: L, noite: P.noite, opcoes: mistura(Object.keys(MELHORIAS).filter((m) => !P.melhorias.has(m))).slice(0, 3) }; this.salva(true); j.diz('livro', this.livroAberto);
+    const cava = 8 + P.gente; P.turfa += cava; linha(`${P.gente} pessoas cavaram turfa.`, `+${cava} turfa.`, 1); P.fase = 'livro'; this.livroAberto = { linhas: L, noite: P.noite, opcoes: ofertas(P, mistura(Object.keys(MELHORIAS).filter((m) => !P.melhorias.has(m))).slice(0, 3)) }; this.salva(true); j.diz('livro', this.livroAberto);
   }
-  escolhe(m) { const P = this.j.p; if (P.fase !== 'livro') return; if (m) P.melhorias.add(m); P.noite++; this.#dia(); }
+  escolhe(m) { const P = this.j.p; if (P.fase !== 'livro') return; if (PROVISOES[m]) PROVISOES[m][2](P); else if (m) P.melhorias.add(m); P.noite++; this.#dia(); }
 
   // ---------- Fim ----------
   perde(porque) { if (this.fim || this.desmaio > 0) return; const f = this.j.p.fase; if (porque === 'caiu' && f === 'noite' && this.j.p.obras.enfermaria && !this.levantou) { this.levantou = true; const h = this.j.heroi; h.renova(); h.hp = h.max * 0.55; h.imune = 2; Object.assign(h.p, { x: 20, y: 0, z: -10.5 }); this.j.camara.renova(0); this.avisa('Levantaram-te na enfermaria. Não há segunda vez esta noite.'); this.j.diz('cura', { p: h.p }); return; } if (porque === 'caiu' && (f === 'dia' || f === 'preparo')) { this.desmaio = 2; this.j.diz('desmaio', {}); return; } const T = { caiu: ['A Sentinela caiu', 'O nevoeiro passou por cima da calçada e ninguém tocou a trompa.'], vazio: ['Abrigo vazio', 'A muralha ficou de pé, sem ninguém a quem guardar.'] }[porque]; this.fim = { t: 1.8, ganhou: false, titulo: T[0], texto: T[1], repetir: true }; this.#escreve(null, true); this.j.diz('derrota', {}); }

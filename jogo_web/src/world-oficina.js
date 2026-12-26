@@ -26,12 +26,17 @@ export function molda(g, f) { const p = g.attributes.position, v = new T.Vector3
 
 export const RUIDO = `float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float rd(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
+/** O mesmo ruído lido de uma textura: para o que enche o ecrã, onde quatro contas por ponto pesam no telemóvel. */
+export const RUIDO_T = `uniform sampler2D ruT;float h2(vec2 p){return texture2D(ruT,(p+.5)/256.).r;}
+float rd(vec2 p){vec2 i=floor(p),f=fract(p);return texture2D(ruT,(i+f*f*(3.-2.*f)+.5)/256.).r;}`;
+const pontos = () => { const n = 256, d = new Uint8Array(n * n), h = (a) => { a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d); a = Math.imul(a ^ (a >>> 12), 0x297a2d39); return a ^ (a >>> 15); }; for (let i = 0; i < d.length; i++) d[i] = h(i + 4099); const t = new T.DataTexture(d, n, n, T.RedFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
+export const RUT = { value: pontos() };
 /** Cor do contraluz, partilhada por todos os materiais; segue o horizonte. */
 export const CONTRALUZ = { value: new T.Color(0, 0, 0) };
-/** O ar, igual para todos os materiais: rumo e cor do sol dentro da névoa, névoa rasteira (altura, queda, densidade, força do sol), chão molhado e sombra das nuvens. */
-export const AR = { arS: { value: new T.Vector3(0, 0.3, 1) }, arL: { value: new T.Color(0, 0, 0) }, arN: { value: new T.Vector4(0, 0.16, 0, 0) }, molha: { value: 0 }, nuv: { value: new T.Vector3(0, 0, 0) }, ceuC: { value: new T.Color(0.3, 0.3, 0.3) } };
-export const AR_GLSL = `uniform vec3 arS,arL,nuv,ceuC;uniform vec4 arN;uniform float molha;
-vec4 arNevoa(vec3 v,float dens,vec3 cor){float D=length(v);vec3 w=normalize((vec4(v,0.)*viewMatrix).xyz);float f=dens*D,dy=w.y*D*arN.y,q=arN.z*exp(-clamp(cameraPosition.y-arN.x,-3.,60.)*arN.y)*(abs(dy)>.002?(1.-exp(-dy))/dy:1.)*D;
+/** O ar, igual para todos os materiais: `ini` é a distância até onde não há névoa nenhuma; rumo e cor do sol dentro da névoa, névoa rasteira (altura, queda, densidade, força do sol), chão molhado e sombra das nuvens. */
+export const AR = { arS: { value: new T.Vector3(0, 0.3, 1) }, arL: { value: new T.Color(0, 0, 0) }, arN: { value: new T.Vector4(0, 0.16, 0, 0) }, molha: { value: 0 }, ini: { value: 0 }, nuv: { value: new T.Vector3(0, 0, 0) }, ceuC: { value: new T.Color(0.3, 0.3, 0.3) } };
+export const AR_GLSL = `uniform vec3 arS,arL,nuv,ceuC;uniform vec4 arN;uniform float molha,ini;
+vec4 arNevoa(vec3 v,float dens,vec3 cor){float D=length(v),L=max(0.,D-ini);vec3 w=normalize((vec4(v,0.)*viewMatrix).xyz);float f=dens*L,dy=w.y*D*arN.y,q=arN.z*exp(-clamp(cameraPosition.y-arN.x,-3.,60.)*arN.y)*(abs(dy)>.002?(1.-exp(-dy))/dy:1.)*L;
 f=1.-exp(-f*f-clamp(q,0.,9.));float s=max(dot(w,arS),0.);return vec4(cor+arL*(pow(s,5.)*.5+pow(s,40.)*.7)*arN.w,f);}`;
 /** Liga um material ao ar: troca a névoa simples do three por uma que se deita no chão e se acende contra o sol. */
 export function comAr(s) { Object.assign(s.uniforms, AR); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${AR_GLSL}`).replace('#include <fog_fragment>', `#ifdef USE_FOG
@@ -41,7 +46,7 @@ export function comAr(s) { Object.assign(s.uniforms, AR); s.fragmentShader = s.f
 export function materia({ figura = false, vento = 0, ...o } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, ...o }); if (figura) m.userData.est = { value: new T.Vector4(0, 0, 0, 0) };
   m.onBeforeCompile = (s) => {
-    s.uniforms.cl = CONTRALUZ; s.uniforms.tv = TEMPO; if (figura) s.uniforms.est = m.userData.est;
+    s.uniforms.cl = CONTRALUZ; s.uniforms.ruT = RUT; s.uniforms.tv = TEMPO; if (figura) s.uniforms.est = m.userData.est;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform float tv;${figura ? 'attribute vec4 mt;varying vec4 vMt;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 gG=vec4(position,1.);
       #ifdef USE_INSTANCING
@@ -49,7 +54,7 @@ export function materia({ figura = false, vento = 0, ...o } = {}) {
       #endif
       ${figura ? 'vG=position;vMt=mt;' : 'vG=(modelMatrix*gG).xyz;'}
       ${vento ? `float ve=max(position.y,0.)*${vento.toFixed(3)};transformed.x+=sin(tv*1.7+vG.x*.35+vG.z*.5)*ve;transformed.z+=sin(tv*1.3+vG.z*.4)*ve*.6;` : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform vec3 cl;uniform float tv;${figura ? 'uniform vec4 est;varying vec4 vMt;float lustro=0.;' : ''}${RUIDO}`).replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform vec3 cl;uniform float tv;${figura ? 'uniform vec4 est;varying vec4 vMt;float lustro=0.;' : ''}${RUIDO_T}`).replace('#include <color_fragment>', `#include <color_fragment>
       ${figura ? 'float pt=exp(-dot(vViewPosition,vViewPosition)*.03);vec3 vP=vG;float n1=rd(vP.xy*9.+vP.z*7.),n2=rd(vP.xz*34.+vP.y*27.),pn=vMt.x,co=vMt.y,me0=vMt.z,ge=vMt.w;float tr=.5+.5*sin(vP.y*420.)*sin((vP.x+vP.z)*420.);float su=smoothstep(.55,.8,rd(vP.xy*4.+vP.z*5.+3.));diffuseColor.rgb*=.84+.2*n1;diffuseColor.rgb*=mix(1.,.8+.3*tr,pn*pt)*mix(1.,1.-.4*su*smoothstep(.75,.1,vP.y),pn);diffuseColor.rgb*=mix(1.,.72+.5*n2,co*pt);{float ri=smoothstep(.08,.0,abs(rd(vP.xy*vec2(3.,40.)+vP.z*9.)-.5));diffuseColor.rgb*=mix(1.,.82+.3*n2+.25*ri*pt,me0);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.06,.03),me0*.5*smoothstep(.62,.85,n1*.6+n2*.4));}float pl=1.-min(1.,pn+co+me0+ge);diffuseColor.rgb*=mix(1.,.9+.2*n2*pt,pl);lustro=me0*1.1+co*.3+pl*.05;degrau=mix(.7,.12,pl);vec3 oC=diffuseColor.rgb;float dn=rd(vG.xy*13.+vG.z*11.)*.6+rd(vG.xy*31.+vG.z*23.)*.4;if(est.x>0.&&dn<est.x*1.12-.06)discard;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.62,.74)*(.6+.5*dn),est.z*smoothstep(.25,.6,dn+est.z*.35)*.85);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.3,.07),est.w*.55*smoothstep(.3,.7,dn));'
       : 'float gr=(rd(vG.xz*5.+vG.y*3.)+rd(vG.xy*5.7+vG.z*2.))*.5,gm=rd(vG.xz*.55+vG.y*.4);float gf=(rd(vG.xz*23.)+rd(vG.xy*23.))*.5;diffuseColor.rgb*=.64+.34*gr+.22*gf+.2*gm;diffuseColor.rgb*=1.-.3*molha;'}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${vento ? '\nfloat pd=length(vViewPosition);if(pd<5.4&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(2.6,5.4,pd))discard;' : ''}`)
@@ -71,9 +76,9 @@ export const JANELA = { value: 0 }, SINOS = { value: 0 };
 export function materiaObra() {
   const m = new T.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
-    s.uniforms.jan = JANELA; s.uniforms.sin3 = SINOS; s.uniforms.tv = TEMPO;
+    s.uniforms.jan = JANELA; s.uniforms.ruT = RUT; s.uniforms.sin3 = SINOS; s.uniforms.tv = TEMPO;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float pad;varying float vP;varying vec2 vM;varying vec3 vG,vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=pad;vM=uv;vN=normal;\n#ifdef USE_INSTANCING\nvG=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;\n#else\nvG=(modelMatrix*vec4(position,1.)).xyz;\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vP;varying vec2 vM;varying vec3 vG,vN;uniform float jan,sin3,tv;vec3 brasa=vec3(0.);${RUIDO}`).replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vP;varying vec2 vM;varying vec3 vG,vN;uniform float jan,sin3,tv;vec3 brasa=vec3(0.);${RUIDO_T}`).replace('#include <color_fragment>', `#include <color_fragment>
       { int P=int(vP+.5);vec3 c=diffuseColor.rgb;float gx=rd(vM*7.+vG.xz),gm=rd(vG.xz*.45+vG.y*.35),nit=1.-smoothstep(16.,70.,length(vViewPosition));
       if(P==1){vec2 g=vM/vec2(.84,.4);float fi=floor(g.y);g.x+=.5*mod(fi,2.)+h2(vec2(fi,3.))*.4;vec2 q=floor(g),f=fract(g);float b=min(min(f.x,1.-f.x)*.84,min(f.y,1.-f.y)*.4)+(gx-.5)*.03;float j=smoothstep(.0,.045,b),tom=h2(q);
         c*=mix(.5,1.,mix(.9,j,nit))*(.68+.36*tom)*(.78+.38*gx);c*=1.+.28*nit*(smoothstep(.09,0.,(1.-f.y)*.4)-smoothstep(.07,0.,f.y*.4));

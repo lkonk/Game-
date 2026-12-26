@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { MAPA, CIDADE, LUGARES, ESTRADAS, ALT, PESO, FECHAVEIS, ZONA, alt, aEstrada, bosque, eBreu, muralha, zona, semente, ruido } from './core-mapa.js';
 import { leve } from './entities-molde.js';
-import { folha, pinta, macio, molda, materia, funde, cose, comAr, RUIDO, TEMPO } from './world-oficina.js';
+import { folha, pinta, macio, molda, materia, funde, cose, comAr, RUIDO, RUIDO_T, RUT, TEMPO } from './world-oficina.js';
 
 const { x0: X0, z0: Z0, lado: L, passo: PS, n: NN } = MAPA, PARCELA = 64, FINA = 136;
 /** Tinta de cada terra: chão e força, erva e altura, flores e quantas. */
@@ -28,7 +28,7 @@ export class Terra {
     const c2 = document.createElement('canvas'); c2.width = c2.height = 544; const y = c2.getContext('2d'), r = (a, b, w, d, s) => { y.fillStyle = s; y.fillRect((a - w / 2 + 68) * 4, (b - d / 2 + 130) * 4, w * 4, d * 4); }; y.fillStyle = '#000'; y.fillRect(0, 0, 544, 544); y.globalCompositeOperation = 'lighter'; r(0, -60, CIDADE.x * 2 + 2, 124, '#b00000');
     this.fina = new T.CanvasTexture(c2); this.fina.flipY = false; this.fina.anisotropy = 4;
     for (const [a, b, w, d] of [[0, -14, 8, 30], [0, -28, 100, 6.5], [0, -40, 7.5, 24], [0, -61, 46, 30], [0, -81, 100, 6.5], [-24, -46, 6, 78], [24, -46, 6, 78], [-44, -46, 6, 78], [44, -46, 6, 78], [0, -62, 100, 5.5]]) r(a, b, w, d, '#00c000');
-    this.masc = new T.CanvasTexture(c); this.masc.flipY = false; this.masc.anisotropy = 4; this.masc.generateMipmaps = true; this.masc.format = T.RGBFormat; this.masc.internalFormat = 'RGB565'; this.masc.colorSpace = T.NoColorSpace; const larga = (t) => { t.onUpdate = () => { t.image.width = t.image.height = 1; t.onUpdate = null; }; }; larga(this.masc); larga(this.fina); this.masc.minFilter = T.LinearMipmapLinearFilter; this.u = { masc: { value: this.masc }, fina: { value: this.fina }, foco: this.foco, tv: TEMPO };
+    this.masc = new T.CanvasTexture(c); this.masc.flipY = false; this.masc.anisotropy = 4; this.masc.generateMipmaps = true; this.masc.format = T.RGBFormat; this.masc.internalFormat = 'RGB565'; this.masc.colorSpace = T.NoColorSpace; const larga = (t) => { t.onUpdate = () => { t.image.width = t.image.height = 1; t.onUpdate = null; }; }; larga(this.masc); larga(this.fina); this.masc.minFilter = T.LinearMipmapLinearFilter; this.u = { ruT: RUT, masc: { value: this.masc }, fina: { value: this.fina }, foco: this.foco, tv: TEMPO };
     // Pesos das regiões, um por nó da grelha: neve, brasa, lumes e reis.
     const R = new Uint8Array(NN * NN * 4); for (let k = 0; k < NN; k++) for (let i = 0; i < NN; i++) { const a = X0 + i * PS, b = Z0 + k * PS, o = (k * NN + i) * 4; R[o] = PESO.neve(a, b) * 255; R[o + 1] = PESO.brasa(a, b) * 255; R[o + 2] = PESO.lumes(a, b) * 255; R[o + 3] = PESO.reis(a, b) * 255; }
     const t = new T.DataTexture(R, NN, NN); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; this.u.reg = { value: t };
@@ -42,7 +42,7 @@ export class Terra {
     this.u.altT = { value: new T.DataTexture(ALT, NN, NN, T.RedFormat, T.FloatType) }; this.u.altT.value.needsUpdate = true;
     const m = new T.MeshLambertMaterial(); m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 laje;varying vec3 vG,vNo;uniform highp sampler2D altT;float no(ivec2 i){return texelFetch(altT,clamp(i,0,${NN - 1}),0).r;}`).replace('#include <beginnormal_vertex>', `ivec2 iN=ivec2((laje-vec2(${X0}.,${Z0}.))/${PS}.+position.xz+.5);vec3 objectNormal=normalize(vec3(no(iN-ivec2(1,0))-no(iN+ivec2(1,0)),${2 * PS}.,no(iN-ivec2(0,1))-no(iN+ivec2(0,1))));`).replace('#include <begin_vertex>', `vec3 transformed=vec3(laje.x+position.x*${PS}.,no(iN)-position.y*7.,laje.y+position.z*${PS}.);vG=transformed;vNo=objectNormal;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG,vNo;uniform sampler2D masc,fina,reg,chao;uniform float tv;vec3 brasa=vec3(0.);float poca=0.;${RUIDO}`).replace('#include <color_fragment>', `#include <color_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG,vNo;uniform sampler2D masc,fina,reg,chao;uniform float tv;vec3 brasa=vec3(0.);float poca=0.;${RUIDO_T}`).replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 uf=(vG.xz+vec2(68.,130.))/${FINA}.;vec3 M=uf.x>0.&&uf.x<1.&&uf.y>0.&&uf.y<1.?texture2D(fina,uf).rgb:texture2D(masc,(vG.xz-vec2(${X0}.,${Z0}.))/${L}.).rgb;float ds=length(vViewPosition),nit=1.-smoothstep(12.,55.,ds);
       float a=rd(vG.xz*.045),b=rd(vG.xz*.31),d=rd(vG.xz*2.3),g=rd(vG.xz*9.)*.55+rd(vG.xz*27.)*.45,inc=1.-normalize(vNo).y;
       vec3 c=mix(vec3(.05,.062,.028),vec3(.135,.112,.052),clamp(a*.75+b*.55-.12,0.,1.));c=mix(c,vec3(.075,.07,.062),smoothstep(.55,.8,rd(vG.xz*.02+9.))*.7);
@@ -171,7 +171,7 @@ export class Terra {
   /** Larga as parcelas que ficaram para trás, com as suas colisões. Voltam iguais, porque a semente é a do sítio. */
   #larga(c) { const R = this.longe + PARCELA * 2.6; for (const [n, p] of this.parcelas) if (Math.hypot(p.x - c.x, p.z - c.z) > R) { for (const s of p.sols) this.cena.sol.tira(s); this.parcelas.delete(n); } }
 
-  qualidade(n) { this.longe = [135, 185, 260][n]; this.perto = [14, 24, 38][n]; this.muda = true; this.erva.userData.t.k = this.flores.userData.t.k = [0.18, 0.5, 1][n]; this.juncos.userData.t.k = [0.24, 0.54, 1][n]; }
+  qualidade(n) { this.longe = [250, 300, 360][n]; this.perto = [14, 24, 38][n]; this.muda = true; this.erva.userData.t.k = this.flores.userData.t.k = [0.18, 0.5, 1][n]; this.juncos.userData.t.k = [0.24, 0.54, 1][n]; }
   anima(cam, foco) {
     this.foco.value.set(foco.x, foco.y, foco.z); const c = cam.position; cam.updateMatrixWorld(); this.#lajesVistas(cam); this.#parcelas(c, 1); if ((this.visto.n = (this.visto.n + 1) % 90) === 0) this.#larga(c); this.#floresta(cam);
   }
