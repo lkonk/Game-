@@ -106,7 +106,7 @@ export function conjura(B, b, dt, j) {
 
 /** Enche a medida de um elemento; cheia, o estado pega. Os senhores não gelam por inteiro. */
 export function pega(B, b, e, k = N.estados[e].enche) {
-  if (b.hp <= 0 || b.c.toque === e) return; const m = (b.medida ??= {}); m[e] = (m[e] ?? 0) + k * (b.molha > 0 ? (e === 'gelo' ? 1.6 : e === 'fogo' ? 0.55 : 1) : 1) * (b.c.nome ? 0.45 : b.elite ? 0.7 : 1); if (m[e] < 1) return; m[e] = 0; if (B.jogo.duelo?.reage(b, e) || b.hp <= 0) return; const E = N.estados[e], s = (b.estado ??= {}); s[e] = E.t; if (e === 'gelo' && !b.c.nome) { b.est = 'tonta'; b.k = E.preso; b.preso = E.preso; } if (e === 'fogo') s.gelo = 0; if (e === 'gelo') s.fogo = 0; B.jogo.diz('pegou', { p: b.p, b, e });
+  if (b.hp <= 0 || b.c.toque === e) return; const m = (b.medida ??= {}); m[e] = (m[e] ?? 0) + k * (B.jogo.ares?.elemento(e) ?? 1) * (b.molha > 0 ? (e === 'gelo' ? 1.6 : e === 'fogo' ? 0.55 : 1) : 1) * (b.c.nome ? 0.45 : b.elite ? 0.7 : 1); if (m[e] < 1) return; m[e] = 0; if (B.jogo.duelo?.reage(b, e) || b.hp <= 0) return; const E = N.estados[e], s = (b.estado ??= {}); s[e] = E.t; if (e === 'gelo' && !b.c.nome) { b.est = 'tonta'; b.k = E.preso; b.preso = E.preso; } if (e === 'fogo') s.gelo = 0; if (e === 'gelo') s.fogo = 0; B.jogo.diz('pegou', { p: b.p, b, e });
 }
 /** Dano contínuo e travões. Devolve o fator de velocidade. */
 export function sente(B, b, dt) {

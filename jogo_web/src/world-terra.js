@@ -1,7 +1,7 @@
 // world-terra.js — o chão do mundo aberto: relevo, erva e juncos à volta de quem joga, árvores por parcelas, rochas e o mapa desenhado.
 import * as T from 'three';
 import { MAPA, CIDADE, LUGARES, ESTRADAS, ALT, PESO, FECHAVEIS, ZONA, alt, aEstrada, bosque, eBreu, muralha, zona, semente, ruido } from './core-mapa.js';
-import { folha, pinta, macio, molda, materia, funde, cose, coseFolhas, sombraFolhas, Retratos, comAr, RUIDO, RUIDO_T, RUT, TEMPO } from './world-oficina.js';
+import { folha, pinta, macio, molda, materia, funde, cose, coseFolhas, sombraFolhas, Retratos, comAr, RUIDO, RUIDO_T, RUT, TEMPO, AR } from './world-oficina.js';
 
 const { x0: X0, z0: Z0, lado: L, passo: PS, n: NN } = MAPA, PARCELA = 64, FINA = 136;
 /** Tinta de cada terra: chão e força, erva e altura, flores e quantas. */
@@ -89,11 +89,11 @@ export class Terra {
     const q = 7, casa = (i) => ((of[i * 2] / lado * q) | 0) * q + ((of[i * 2 + 1] / lado * q) | 0), casas = Array.from({ length: q * q }, () => []); for (let i = 0; i < n; i++) casas[casa(i)].push(of[i * 2], of[i * 2 + 1], va[i * 3], va[i * 3 + 1], va[i * 3 + 2]);
     const B = new T.InstancedInterleavedBuffer(new Float32Array(n * 5), 5, 1).setUsage(T.DynamicDrawUsage); G.setAttribute('of', new T.InterleavedBufferAttribute(B, 2, 0)); G.setAttribute('va', new T.InterleavedBufferAttribute(B, 3, 2)); G.instanceCount = 0;
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: lados }); m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 of;attribute vec3 va;uniform vec3 foco;uniform float tv;uniform sampler2D masc,reg,relva,flor;uniform highp sampler2D altT;${RUIDO}
+      Object.assign(s.uniforms, this.u, { sopra: AR.sopra }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 of;attribute vec3 va;uniform vec3 foco;uniform float tv,sopra;uniform sampler2D masc,reg,relva,flor;uniform highp sampler2D altT;${RUIDO}
         float altura(vec2 p){vec2 g=clamp((p-vec2(${X0}.,${Z0}.))/${PS}.,0.,${NN - 1}.-.01);ivec2 i=ivec2(floor(g));vec2 f=fract(g);float a=texelFetch(altT,i,0).r,b=texelFetch(altT,i+ivec2(1,0),0).r,c=texelFetch(altT,i+ivec2(0,1),0).r,d=texelFetch(altT,i+ivec2(1,1),0).r;return f.x+f.y<=1.?a+f.x*(b-a)+f.y*(c-a):d+(1.-f.x)*(c-d)+(1.-f.y)*(b-d);}`)
         .replace('#include <begin_vertex>', `vec2 b=of+${lado.toFixed(1)}*floor((foco.xz-of)/${lado.toFixed(1)}+.5);vec3 M=texture2D(masc,(b-vec2(${X0}.,${Z0}.))/${L}.).rgb;vec2 ur=(b-vec2(${X0}.,${Z0}.))/${L}.+.5/${NN}.;vec4 W=texture2D(reg,ur),V=texture2D(relva,ur),Y=texture2D(flor,ur);if(abs(b.x)<62.&&b.y<2.&&b.y>-124.)M=vec3(1.);float hh=altura(b),dd=distance(b,foco.xz)/${(lado / 2).toFixed(1)},e=va.y*(1.-smoothstep(.7,1.,dd));
         ${corpo}
-        float cs=cos(va.x),sn=sin(va.x);vec3 transformed=vec3(position.x*cs-position.z*sn,position.y,position.x*sn+position.z*cs)*e;float raj=.55+1.1*smoothstep(.35,.75,rd(b*.045-vec2(tv*.22,tv*.13)));float ve=max(transformed.y,0.)*${vento.toFixed(2)}*raj;transformed.x+=(sin(tv*1.7+b.x*.35+b.y*.5)+raj*.7)*ve;vec2 pz=b-foco.xz;float pd=length(pz);transformed.xz+=pz/max(pd,.05)*max(transformed.y,0.)*1.1*smoothstep(1.05,.15,pd)*step(abs(foco.y-hh),1.4);transformed.y*=1.-.55*smoothstep(.95,.1,pd)*step(abs(foco.y-hh),1.4);transformed.z+=sin(tv*1.3+b.y*.4)*ve*.6;transformed+=vec3(b.x,hh-.03,b.y);`);
+        float cs=cos(va.x),sn=sin(va.x);vec3 transformed=vec3(position.x*cs-position.z*sn,position.y,position.x*sn+position.z*cs)*e;float raj=.55+1.1*smoothstep(.35,.75,rd(b*.045-vec2(tv*.22,tv*.13)));float ve=max(transformed.y,0.)*${vento.toFixed(2)}*raj*(1.+sopra*1.1);transformed.x+=(sin(tv*1.7+b.x*.35+b.y*.5)+raj*.7+sopra*(1.6+.6*sin(tv*9.+b.x*2.)))*ve;vec2 pz=b-foco.xz;float pd=length(pz);transformed.xz+=pz/max(pd,.05)*max(transformed.y,0.)*1.1*smoothstep(1.05,.15,pd)*step(abs(foco.y-hh),1.4);transformed.y*=1.-.55*smoothstep(.95,.1,pd)*step(abs(foco.y-hh),1.4);transformed.z+=sin(tv*1.3+b.y*.4)*ve*.6;transformed+=vec3(b.x,hh-.03,b.y);`);
     ; s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); comAr(s);
     }; m.customProgramCacheKey = () => `tapete${lado}${corpo.length}`; const o = new T.Mesh(G, m); o.frustumCulled = false; o.receiveShadow = true; o.userData.t = { q, lado, casas, B, k: 1 }; this.cena.s.add(o); return o;
   }

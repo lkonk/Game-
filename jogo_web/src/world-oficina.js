@@ -32,7 +32,7 @@ export const RUT = { value: pontos() };
 /** Cor do contraluz, partilhada por todos os materiais; segue o horizonte. */
 export const CONTRALUZ = { value: new T.Color(0, 0, 0) };
 /** O ar, igual para todos os materiais: `ini` é a distância até onde não há névoa nenhuma; rumo e cor do sol dentro da névoa, névoa rasteira (altura, queda, densidade, força do sol), chão molhado e sombra das nuvens. */
-export const AR = { arS: { value: new T.Vector3(0, 0.3, 1) }, arL: { value: new T.Color(0, 0, 0) }, arN: { value: new T.Vector4(0, 0.16, 0, 0) }, molha: { value: 0 }, ini: { value: 0 }, nuv: { value: new T.Vector3(0, 0, 0) }, ceuC: { value: new T.Color(0.3, 0.3, 0.3) } };
+export const AR = { arS: { value: new T.Vector3(0, 0.3, 1) }, arL: { value: new T.Color(0, 0, 0) }, arN: { value: new T.Vector4(0, 0.16, 0, 0) }, molha: { value: 0 }, ini: { value: 0 }, nuv: { value: new T.Vector3(0, 0, 0) }, sopra: { value: 0 }, ceuC: { value: new T.Color(0.3, 0.3, 0.3) } };
 export const AR_GLSL = `uniform vec3 arS,arL,nuv,ceuC;uniform vec4 arN;uniform float molha,ini;
 vec4 arNevoa(vec3 v,float dens,vec3 cor){float D=length(v),L=max(0.,D-ini);vec3 w=normalize((vec4(v,0.)*viewMatrix).xyz);float f=dens*L,dy=w.y*D*arN.y,q=arN.z*exp(-clamp(cameraPosition.y-arN.x,-3.,60.)*arN.y)*(abs(dy)>.002?(1.-exp(-dy))/dy:1.)*L;
 f=(1.-exp(-f*f-clamp(q,0.,9.)))*(ini>1.?.8:1.);float s=max(dot(w,arS),0.);return vec4(cor+arL*(pow(s,5.)*.5+pow(s,40.)*.7)*arN.w,f);}`;
@@ -124,14 +124,14 @@ const FIG_LUZ = `outgoingLight+=fulgor*olhoG*2.6;vec3 Vv=normalize(vViewPosition
 export function materia({ figura = false, vento = 0, folhas = false, ...o } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, ...o }); if (figura) { m.userData.est = { value: new T.Vector4(0, 0, 0, 0) }; m.userData.cara = { olho: { value: new T.Vector4(1, 0, 1, 0) }, labio: { value: new T.Vector4(0.3, 0.1, 0.08, 1) }, iris: { value: new T.Color(0x3a2616) }, pelo: { value: new T.Color(0x2a1c12) }, boca: { value: 0 }, fulgor: { value: new T.Color(0, 0, 0) } }; }
   m.onBeforeCompile = (s) => {
-    s.uniforms.cl = CONTRALUZ; s.uniforms.ruT = RUT; s.uniforms.tv = TEMPO; if (folhas) s.uniforms.ramoT = RAMOS; if (figura) { s.uniforms.est = m.userData.est; Object.assign(s.uniforms, m.userData.cara); }
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform float tv;${figura ? 'attribute vec4 mt;attribute vec4 pd;varying vec4 vMt;varying vec3 vPd;' : ''}${folhas ? 'attribute float pad;varying vec3 vF;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.cl = CONTRALUZ; s.uniforms.ruT = RUT; s.uniforms.tv = TEMPO; if (vento) s.uniforms.sopra = AR.sopra; if (folhas) s.uniforms.ramoT = RAMOS; if (figura) { s.uniforms.est = m.userData.est; Object.assign(s.uniforms, m.userData.cara); }
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform float tv;${vento ? 'uniform float sopra;' : ''}${figura ? 'attribute vec4 mt;attribute vec4 pd;varying vec4 vMt;varying vec3 vPd;' : ''}${folhas ? 'attribute float pad;varying vec3 vF;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 gG=vec4(position,1.);
       #ifdef USE_INSTANCING
       gG=instanceMatrix*gG;
       #endif
       ${figura ? 'vG=position;vMt=mt;vPd=vec3(pd.xy*.0005,pd.z);' : 'vG=(modelMatrix*gG).xyz;'}${folhas ? 'vF=vec3(uv,pad);' : ''}
-      ${vento ? `float ve=max(position.y,0.)*${vento.toFixed(3)};transformed.x+=sin(tv*1.7+vG.x*.35+vG.z*.5)*ve;transformed.z+=sin(tv*1.3+vG.z*.4)*ve*.6;` : ''}`);
+      ${vento ? `float ve=max(position.y,0.)*${vento.toFixed(3)}*(1.+sopra*2.2);transformed.x+=(sin(tv*1.7+vG.x*.35+vG.z*.5)+sopra*(1.1+.5*sin(tv*6.+vG.z)))*ve;transformed.z+=sin(tv*1.3+vG.z*.4)*ve*.6;` : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform vec3 cl;uniform float tv;${figura ? 'uniform vec4 est,olho,labio;uniform vec3 iris,pelo;uniform float boca;uniform vec3 fulgor;float olhoG=0.;varying vec4 vMt;varying vec3 vPd;float lustro=0.,ferro=0.,veludo=0.;vec3 oC;float dn;' : ''}${folhas ? 'varying vec3 vF;uniform sampler2D ramoT;' : ''}${RUIDO_T}`).replace('#include <color_fragment>', `#include <color_fragment>
       ${folhas ? 'if(vF.z>.5){vec2 fo=texture2D(ramoT,vF.xy).rg;if(fo.g<mix(.5,.3,smoothstep(8.,60.,length(vViewPosition))))discard;diffuseColor.rgb*=fo.r*2.2;}' : ''}${figura ? FIG_COR
       : 'float gr=(rd(vG.xz*5.+vG.y*3.)+rd(vG.xy*5.7+vG.z*2.))*.5,gm=rd(vG.xz*.55+vG.y*.4);float gf=(rd(vG.xz*23.)+rd(vG.xy*23.))*.5;diffuseColor.rgb*=.5+.42*gr+.34*gf+.24*gm;diffuseColor.rgb*=1.-.3*molha;altF=gr*.6+gf*.4;altK=.07*(1.-smoothstep(14.,46.,length(vViewPosition)));brilhaF=.05*gf;'}`)

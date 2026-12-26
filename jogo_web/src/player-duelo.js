@@ -14,7 +14,7 @@ export class Duelo {
   get f() { return this.j.p.dons?.f ?? 0; }
   set f(v) { if (this.j.p.dons) this.j.p.dons.f = prende(v, 0, FULGOR); }
   /** Sinais do jogo que enchem o Fulgor. */
-  ouve(n, d) { if (n === 'acerto') { if (d.tipo !== 'empurrao') this.f += d.certeiro ? LUME.certeiro : LUME.acerto; } else if (n in LUME) { this.f += LUME[n]; if (n === 'aparou' && d.b?.hp > 0) this.abala(d.b, 'pesado', 1.35); } }
+  ouve(n, d) { if (n === 'acerto') { if (d.tipo !== 'empurrao') this.f += (d.certeiro ? LUME.certeiro : LUME.acerto) * (this.j.ares?.fulgor ?? 1); } else if (n in LUME) { this.f += LUME[n]; if (n === 'aparou' && d.b?.hp > 0) this.abala(d.b, 'pesado', 1.35); } }
 
   // ---------- Aprumo ----------
   resiste(b) { return b.c.nome ? 3.4 : b.elite ? 1.9 : 0.75 + Math.min(1.1, (b.c.h - 1.6) * 0.9 + (b.c.escudo ? 0.3 : 0)); }

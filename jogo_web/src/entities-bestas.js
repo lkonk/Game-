@@ -112,7 +112,7 @@ export class Bestas {
     const h = j.heroi, c = j.caravana, dh = longe(b.p, h.p), perto = Math.abs(b.p.y - (b.voaA ?? 0) - h.p.y) < (b.casa ? 2.6 : 1.5) && h.hp > 0, dentro = b.p.z < -0.4;
     const am = (b.c.nome && b.t !== 'examinador') || b.voa > 0.5 ? null : j.companhia?.perto(b.p, 4.6); if (am && !(perto && dh < longe(am.p, b.p) - 0.4)) { b.alvo = 'tropa'; b.sold = am; return; }
     if (b.casa?.id === 'marca' && j.marca.dentro) return j.marca.pensa(b, h, dh);
-    if (b.casa) { const fc = longe(b.casa, b.p); b.alvo = perto && fc < N.ermo.persegue && dh < (b.zanga > 0 || b.alvo === 'heroi' ? 28 : (b.c.tiro ? 1.25 : 1) * N.ermo.vista * (h.sela ? 1.3 : 1)) && !j.vigilia.desmaio ? 'heroi' : 'casa'; return; }
+    if (b.casa) { const fc = longe(b.casa, b.p); b.alvo = perto && fc < N.ermo.persegue && dh < (b.zanga > 0 || b.alvo === 'heroi' ? 28 : (b.c.tiro ? 1.25 : 1) * N.ermo.vista * (j.ares?.vista ?? 1) * (h.sela ? 1.3 : 1)) && !j.vigilia.desmaio ? 'heroi' : 'casa'; return; }
     const so = j.tropa?.perto(b.p, 3.6); if (so && !b.c.nome && b.t !== 'barqueiro' && !(b.voa > 0.5) && !(perto && dh < longe(so.p, b.p) - 0.4)) { b.alvo = 'tropa'; b.sold = so; return; }
     if (dentro) { b.alvo = perto && dh < 6.5 && h.p.z < 1 ? 'heroi' : 'abrigo'; return; }
     if (b.t === 'sineiro') { let m = 99; b.fogo = 0; for (let i = 1; i < 5; i++) { const d = Math.hypot(FOGOS[i].x - b.p.x, FOGOS[i].z - b.p.z); if (P.fogos[i] > 0 && d < m) { m = d; b.fogo = i; } } if (b.fogo && !(perto && dh < 2.6)) { b.alvo = 'fogo'; return; } }
