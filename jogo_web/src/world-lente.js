@@ -9,7 +9,7 @@ const V = (value) => ({ value });
 const REVELA = {
   portagem: [0xeceeff, 0xfff4e2, 1.01, 1.03], ermo: [0xe2ebff, 0xfff4e0, 1.02, 1.03], paul: [0xdff2ea, 0xfbf4dc, 0.87, 1.05], breu: [0xd2f0f2, 0xeef6dc, 0.81, 1.1], lancas: [0xf4e6e4, 0xffe6cc, 0.87, 1.1], cinza: [0xe6ecfa, 0xfff4e6, 0.83, 1.06], serra: [0xe6eefc, 0xfff6ea, 0.89, 1.07],
   neve: [0xd6e6ff, 0xf6faff, 0.81, 1.06], brasa: [0xffe2dc, 0xffdcb4, 0.99, 1.14], lumes: [0xd4e2ff, 0xf2ecff, 1.02, 1.08], reis: [0xeee8f6, 0xfff0cc, 0.79, 1.08], lagoa: [0xd6eaee, 0xf0f6ea, 0.81, 1.08], costa: [0xdfeefc, 0xfff6e2, 0.96, 1.05], cripta: [0xe0e8ff, 0xffe8c8, 0.89, 1.14],
-  roxo: [0xe0d4ff, 0xffeedd, 1.02, 1.08], papoila: [0xdce8ff, 0xfff6e0, 1.02, 1.06], azul: [0xcfe0ff, 0xeef8ff, 1.02, 1.08], lua: [0xd0e0ff, 0xf6fbff, 1.02, 1.08], outono: [0xf0e4f4, 0xfff0d0, 1.02, 1.06],
+  escola: [0xd2f2f0, 0xffeccc, 0.98, 1.1], coro: [0xd4e6ff, 0xffe8c4, 0.95, 1.12], roxo: [0xe0d4ff, 0xffeedd, 1.02, 1.08], papoila: [0xdce8ff, 0xfff6e0, 1.02, 1.06], azul: [0xcfe0ff, 0xeef8ff, 1.02, 1.08], lua: [0xd0e0ff, 0xf6fbff, 1.02, 1.08], outono: [0xf0e4f4, 0xfff0d0, 1.02, 1.06],
 };
 
 export class Lente {

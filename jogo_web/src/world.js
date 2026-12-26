@@ -18,7 +18,7 @@ const cor = new T.Color(), v3c = new T.Color(), v3 = new T.Vector3();
 
 /** O que cada região junta ao céu: bruma, cor e quanto pesa. */
 const TINTA = { paul: [0.0022, 0x5c6f60, 0.25], breu: [0.011, 0x1f2c26, 0.62], lancas: [0.0035, 0x6a4a38, 0.4], cinza: [0.002, 0x66707a, 0.3], serra: [0.001, 0x7d8288, 0.2], ermo: [0, 0x7d7a6c, 0.1], portagem: [0, 0x7d7a6c, 0.05],
-  neve: [0.0042, 0x5c6c82, 0.6], brasa: [0.0058, 0x3c2018, 0.7], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x6a5e46, 0.4], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1], roxo: [-0.0008, 0x4e4468, 0.45], papoila: [-0.0014, 0x9fc0d8, 0.25], azul: [0.0022, 0x17525a, 0.6], lua: [-0.0004, 0x2c5a86, 0.4], outono: [-0.0006, 0xc89a5c, 0.4] };
+  neve: [0.0042, 0x5c6c82, 0.6], brasa: [0.0058, 0x3c2018, 0.7], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x6a5e46, 0.4], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1], escola: [0.006, 0x0c2a30, 1], coro: [0.004, 0x0a1622, 1], roxo: [-0.0008, 0x4e4468, 0.45], papoila: [-0.0014, 0x9fc0d8, 0.25], azul: [0.0022, 0x17525a, 0.6], lua: [-0.0004, 0x2c5a86, 0.4], outono: [-0.0006, 0xc89a5c, 0.4] };
 /** Céus próprios de algumas terras; `peso` é quanto mandam sobre a hora do dia. Nas Colinas da Lua nunca amanhece. */
 const CEU_DE = {
   roxo: { peso: 0.86, alto: 0x241a4c, baixo: 0x9a7cb4, luz: 0xe0c0e8, nev: 0x625478, forca: 2.3, amb: 1.7, veu: 0.0022, astro: 0.7, lua: 1, cum: 0.45, dir: [0.42, 0.3, 0.86] },
@@ -47,6 +47,8 @@ const CEUS = {
   6: { alto: 0x04222e, baixo: 0x3f8f84, luz: 0xb4f0dc, nev: 0x265a5c, forca: 1.15, amb: 1, chuva: 0.35, veu: 0.012, astro: 0.3, dir: [0.4, 0.3, 1], foco: [11, 21, -9] },
   dia5: { alto: 0x182660, baixo: 0xc08890, luz: 0xffdcc4, nev: 0x6e5a72, forca: 3, amb: 1.4, chuva: 0, veu: 0.0024, astro: 1, dir: [-0.6, 0.3, 0.7], foco: [-15, 14, 11] },
   dia6: { alto: 0x123a40, baixo: 0x86985e, luz: 0xe8f0c8, nev: 0x4e6456, forca: 2.2, amb: 1.5, chuva: 0.4, veu: 0.0038, astro: 0.5, dir: [0.45, 0.4, 0.7], foco: [13, 17, 11] },
+  escola: { alto: 0x1c4a50, baixo: 0x1a2e2c, luz: 0x9fe0dc, nev: 0x0e3036, forca: 0.95, amb: 3.1, chuva: 0, veu: 0.008, astro: 0, dir: [0.25, 0.9, 0.2], foco: [5, 21, 4] },
+  coro: { alto: 0x18303c, baixo: 0x141c24, luz: 0xa8c4e0, nev: 0x0a1822, forca: 0.8, amb: 2.9, chuva: 0, veu: 0.004, astro: 0, dir: [0, 0.8, 0.6], foco: [0, 18, 12] },
   cripta: { alto: 0x0a0e14, baixo: 0x141a22, luz: 0x8fa6c8, nev: 0x0c1016, forca: 0.0, amb: 3.6, chuva: 0, veu: 0.012, astro: 0, dir: [0.2, 0.9, 0.3], foco: [3, 21, 4] },
   aurora: { alto: 0x3f6a90, baixo: 0xe8b47e, luz: 0xffeccb, nev: 0xa08a78, forca: 3.2, amb: 1.5, chuva: 0, veu: 0.004, astro: 0.9, dir: [0.5, 0.16, 1], foco: [15, 13, 8] },
 };
@@ -252,7 +254,7 @@ export class Cena {
 
   /** Desenho de um quadro a partir do estado da partida `p` (só leitura). */
   anima(dt, cam, foco, p) {
-    this.t += dt; const reg = (this.reg = regiao(foco.x, foco.z)), cave = reg === 'cripta'; if (cave !== this.fechado) this.#fecha(cave); if (!cave) { this.terra.anima(cam, foco); this.cidade.anima(cam, dt); } this.veus.anima(dt, !cave && !this.semVeu); const R = this.tinta, tt = TINTA[reg], QR = CEU_DE[reg], kr = 1 - Math.exp(-dt * 0.8), dentro = 1 - suave(95, 150, foco.z); R.v += (tt[0] - R.v) * kr; R.k += (tt[2] - R.k) * kr; R.c.lerp(cor.setHex(tt[1]), kr); const t = (this.u.t.value = this.t), k = 1 - Math.exp(-dt * 0.55), P = this.pal, H = cave ? CEUS.cripta : this.alvoPal, noturno = p.fase === 'noite', w = QR ? QR.peso * (noturno ? 0.55 : 1) : 0, luaH = noturno ? 0.75 : p.fase === 'preparo' ? 0.15 : 0, U = this.u;
+    this.t += dt; const reg = (this.reg = regiao(foco.x, foco.z)), cave = foco.x > 1400; if (cave !== this.fechado) this.#fecha(cave); if (!cave) { this.terra.anima(cam, foco); this.cidade.anima(cam, dt); } this.veus.anima(dt, !cave && !this.semVeu); const R = this.tinta, tt = TINTA[reg], QR = CEU_DE[reg], kr = 1 - Math.exp(-dt * 0.8), dentro = 1 - suave(95, 150, foco.z); R.v += (tt[0] - R.v) * kr; R.k += (tt[2] - R.k) * kr; R.c.lerp(cor.setHex(tt[1]), kr); const t = (this.u.t.value = this.t), k = 1 - Math.exp(-dt * 0.55), P = this.pal, H = cave ? CEUS[reg] : this.alvoPal, noturno = p.fase === 'noite', w = QR ? QR.peso * (noturno ? 0.55 : 1) : 0, luaH = noturno ? 0.75 : p.fase === 'preparo' ? 0.15 : 0, U = this.u;
     U.lua.value += ((QR ? luaH + (QR.lua - luaH) * w : cave ? 0 : luaH) - U.lua.value) * k; U.cum.value += ((QR?.cum ?? (cave ? 0 : 0.6)) - U.cum.value) * k; const kc = w ? 1 - Math.exp(-dt * 0.9) : k, A = H;
     for (const c of ['alto', 'baixo', 'luz', 'nev']) { cor.setHex(A[c]); if (w) cor.lerp(v3c.setHex(QR[c]), w); P[c].lerp(cor, kc); } for (const c of ['forca', 'amb', 'chuva', 'veu', 'astro']) { const a = w && QR[c] !== undefined ? A[c] + (QR[c] - A[c]) * w : A[c]; P[c] += (a - P[c]) * kc; } P.dir.lerp(v3.set(...A.dir), k); P.foco.lerp(v3.set(...A.foco), k); this.clima.passo(dt, cam, foco, p, P, reg); if (QR?.dir && !cave) { (this.rumoR ??= new T.Vector3()).copy(P.dir); this.kR = Math.min(1, (this.kR ?? 0) + dt * 0.7); P.dir.lerp(v3.set(...QR.dir).normalize(), this.kR).normalize(); P.foco.copy(P.dir).multiplyScalar(21); } else this.kR = 0; TEMPO.value = t; this.u.sol.value.copy(P.dir); this.u.luzc.value.copy(P.luz); this.u.astro.value = P.astro; CONTRALUZ.value.copy(P.baixo).multiplyScalar(0.35 + 0.35 * P.astro);
     this.u.alto.value.copy(P.alto); this.u.baixo.value.copy(P.baixo); this.nevoa.copy(P.nev).lerp(v3c.copy(R.c).multiplyScalar(0.25 + 0.75 * Math.min(1, P.amb * P.forca / 3.2)), R.k); this.u.nev.value.copy(this.nevoa); this.escuro = cave ? 1 : prende(1.55 - P.amb * 0.35 - P.forca * 0.42 + 0.45, 0, 1); JANELA.value = 0.12 + 1.5 * this.escuro; this.u.olho.value.copy(cam.position); this.ceu.position.copy(cam.position);
@@ -268,7 +270,7 @@ export class Cena {
   }
   /** Em que se pisa aqui: é o que escolhe o som e o pó dos passos. */
   piso(p, alto = false) {
-    if (alto) return 'madeira'; const r = this.reg; if (r === 'cripta') return 'pedra'; const h = alt(p.x, p.z); if (p.y > h + 0.35) return r === 'lagoa' || r === 'costa' ? 'madeira' : 'pedra'; if (r === 'portagem' || (p.z > 0 && p.z < 80 && Math.abs(p.x) < 5)) return 'pedra';
+    if (alto) return 'madeira'; const r = this.reg; if (r === 'escola' || r === 'coro') return 'lama'; if (r === 'cripta') return 'pedra'; const h = alt(p.x, p.z); if (p.y > h + 0.35) return r === 'lagoa' || r === 'costa' ? 'madeira' : 'pedra'; if (r === 'portagem' || (p.z > 0 && p.z < 80 && Math.abs(p.x) < 5)) return 'pedra';
     if (r === 'neve') return 'neve'; if (r === 'brasa' || r === 'cinza') return 'cinza'; if (r === 'paul' || r === 'lagoa') return h < 0.5 ? 'lama' : 'erva'; return aEstrada(p.x, p.z) < 2.6 ? 'terra' : 'erva';
   }
   /** Debaixo da terra só fica o que é de lá: o céu, a água, a terra e a cidade saem de cena. */

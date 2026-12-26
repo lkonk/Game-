@@ -20,6 +20,9 @@ export class Cripta {
   }
   get E() { return this.j.p.ermo?.cripta; }
   get dentro() { return !!this.o; }
+  get titulo() { return 'Cripta da Sé'; }
+  get legenda() { return `Andar ${this.E.andar} de 3. ${this.E.andar < 3 ? `Velas acesas: ${this.velas} de 3.` : ''} O dia espera lá em cima.`; }
+  hora() { return `Cripta, andar ${this.E.andar} de 3`; }
   get velas() { const E = this.E; return this.o ? this.o.pontos.velas.filter((v) => E.velas[v.i]).length : 0; }
   aberta() { const P = this.j.p; return P.fase === 'dia' && this.E?.dia !== P.noite; }
 

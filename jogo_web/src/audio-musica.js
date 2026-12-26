@@ -12,11 +12,13 @@ const MODOS = {
   escuro: { bpm: 54, ac: [[0, 6, 15], [0, 7, 13], [-4, 6, 12], [-1, 6, 14]], alaude: 0.45, cordas: 0.8, vidro: 0.35 },
   noite: { bpm: 66, ac: [[0, 7, 15], [0, 7, 13], [-4, 8, 12], [-5, 7, 13]], alaude: 0.3, cordas: 0.8, tambor: 0.35, baixo: 0.3 },
   cripta: { bpm: 48, ac: [[0, 7, 13], [-1, 6, 14], [0, 6, 12], [1, 8, 13]], alaude: 0.2, cordas: 0.6, coro: 0.8, vidro: 0.5 },
+  escola: { bpm: 66, ac: [[0, 7, 14], [2, 9, 16], [-2, 5, 12], [0, 7, 11], [3, 10, 15], [2, 7, 14]], alaude: 0.55, cordas: 0.45, coro: 0.35, vidro: 0.8 },
+  coro: { bpm: 52, ac: [[0, 7, 12], [-1, 6, 11], [-4, 3, 12], [1, 8, 13]], cordas: 0.6, coro: 1, vidro: 0.5 },
   luta: { bpm: 112, ac: [[0, 7, 15], [0, 7, 15], [1, 8, 13], [-2, 10, 13]], cordas: 0.55, baixo: 1, tambor: 1 },
   senhor: { bpm: 126, ac: [[0, 7, 15], [1, 8, 13], [-4, 8, 12], [-5, 7, 13], [0, 7, 12], [6, 13, 18], [1, 8, 13], [-1, 6, 11]], cordas: 0.6, baixo: 1, tambor: 1.15, coro: 1 },
 };
 const ESCALA = [0, 2, 3, 5, 7, 8, 10], grau = (g) => ESCALA[((g % 7) + 7) % 7] + 12 * Math.floor(g / 7);
-const REGIAO = { portagem: 'cidade', neve: 'frio', serra: 'frio', brasa: 'ardida', lancas: 'ardida', breu: 'escuro', lumes: 'escuro', reis: 'escuro', paul: 'escuro', cripta: 'cripta' };
+const REGIAO = { portagem: 'cidade', neve: 'frio', serra: 'frio', brasa: 'ardida', lancas: 'ardida', breu: 'escuro', lumes: 'escuro', reis: 'escuro', paul: 'escuro', cripta: 'cripta', escola: 'escola', coro: 'coro' };
 /** Motivos do alaúde: graus e durações em colcheias. Repetem-se com pequenas mudanças, para o ouvido os reconhecer. */
 const MOTIVOS = [[[0, 2], [2, 1], [3, 1], [4, 4]], [[4, 1], [3, 1], [2, 2], [0, 4]], [[7, 3], [6, 1], [4, 2], [3, 2]], [[2, 1], [4, 1], [5, 2], [4, 1], [2, 1], [1, 2]], [[0, 1], [4, 1], [7, 2], [6, 2], [4, 2]]], DANCA = [[[0, 1], [2, 1], [4, 1], [5, 1], [4, 2], [2, 2]], [[7, 1], [6, 1], [4, 1], [2, 1], [3, 2], [4, 2]], [[4, 2], [5, 1], [4, 1], [2, 1], [1, 1], [0, 2]]];
 

@@ -27,7 +27,7 @@ export class Carta {
   // ---------- Abrir ----------
   /** O ecrã já tem de estar à vista, para se saber o tamanho. */
   abre() {
-    this.sel = null; this.gruta = this.j.cripta.dentro; if (this.gruta) this.pt = this.j.cripta.desenha(this.base.getContext('2d'), CR); else { this.folha ??= pergaminho(); this.bruma ??= brumas(); this.#nevoa(); this.pt = [X, Z]; } this.#mede(); this.v.k = this.gruta ? 0.62 : 0.62; this.#aqui(); this.#nomes(); this.#lado(); this.desenha();
+    this.sel = null; this.gruta = this.j.dentro; if (this.gruta) this.pt = this.gruta.desenha(this.base.getContext('2d'), CR); else { this.folha ??= pergaminho(); this.bruma ??= brumas(); this.#nevoa(); this.pt = [X, Z]; } this.#mede(); this.v.k = this.gruta ? 0.62 : 0.62; this.#aqui(); this.#nomes(); this.#lado(); this.desenha();
   }
   #mede() { const r = this.e.folha.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (this.w === r.width && this.h === r.height && this.dpr === d) return; Object.assign(this, { w: r.width, h: r.height, dpr: d }); this.e.c.width = Math.round(r.width * d); this.e.c.height = Math.round(r.height * d); }
   #aqui() { const p = this.j.heroi.p; this.v.x = this.pt[0](p.x); this.v.y = this.pt[1](p.z); }
@@ -57,7 +57,7 @@ export class Carta {
   // ---------- Mostrar ----------
   #lado() {
     const { t, x, v, m } = this.e, j = this.j, E = j.p.ermo, s = this.sel; v.hidden = true; m.hidden = !E.marca || !!s || this.gruta;
-    if (this.gruta) { const o = j.cripta; t.textContent = 'Cripta da Sé'; x.textContent = `Andar ${o.E.andar} de 3. ${o.E.andar < 3 ? `Velas acesas: ${o.velas} de 3.` : ''} O dia espera lá em cima.`; return; }
+    if (this.gruta) { t.textContent = this.gruta.titulo; x.textContent = this.gruta.legenda; return; }
     if (s?.terra) { t.textContent = s.nome; x.textContent = `Terra fechada. ${TERRAS[s.terra].porque} Falta: ${j.terras.falta(s.terra).join('; ')}.`; return; }
     if (!s) { t.textContent = 'Terra da Portagem'; const n = LUGARES.filter((l) => E.vistos[l.id]).length; x.textContent = `${n} de ${LUGARES.length} lugares, ${Object.keys(E.acesos).length} fogueiras, ${FECHAVEIS.filter((q) => !j.terras.aberta(q)).length} terras fechadas. ${E.marca ? 'A bússola segue a tua marca.' : 'Toca num nome para o veres, ou no chão para deixares uma marca.'}`; return; }
     t.textContent = s.nome; const l = LUGAR[s.id], h = j.heroi.p, d = Math.round(Math.hypot(s.x - h.x, s.z - h.z) / 10) * 10, f = []; if (s.diz) f.push(s.diz); if (l) { if (E.limpos[s.id]) f.push('Lugar limpo.'); else { f.push(`Perigo ${PERIGO[s.id]}.`); if (BADALO[s.id] && s.k !== 'b') f.push(BADALO[s.id]); } if (s.k === 'b') f.push('Só o conheces de ouvir falar.'); } f.push(`Fica a ${d} m.`);

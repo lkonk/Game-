@@ -2,6 +2,7 @@
 import { N, FOGOS, mistura, escolhe, sorte, prende, ceuDe } from './core.js';
 import { obrasNovas } from './quest-obras.js';
 import { cronNovas } from './quest-cronicas.js';
+import { jornadaNova } from './entities-feiticos.js';
 import { ermoNovo } from './quest-ermo.js';
 import { rpgNovo, XP } from './quest-itens.js';
 import { Cofre, fotografa, revela } from './quest-guardar.js';
@@ -47,7 +48,7 @@ const APRESSA = new Set(['ganho', 'item', 'equipa', 'desmancha', 'nivel', 'fogo'
 
 /** A noite `n`. Depois da sétima a vigia continua, cada vez mais dura. */
 const noiteDe = (n) => { if (n < N.noites) return NOITES[n]; const o = NOITES[1 + (n % 5)]; return { ...o, ritmo: o.ritmo * Math.max(0.6, 0.94 - (n - 7) * 0.04) }; };
-export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, dif: 1, guia: null, feridos: 0, livre: false, obras: obrasNovas(), cron: cronNovas(), ermo: ermoNovo(), rpg: rpgNovo() });
+export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, dif: 1, guia: null, feridos: 0, livre: false, obras: obrasNovas(), cron: cronNovas(), jornada: jornadaNova(), ermo: ermoNovo(), rpg: rpgNovo() });
 
 export class Vigilia {
   constructor(jogo) { this.j = jogo; this.plano = null; this.guardada = null; this.cofre = new Cofre(); this.salvaT = SALVA; this.livroAberto = null; }
@@ -56,7 +57,7 @@ export class Vigilia {
 
   // ---------- Começos ----------
   nova() {
-    this.j.saque.limpa(); this.j.cripta.limpa(); const dif = this.j.dif ?? 1; this.j.p = partidaNova(); this.j.p.dif = dif; this.j.p.rpg = rpgNovo(this.j.heroi.quem); this.j.p.ervas += this.j.heroi.s.ervas; const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
+    this.j.saque.limpa(); this.j.cripta.limpa(); this.j.escola.limpa(); this.j.companhia.limpa(); this.j.feiticos.limpa(); this.j.jornada.retoma(); const dif = this.j.dif ?? 1; this.j.p = partidaNova(); this.j.p.dif = dif; this.j.p.rpg = rpgNovo(this.j.heroi.quem); this.j.p.ervas += this.j.heroi.s.ervas; const h = mistura(['febris', escolhe(['leais', 'ladroes'])]);
     this.plano = [['refugiados', 'mercador', h[0]], mistura(['cortejo', 'ervanaria', h[1]]), mistura(['romeiros', 'cortejo', 'mercador']), mistura(['salineiros', 'cortejo', 'refugiados']), mistura(['trupe', 'cortejo', 'mineiros']), mistura(['mercador', 'cortejo', 'romeiros']), mistura(['romeiros', 'cortejo', 'salineiros'])]; this.j.terras.retoma(); this.#dia();
   }
   /** Retoma a partida no instante em que ficou; as que não têm esse instante recomeçam no princípio da fase. */
@@ -65,8 +66,8 @@ export class Vigilia {
     try { this.#retoma(g.vivo); } catch (e) { console.warn('A partida salva não abriu inteira; volta ao começo da fase.', e); this.repete(); } this.j.terras.retoma();
   }
   #retoma(V) {
-    const j = this.j, P = (j.p = { ...partidaNova(), ...structuredClone(V.p), melhorias: new Set(V.p.melhorias) }), grade = P.gradeHp; j.saque.limpa(); j.bestas.limpa(); j.caravana.limpa(true); this.#limpaNoite(); P.gradeHp = grade; j.cripta.retoma(); j.caminho.retoma(); j.ermo.limpa(); j.cronicas.retoma(); j.heroi.renova(); j.cavalo.renova(); j.camara.renova(V.o[0]); j.camara.alt = V.o[1]; j.entrada.limpa(); this.seguida = true;
-    revela(j, structuredClone(V)); j.cena.paleta({ dia: `dia${ceuDe(P.noite)}`, preparo: 'entardecer', noite: ceuDe(P.noite), livro: 'aurora' }[P.fase], true); j.tropa.retoma(); this.salvaT = SALVA; j.diz('retoma', { fase: P.fase }); if (P.fase === 'livro') j.diz('livro', this.livroAberto); else if (this.chefe?.hp > 0) j.diz('chefe', {});
+    const j = this.j, P = (j.p = { ...partidaNova(), ...structuredClone(V.p), melhorias: new Set(V.p.melhorias) }), grade = P.gradeHp; j.saque.limpa(); j.bestas.limpa(); j.caravana.limpa(true); this.#limpaNoite(); P.gradeHp = grade; j.cripta.retoma(); j.companhia.limpa(); j.feiticos.volta = {}; j.jornada.retoma(); j.escola.retoma(); j.caminho.retoma(); j.ermo.limpa(); j.cronicas.retoma(); j.heroi.renova(); j.cavalo.renova(); j.camara.renova(V.o[0]); j.camara.alt = V.o[1]; j.entrada.limpa(); this.seguida = true;
+    revela(j, structuredClone(V)); j.escola.aposRetoma(); j.companhia.junta(); j.cena.paleta({ dia: `dia${ceuDe(P.noite)}`, preparo: 'entardecer', noite: ceuDe(P.noite), livro: 'aurora' }[P.fase], true); j.tropa.retoma(); this.salvaT = SALVA; j.diz('retoma', { fase: P.fase }); if (P.fase === 'livro') j.diz('livro', this.livroAberto); else if (this.chefe?.hp > 0) j.diz('chefe', {});
   }
   repoeCaravana(o) { if (CARAVANAS[o.k]) this.j.caravana.repoe({ ...CARAVANAS[o.k], k: o.k }, o); }
   /** Salva o instante atual. Chamado sozinho durante a partida e sempre que a página pode fechar. */
@@ -74,7 +75,7 @@ export class Vigilia {
   #escreve(vivo, ja) { this.cofre.poe({ p: { ...this.guardada, melhorias: [...this.guardada.melhorias] }, plano: this.plano, quem: this.j.heroi.quem, vivo }, ja); }
   ouve(n) { if (APRESSA.has(n)) this.salvaT = Math.min(this.salvaT, 0.3); }
   /** Volta ao começo da noite em que se perdeu, com o que havia nessa altura. */
-  repete() { if (!this.guardada) return this.nova(); this.j.saque.limpa(); this.j.cripta.limpa(); const g = structuredClone(this.guardada); this.j.p = g; if (g.fase === 'preparo') this.#entardece(true); else this.#dia(true); }
+  repete() { if (!this.guardada) return this.nova(); this.j.saque.limpa(); this.j.cripta.limpa(); this.j.escola.limpa(); this.j.companhia.limpa(); const g = structuredClone(this.guardada); this.j.p = g; if (g.fase === 'preparo') this.#entardece(true); else this.#dia(true); }
   /** O que é igual no começo do dia e ao repetir a noite. */
   #limpaNoite() { const P = this.j.p; P.gradeHp = this.gradeMax; this.fim = null; this.desmaio = 0; this.proxima = 0; this.ondaT = 5; this.certos = [...noiteDe(P.noite).certos]; this.plano[P.noite] ??= mistura(Object.keys(CARAVANAS).filter((k) => k !== 'cortejo')).slice(0, 2).concat('cortejo'); this.levantou = false; this.chefe = null; this.quebrada = 0; this.livroNoite = []; this.batidaT = 9; this.portaAbrigo = N.abrigo.porta; this.avisoAbrigo = -99; this.livroAberto = null; }
   #guarda() { this.guardada = structuredClone(this.j.p); this.salvaT = 0; this.#escreve(null, true); }
@@ -97,7 +98,7 @@ export class Vigilia {
     const j = this.j, P = j.p; this.#grade(dt); if ((this.salvaT -= dt) <= 0) this.salva();
     if (this.fim) { if (this.fim.t > 0 && (this.fim.t -= dt) <= 0) { P.fase = 'fim'; j.diz('fim', this.fim); } return; }
     if (this.desmaio > 0) { if ((this.desmaio -= dt) <= 0) j.ermo.acorda(); return; }
-    if (P.fase === 'dia') { if (j.cripta.dentro || j.guia.espera) return; P.resta -= dt; if (P.resta <= 0) this.#entardece(); return; }
+    if (P.fase === 'dia') { if (j.dentro || j.guia.espera) return; P.resta -= dt; if (P.resta <= 0) this.#entardece(); return; }
     if (P.fase === 'preparo') { P.resta -= dt; if (P.resta <= 0) { if (P.gradeAlvo && P.gradeHp > 0) { P.gradeAlvo = 0; j.diz('gradeCai', {}); } P.fase = 'noite'; P.t = 0; j.cena.paleta(ceuDe(P.noite)); P.densidade = noiteDe(P.noite).dens; j.diz('noite', { n: P.noite }); this.avisa(j.heroi.p.z > 70 ? `${noiteDe(P.noite).nome}. A porta ficou sem ti.` : noiteDe(P.noite).nome); } return; }
     if (P.fase !== 'noite') return;
     P.t += dt; P.resta = Math.max(0, N.duracaoNoite - P.t); const no = noiteDe(P.noite), gasto = (100 / N.fogo.dura) * (P.melhorias.has('oleo') ? 0.71 : 1) * (ceuDe(P.noite) === 1 ? N.fogo.chuva : 1);

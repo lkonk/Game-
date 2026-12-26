@@ -45,6 +45,8 @@ export const N = {
     ramudo: { h: 2.6, hp: 11, vel: 1.7, dano: 14, ritmo: 2.6, alcance: 2.5, aviso: 0.8, grade: 9, raio: 0.65, recuo: 0.25 },
     draco: { h: 1.3, hp: 6, vel: 4, dano: 11, ritmo: 2, alcance: 1.6, aviso: 0.5, grade: 3, raio: 0.6, recuo: 0.6, toque: 'fogo' },
     alferes: { h: 2, hp: 7, vel: 3, dano: 9, ritmo: 2.6, alcance: 2.4, aviso: 0.6, grade: 3, raio: 0.45, recuo: 0.8 },
+    examinador: { h: 2.75, hp: 40, vel: 3, dano: 11, ritmo: 2.2, alcance: 3, aviso: 0.6, grade: 8, raio: 0.6, recuo: 0, nome: 'O Examinador', poderes: ['cortes', 'sombra', 'estilhacos', 'orbes'] },
+    ausenda: { h: 3, hp: 84, vel: 2.5, dano: 13, ritmo: 2.4, alcance: 3.4, aviso: 0.8, grade: 9, raio: 0.7, recuo: 0, nome: 'Ausenda, a Mestra Afogada', poderes: ['sinos', 'estrelas', 'maos', 'orbes', 'sombra'] },
     serpe: { h: 3.4, hp: 78, vel: 2.9, dano: 14, ritmo: 2.4, alcance: 4.6, aviso: 0.75, grade: 20, raio: 1.5, recuo: 0, nome: 'Urrasca, a Serpe do Castelo', poderes: ['sopro', 'cauda', 'rasante', 'investe'], toque: 'fogo' },
     reflexo: { h: 1.85, hp: 46, vel: 4.6, dano: 13, ritmo: 1.3, alcance: 2.8, aviso: 0.42, grade: 5, raio: 0.45, recuo: 0, nome: 'O Teu Reflexo', poderes: ['cortes', 'espelha', 'sombra', 'investe'] },
     centuriao: { h: 2.75, hp: 58, vel: 2.8, dano: 14, ritmo: 2.2, alcance: 3.6, aviso: 0.65, grade: 12, raio: 0.7, recuo: 0, escudo: true, nome: 'O Centurião das Papoilas', poderes: ['salva', 'investe', 'invoca'], chama: 'lanceiro' },
@@ -130,8 +132,8 @@ export class Solidos {
   }
 }
 
-const TECLA = { KeyJ: 'golpe', KeyV: 'defender', KeyL: 'defender', KeyT: 'alvo', ControlLeft: 'defender', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyR: 'curar', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
-const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'saltar', 4: 'defender', 5: 'habil', 6: 'empurrar', 8: 'mapa', 9: 'pausa', 10: 'cavalo', 11: 'alvo', 12: 'curar', 13: 'mochila', 14: 'recusar', 15: 'chamar' };
+const TECLA = { KeyJ: 'golpe', KeyV: 'defender', KeyL: 'defender', KeyT: 'alvo', ControlLeft: 'defender', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyZ: 'feitico', KeyN: 'trocar', KeyR: 'curar', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
+const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'saltar', 4: 'defender', 5: 'habil', 6: 'empurrar', 8: 'mapa', 9: 'pausa', 10: 'cavalo', 11: 'alvo', 12: 'curar', 13: 'mochila', 14: 'feitico', 15: 'chamar' };
 /** Pedidos que também contam enquanto se mantém o botão carregado. */
 const MANTEM = new Set(['golpe', 'defender']);
 /** Quanto se tem de puxar o manípulo do ecrã para correr sem carregar no botão. */
