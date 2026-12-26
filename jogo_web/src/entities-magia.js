@@ -41,7 +41,7 @@ export class Tiros {
         if (r !== 'passou') fim = true;
       }
       if (fim) { this.#estoura(t); this.#tira(i); continue; }
-      t.m.position.set(t.x, t.y, t.z); if (t.malha === 'estilhaco' || t.tipo === 'estilhaco' || t.tipo === 'virote') t.m.lookAt(t.x + t.vx, t.y + t.vy, t.z + t.vz); if (t.tipo === 'lume') t.m.scale.setScalar(0.35 + t.t * 0.9);
+      t.m.position.set(t.x, t.y, t.z); if (t.malha === 'estilhaco' || t.tipo === 'corte' || t.tipo === 'estilhaco' || t.tipo === 'virote') t.m.lookAt(t.x + t.vx, t.y + t.vy, t.z + t.vz); if (t.tipo === 'lume') t.m.scale.setScalar(0.35 + t.t * 0.9);
     }
   }
   #estoura(t) {
