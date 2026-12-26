@@ -74,6 +74,7 @@ export const ENCOMENDAS = {
   terra: { de: 'deao', t: 'Terra limpa', d: 'Limpa 6 lugares.', conta: 'limpou', n: 6, ganha: { ervas: 3 }, xp: 110, item: { min: 2, s: null } },
 };
 /** Bestas com nome: a mais forte de cada lugar sem senhor. */
-export const VETERANOS = { cruz: 'O Enforcado Velho', moinho: 'O Moleiro Afogado', areal: 'O Pai de Areal', valas: 'O Coveiro', carvao: 'O Carvoeiro Negro', lancas: 'O Alferes', dentes: 'O Rei da Corda', nau: 'O Contramestre', ermida: 'O Ermitão de Quatro Patas' };
-/** Perigo de cada lugar, de 1 a 4. */
-export const PERIGO = { cruz: 1, moinho: 1, ermida: 1, valas: 1, areal: 2, carvao: 2, nau: 2, dentes: 3, lancas: 3, breu: 3, abadia: 3, torre: 4 };
+export const VETERANOS = { cruz: 'O Enforcado Velho', moinho: 'O Moleiro Afogado', areal: 'O Pai de Areal', valas: 'O Coveiro', carvao: 'O Carvoeiro Negro', lancas: 'O Alferes', dentes: 'O Rei da Corda', nau: 'O Contramestre', ermida: 'O Ermitão de Quatro Patas',
+  estalagem: 'O Estalajadeiro', farol: 'O Faroleiro', lumes: 'A Colhedora', mina: 'O Capataz', colosso: 'O Último Canteiro', corvos: 'O Dono dos Corvos', aldeia: 'O Regedor Afogado', gigante: 'O Roedor de Ossos', brasal: 'O Vidreiro' };
+/** Perigo de cada lugar, de 1 a 5. */
+export const PERIGO = { cruz: 1, moinho: 1, ermida: 1, valas: 1, areal: 2, carvao: 2, nau: 2, dentes: 3, lancas: 3, breu: 3, abadia: 3, torre: 4, estalagem: 2, farol: 2, lumes: 3, aldeia: 3, mina: 3, corvos: 4, colosso: 4, gigante: 4, brasal: 4, convento: 5, fornalha: 5, reis: 5 };

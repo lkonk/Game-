@@ -1,0 +1,57 @@
+// world-efeitos.js — o que voa e brilha: partículas com forma, rasto do gume, ondas de choque, avisos no chão, projéteis e fumo.
+import * as T from 'three';
+import { prende, sorte } from './core.js';
+import { RUIDO } from './world-oficina.js';
+
+/** `forma` das partículas: 0 bola macia, 1 faísca esticada na direção em que voa, 2 fumo, 3 pedaço sólido. */
+export class Efeitos {
+  constructor(cena) { this.cena = cena; this.#particulas(); this.#rasto(); this.#ondas(); this.#projeteis(); }
+  #particulas() {
+    const n = (this.n = 900), g = (this.g = new T.BufferGeometry()); this.P = new Float32Array(n * 3); this.V = new Float32Array(n * 3); this.C = new Float32Array(n * 4); this.L = new Float32Array(n * 4); this.G = new Float32Array(n * 2); this.i = 0; for (const [k, a, t] of [['position', this.P, 3], ['vel', this.V, 3], ['c', this.C, 4], ['l', this.L, 4]]) g.setAttribute(k, new T.BufferAttribute(a, t).setUsage(T.DynamicDrawUsage));
+    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: this.cena.uf, transparent: true, depthWrite: false, vertexShader: `attribute vec4 c,l;attribute vec3 vel;varying vec4 v;varying vec3 f;uniform float esc;
+      void main(){v=c;float q=clamp(l.x/max(l.y,.001),0.,1.);v.a*=l.w>1.5&&l.w<2.5?min(1.,q*1.6)*min(1.,(1.-q)*5.):clamp(q*2.,0.,1.);vec4 p=modelViewMatrix*vec4(position,1.);vec3 w=(viewMatrix*vec4(vel,0.)).xyz;f=vec3(l.w,w.xy+vec2(0.,1e-4));float s=l.z*(l.w>1.5&&l.w<2.5?1.+(1.-q)*2.2:1.)*(l.w>.5&&l.w<1.5?1.+min(length(w.xy)*.28,3.):1.);gl_PointSize=l.x>0.?s*esc/max(.4,-p.z):0.;gl_Position=projectionMatrix*p;}`,
+      fragmentShader: `varying vec4 v;varying vec3 f;uniform float t;${RUIDO}
+      void main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float a;vec3 c=v.rgb;if(f.x<.5)a=smoothstep(1.,.35,length(p));else if(f.x<1.5){vec2 d=normalize(f.yz);float u=dot(p,d),w=dot(p,vec2(-d.y,d.x)),q=1.+min(length(f.yz)*.28,3.);a=smoothstep(1.,.2,abs(u))*smoothstep(1.,.25,abs(w)*q*1.5);c*=1.+a;}else if(f.x<2.5){float n=rd(p*2.2+v.rg*9.+t*.4);a=smoothstep(1.,.1,length(p)+(n-.5)*.7)*(.55+.5*n);}else a=step(max(abs(p.x),abs(p.y)),.72);
+      a*=v.a;if(a<.02)discard;gl_FragColor=vec4(c,a);
+      #include <colorspace_fragment>
+      }` })); m.frustumCulled = false; m.renderOrder = 9; this.cena.s.add(m);
+  }
+  /** Solta `n` partículas. cor em rgb linear (acima de 1 brilha); `sobe` positivo contraria a gravidade; `rumo` [x,z] empurra o molho para um lado. */
+  solta(x, y, z, n, c, { f = 3, tam = 0.12, vida = 0.6, sobe = 1, g = 8, a = 1, forma = 0, trava = 0, rumo = null, luz = 1 } = {}) {
+    for (let k = 0; k < n; k++) { const i = (this.i = (this.i + 1) % this.n), q = sorte(0, 6.28), v = f * sorte(0.25, 1); this.P.set([x, y, z], i * 3); this.V.set([Math.cos(q) * v + (rumo ? rumo[0] * v * 1.6 : 0), sobe * f * sorte(0.2, 1), Math.sin(q) * v + (rumo ? rumo[1] * v * 1.6 : 0)], i * 3); this.C.set([c[0] * luz, c[1] * luz, c[2] * luz, a], i * 4); const d = vida * sorte(0.6, 1.3); this.L.set([d, d, tam * sorte(0.6, 1.4), forma], i * 4); this.G.set([g, trava], i * 2); }
+  }
+
+  /** Fita entre a guarda e a ponta da arma: as últimas posições reais, a apagarem-se. */
+  #rasto() {
+    const n = (this.nr = 18), g = (this.rg = new T.BufferGeometry()), idx = []; this.rp = new Float32Array(n * 6); this.ra = new Float32Array(n * 2); for (let i = 0; i < n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); const e = new Float32Array(n * 2); for (let i = 0; i < n; i++) e[i * 2 + 1] = 1; g.setAttribute('position', new T.BufferAttribute(this.rp, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('a', new T.BufferAttribute(this.ra, 1).setUsage(T.DynamicDrawUsage)); g.setAttribute('e', new T.BufferAttribute(e, 1)); g.setIndex(idx); this.rc = { value: new T.Color(1, 0.9, 0.7) };
+    this.fita = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { cor: this.rc }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: 'attribute float a,e;varying vec2 v;void main(){v=vec2(a,e);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform vec3 cor;void main(){float k=v.x*v.x*(smoothstep(0.,.9,v.y)*.55+smoothstep(.82,1.,v.y)*1.1);gl_FragColor=vec4(cor*k,1.);\n#include <colorspace_fragment>\n}' })); this.fita.frustumCulled = false; this.fita.renderOrder = 8; this.fita.visible = false; this.cena.s.add(this.fita); this.hist = [];
+  }
+  /** `b` e `p` são a base e a ponta da arma no mundo; `viva` diz se o golpe está a cortar. */
+  corta(dt, b, p, viva, cor = null) {
+    if (cor) this.rc.value.setRGB(...cor); for (const h of this.hist) h.t -= dt; while (this.hist.length && (this.hist.at(-1).t <= 0 || this.hist.length >= this.nr)) this.hist.pop(); if (viva) this.hist.unshift({ b: b.clone(), p: p.clone(), t: 0.16 }); const n = this.hist.length; this.fita.visible = n > 1; if (n < 2) return;
+    for (let i = 0; i < this.nr; i++) { const h = this.hist[Math.min(i, n - 1)]; this.rp.set([h.b.x, h.b.y, h.b.z, h.p.x, h.p.y, h.p.z], i * 6); this.ra[i * 2] = this.ra[i * 2 + 1] = i < n ? prende(h.t / 0.16, 0, 1) * (1 - i / n) : 0; } this.rg.attributes.position.needsUpdate = this.rg.attributes.a.needsUpdate = true;
+  }
+
+  #ondas() {
+    const g = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), f = `varying vec2 v;uniform vec4 cor;uniform float k,tipo,t;${RUIDO}
+      void main(){vec2 p=v*2.-1.;float r=length(p);if(r>1.)discard;float a=atan(p.y,p.x),n=rd(vec2(a*3.,r*5.-t*2.));float o;if(tipo<.5){float w=k;o=smoothstep(.16,.0,abs(r-w))*(1.-k)*(.6+.8*n)+smoothstep(w,0.,r)*(1.-k)*.12;}
+      else{o=smoothstep(.05,.0,abs(r-.96))*.9+step(r,k*.96)*(.2+.25*n)+smoothstep(.04,.0,abs(r-k*.96))*.8;o*=.75+.25*sin(t*18.);}if(o<.01)discard;gl_FragColor=vec4(cor.rgb*o,1.);
+      #include <colorspace_fragment>
+      }`; this.discos = Array.from({ length: 14 }, () => { const u = { cor: { value: new T.Vector4() }, k: { value: 0 }, tipo: { value: 0 }, t: this.cena.u.t }, m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: f })); m.visible = false; m.renderOrder = 7; this.cena.s.add(m); return { m, u, t: 0, d: 1 }; });
+  }
+  #disco(p, r, dur, cor, tipo) { const d = this.discos.find((q) => q.t <= 0) ?? this.discos[0]; d.t = d.d = dur; d.tipo = tipo; d.u.tipo.value = tipo; d.u.cor.value.set(...cor, 1); d.u.k.value = 0; d.m.scale.setScalar(r); d.m.position.set(p.x, (p.y ?? 0) + 0.09, p.z); d.m.visible = true; return d; }
+  /** Anel que se abre no chão. */
+  onda(p, r, cor = [2, 1.3, 0.6], dur = 0.5) { return this.#disco(p, r, dur, cor, 0); }
+  /** Círculo que se enche: é ali que vai cair o golpe. */
+  avisa(p, r, dur, cor = [1.6, 0.35, 0.12]) { return this.#disco(p, r, dur, cor, 1); }
+
+  /** Projéteis das bestas e runas: só o aspeto; quem os move é entities-feras.js. */
+  #projeteis() { const b = new T.SphereGeometry(1, 10, 8), h = new T.CylinderGeometry(0.02, 0.02, 0.9, 5).rotateX(Math.PI / 2), c = new T.ConeGeometry(0.09, 0.7, 5).rotateX(Math.PI / 2); this.tiros = { orbe: [b, 0.17], fogo: [b, 0.2], virote: [h, 1], estilhaco: [c, 1] }; this.livres = []; }
+  tiro(tipo, cor) { const [g, e] = this.tiros[tipo], m = this.livres.pop() ?? new T.Mesh(g, new T.MeshBasicMaterial({ fog: false })); m.geometry = g; m.scale.setScalar(e); m.material.color.setRGB(...cor); m.visible = true; if (!m.parent) this.cena.s.add(m); return m; }
+  poupa(m) { m.visible = false; this.livres.push(m); }
+
+  passo(dt) {
+    const { P, V, L, G } = this; for (let i = 0; i < this.n; i++) if (L[i * 4] > 0) { const j = i * 3; L[i * 4] -= dt; V[j + 1] -= G[i * 2] * dt; const f = G[i * 2 + 1] ? Math.exp(-G[i * 2 + 1] * dt) : 1; for (let c = 0; c < 3; c++) { V[j + c] *= f; P[j + c] += V[j + c] * dt; } } for (const k of ['position', 'vel', 'c', 'l']) this.g.attributes[k].needsUpdate = true;
+    for (const d of this.discos) if (d.t > 0) { d.t -= dt; const q = 1 - Math.max(0, d.t) / d.d; d.u.k.value = d.tipo ? q : 1 - (1 - q) ** 2.4; if (d.t <= 0) d.m.visible = false; }
+  }
+}

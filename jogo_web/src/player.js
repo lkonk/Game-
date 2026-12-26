@@ -126,7 +126,7 @@ export class Sentinela {
     this.#luzes(0);
   }
   #luzes(alto) {
-    const p = this.p; this.luz.position.set(p.x + Math.sin(this.rumo) * 0.7, p.y + 1.8 + alto, p.z + Math.cos(this.rumo) * 0.7); this.luz.intensity = this.a.luz ? 12 + this.a.luz * 1.8 : 7; this.luz.distance = this.a.luz ? 6.5 + this.a.luz : 8;
+    const p = this.p; this.luz.position.set(p.x + Math.sin(this.rumo) * 0.7, p.y + 2.3 + alto, p.z + Math.cos(this.rumo) * 0.7); this.luz.intensity = (this.a.luz ? 12 + this.a.luz * 1.8 : 7) * (0.12 + 0.88 * this.jogo.cena.escuro); this.luz.distance = this.a.luz ? 6.5 + this.a.luz : 8;
     const r = this.rasto, roda = this.acao === 'habil' && this.quem === 'brites', a = roda ? 1 : this.acao?.startsWith('golpe') && this.serie < 2 ? prende((this.k - 0.3) / 0.25, 0, 1) : 0; r.material.opacity = a > 0 && this.k < 0.85 ? 0.3 * Math.sin(a * Math.PI * 0.5) * (1 - prende((this.k - 0.55) / 0.3, 0, 1)) : 0; r.visible = r.material.opacity > 0.01; r.position.set(p.x, p.y + 1.15 + alto, p.z); r.scale.setScalar((this.a.alcance / 2.9) * (roda ? 1.3 : 1)); r.rotation.set(roda ? 0 : 0.08, this.rumo + this.giro - Math.PI / 2 - 1.25, 0);
   }
 }

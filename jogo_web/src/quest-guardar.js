@@ -34,7 +34,7 @@ export class Cofre {
   }
 }
 /** Junta a uma partida guardada os campos que uma build mais nova passou a ter. */
-function completa(p, quem) { p.ermo = { ...ermoNovo(), ...p.ermo }; const n = rpgNovo(quem), r = { ...n, ...p.rpg }; r.eq = { ...n.eq, ...r.eq }; for (const k in r.eq) if (r.eq[k] && !TIPOS[r.eq[k].t]) r.eq[k] = n.eq[k] ?? null; r.saco = r.saco.filter((i) => TIPOS[i?.t]); p.rpg = r; return p; }
+function completa(p, quem) { if (p.ermo && p.ermo.grelha !== 32) { const c = {}; for (const k in p.ermo.celas ?? {}) c[((k / 20) | 0) * 32 + (k % 20) + 6] = 1; p.ermo.celas = c; p.ermo.grelha = 32; } p.ermo = { ...ermoNovo(), ...p.ermo }; const n = rpgNovo(quem), r = { ...n, ...p.rpg }; r.eq = { ...n.eq, ...r.eq }; for (const k in r.eq) if (r.eq[k] && !TIPOS[r.eq[k].t]) r.eq[k] = n.eq[k] ?? null; r.saco = r.saco.filter((i) => TIPOS[i?.t]); p.rpg = r; return p; }
 
 const FASES = ['dia', 'preparo', 'noite', 'livro'], so = (o, l) => Object.fromEntries(l.map((k) => [k, o[k]]));
 const VIGIA = ['proxima', 'ondaT', 'certos', 'quebrada', 'livroNoite', 'batidaT', 'portaAbrigo', 'avisoAbrigo', 'livroAberto'], HEROI = ['rumo', 'hp', 'folego', 'bolsa', 'habT', 'sela'], CARAVANA = ['fase', 'espera', 'visto', 'trevas'];
