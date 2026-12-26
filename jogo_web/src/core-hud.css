@@ -79,7 +79,7 @@
 /* Ecrã a fechar: ainda se vê, já não recebe toques. */
 .pg.sai{display:flex!important;pointer-events:none!important;z-index:4}#mochila.sai,#carta.sai{display:none!important}
 #dbg{position:fixed;left:calc(8px + var(--L));top:calc(92px + var(--T));margin:0;padding:6px 10px;font:500 9.5px/1.35 ui-monospace,Menlo,monospace;color:#d6f0e2;background:#080a0ad0;border-left:2px solid #c79a4a;white-space:pre;pointer-events:none;z-index:6}
-#rc{font:500 14px/1.2 "Fira Sans Condensed",sans-serif;color:#d9a441;margin:0}
+#rc{font:500 14px/1.2 "Fira Sans Condensed",sans-serif;color:#ffe0a0;text-shadow:0 0 6px #000,0 1px 3px #000;margin:0}
 body:has(.pg:not([hidden])) #dbg{display:none}
 /* O aviso não se escreve por cima do guia do primeiro dia. */
 @media(orientation:landscape){#hud:has(#gu:not([hidden])) #av{top:112px!important}}
