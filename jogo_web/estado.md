@@ -64,6 +64,13 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 - **Recarregar sozinho:** a causa provável é o iPhone fechar a página por memória; não foi possível confirmar num iPhone real. Se a placa gráfica se perder, o jogo salva e reabre.
 - **Bestas dentro da pedra:** a carpideira fugia para trás da parede e a sala nunca ficava limpa. Os saltos exigem agora caminho livre e `Cripta.segura` impede qualquer besta de sair do chão. O vulto leva sempre algum dano.
 
+## Estilo e correções (26/12, 03:28 e 03:35)
+- **Imagem:** sem contorno preto, sem hachura e sem luz em degraus. Nitidez na lente, contraste que guarda a cor, exposição limitada e fogos menos fortes. Pedra, terra e madeira com relevo no sombreado.
+- **Mundo:** copas com folhas e agulhas recortadas, retratos planos ao longe, montanhas com luz lateral. A névoa só começa muito longe.
+- **Acolhidos:** aquecem-se, andam pelas ruas entre nove sítios, trabalham, conversam e dão um presente pequeno por dia. À noite recolhem-se ao albergue.
+- **Ecrã:** o livro da manhã tem sempre uma escolha para continuar; HUD ao alto e deitado.
+- **Testado (Chromium sem GPU, zero erros):** cinco dias com a masmorra, duas noites, partidas das builds 3 a 5, seis acontecimentos da estrada, bestas presas à masmorra, quatro tamanhos de ecrã, 240 s de vida dos acolhidos. Pico de memória no teste de viagem: 582 MB.
+
 ## Guardar e qualidade
 - **Salvamento automático:** a cada 5 segundos, logo a seguir a ganhos importantes, ao pausar e quando a página se esconde ou fecha. "Continuar" volta ao mesmo instante: sítio, vida, relógio, fogos, bestas com a vida que tinham, caravana, itens no chão, cavalo e livro da manhã.
 - Cair de noite não se salva por cima: volta-se ao começo dessa noite. Ganhar apaga a partida. Começar de novo pede um segundo toque.
@@ -117,6 +124,7 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | `src/entities-bestas.js`, `src/entities-magia.js` | bestas e IA; projéteis, poderes e estados |
 | `src/entities-especies.js`, `src/entities-zonas.js` | a manha de cada espécie; zonas no chão |
 | `src/entities-escultor.js`, `src/entities-corpo.js`, `src/entities-feras.js` | malhas de corpos, cabelos e feras |
+| `src/entities-acolhidos.js` | vida de quem foi acolhido: tarefas, conversa, recolher à noite |
 | `src/entities-tropa.js` | soldados, catapultas e aliados da noite |
 | `src/player-oficio.js` | mecânica própria de cada Sentinela e arma |
 | `src/entities-armas.js` | modelos de armas, armaduras, elmos e amuletos |

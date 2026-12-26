@@ -7,14 +7,14 @@ const passe = (uniforms, fragmentShader, defines = {}) => new T.ShaderMaterial({
 const V = (value) => ({ value });
 /** Cor de cada região: sombras, luzes, saturação e contraste. */
 const REVELA = {
-  portagem: [0xeceeff, 0xfff4e2, 1.08, 1.03], ermo: [0xe2ebff, 0xfff4e0, 1.16, 1.03], paul: [0xdff2ea, 0xfbf4dc, 0.92, 1.05], breu: [0xd8ecec, 0xf2f6dc, 0.86, 1.1], lancas: [0xf4e6e4, 0xffe6cc, 0.92, 1.1], cinza: [0xe6ecfa, 0xfff4e6, 0.88, 1.06], serra: [0xe6eefc, 0xfff6ea, 0.95, 1.07],
-  neve: [0xd6e6ff, 0xf6faff, 0.86, 1.06], brasa: [0xffe2dc, 0xffdcb4, 1.05, 1.14], lumes: [0xd4e2ff, 0xf2ecff, 1.16, 1.08], reis: [0xeee8f6, 0xfff0cc, 0.84, 1.08], lagoa: [0xd6eaee, 0xf0f6ea, 0.86, 1.08], costa: [0xdfeefc, 0xfff6e2, 1.02, 1.05], cripta: [0xe0e8ff, 0xffe8c8, 0.95, 1.14],
-  roxo: [0xe0d4ff, 0xffeedd, 1.2, 1.08], papoila: [0xdce8ff, 0xfff6e0, 1.26, 1.06], azul: [0xcfe0ff, 0xeef8ff, 1.22, 1.08], lua: [0xd0e0ff, 0xf6fbff, 1.24, 1.08], outono: [0xf0e4f4, 0xfff0d0, 1.22, 1.06],
+  portagem: [0xeceeff, 0xfff4e2, 1.01, 1.03], ermo: [0xe2ebff, 0xfff4e0, 1.02, 1.03], paul: [0xdff2ea, 0xfbf4dc, 0.87, 1.05], breu: [0xd2f0f2, 0xeef6dc, 0.81, 1.1], lancas: [0xf4e6e4, 0xffe6cc, 0.87, 1.1], cinza: [0xe6ecfa, 0xfff4e6, 0.83, 1.06], serra: [0xe6eefc, 0xfff6ea, 0.89, 1.07],
+  neve: [0xd6e6ff, 0xf6faff, 0.81, 1.06], brasa: [0xffe2dc, 0xffdcb4, 0.99, 1.14], lumes: [0xd4e2ff, 0xf2ecff, 1.02, 1.08], reis: [0xeee8f6, 0xfff0cc, 0.79, 1.08], lagoa: [0xd6eaee, 0xf0f6ea, 0.81, 1.08], costa: [0xdfeefc, 0xfff6e2, 0.96, 1.05], cripta: [0xe0e8ff, 0xffe8c8, 0.89, 1.14],
+  roxo: [0xe0d4ff, 0xffeedd, 1.02, 1.08], papoila: [0xdce8ff, 0xfff6e0, 1.02, 1.06], azul: [0xcfe0ff, 0xeef8ff, 1.02, 1.08], lua: [0xd0e0ff, 0xf6fbff, 1.02, 1.08], outono: [0xf0e4f4, 0xfff0d0, 1.02, 1.06],
 };
 
 export class Lente {
   constructor(r, cena, cam) {
-    this.r = r; this.cena = cena; this.cam = cam; this.nivel = 2; this.ferida = 0; this.pasmo = 0; this.cinza = 0; this.ok = !!r.extensions.get('EXT_color_buffer_float') || !!r.extensions.get('EXT_color_buffer_half_float'); this.amostras = 4; this.tela = new T.Mesh(new T.PlaneGeometry(2, 2)); this.tela.frustumCulled = false; this.c2 = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.s2 = new T.Scene(); this.s2.add(this.tela); this.vez = 0; this.w = this.h = 4; this.novo = true;
+    this.r = r; this.cena = cena; this.cam = cam; cena.terra.retratos.tira(r); this.nivel = 2; this.ferida = 0; this.pasmo = 0; this.cinza = 0; this.ok = !!r.extensions.get('EXT_color_buffer_float') || !!r.extensions.get('EXT_color_buffer_half_float'); this.amostras = 4; this.tela = new T.Mesh(new T.PlaneGeometry(2, 2)); this.tela.frustumCulled = false; this.c2 = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.s2 = new T.Scene(); this.s2.add(this.tela); this.vez = 0; this.w = this.h = 4; this.novo = true;
     this.cor = { s: new T.Color(1, 1, 1), l: new T.Color(1, 1, 1), sat: 1, con: 1.05 }; this.tmp = new T.Color(); this.solE = new T.Vector3(); this.VP = new T.Matrix4();
     this.mAO = passe({ z: V(null), Pi: V(new T.Matrix4()), P: V(new T.Matrix4()), px: V(new T.Vector2()), t: V(0) }, `uniform highp sampler2D z;uniform mat4 Pi,P;uniform vec2 px;uniform float t;
       vec3 pos(vec2 u){vec4 q=Pi*vec4(u*2.-1.,texture2D(z,u).r*2.-1.,1.);return q.xyz/q.w;}
@@ -29,22 +29,15 @@ export class Lente {
     this.mRaios = passe({ a: V(null), z: V(null), s: V(new T.Vector2()), k: V(0) }, `uniform sampler2D a;uniform highp sampler2D z;uniform vec2 s;uniform float k;
       void main(){vec2 d=(s-v)*.86/20.,u=v+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec3 c=vec3(0.);float w=1.;for(int i=0;i<20;i++){vec2 q=clamp(u,0.,1.);c+=min(texture2D(a,q).rgb,vec3(3.))*step(.9999,texture2D(z,q).r)*w*smoothstep(.75,.05,distance(q,s));w*=.93;u+=d;}gl_FragColor=vec4(c*k/12.,1.);}`);
     this.mOlho = passe({ a: V(null), b: V(null), k: V(0.05) }, `uniform sampler2D a,b;uniform float k;void main(){float l=0.;for(int i=0;i<5;i++)for(int j=0;j<5;j++){vec3 c=texture2D(a,(vec2(float(i),float(j))+.5)/5.).rgb;l+=log(.02+dot(min(c,vec3(4.)),vec3(.25,.65,.1)));}l=l/25.;float o=texture2D(b,vec2(.5)).r;gl_FragColor=vec4(mix(o,l,k),0.,0.,1.);}`);
-    this.u = { a: V(null), ao: V(null), cl: V(null), ra: V(null), ol: V(null), px: V(new T.Vector2()), pa: V(new T.Vector2()), t: V(0), ex: V(1.2), som: V(this.cor.s), luz: V(this.cor.l), sc: V(new T.Vector2(1, 1.05)), fe: V(0), tem: V(new T.Vector3()), z: V(null), IV: V(new T.Matrix4()), olho: V(new T.Vector3()), tinta: V(1) };
-    this.mFim = passe(this.u, `uniform sampler2D a,ao,cl,ra,ol;uniform vec2 px,pa,sc;uniform float t,ex,fe,tinta;uniform vec3 som,luz,tem,olho;uniform highp sampler2D z;uniform mat4 IV;
-      float li(vec2 u){float d=texture2D(z,u).r;return .12*900./(900.-d*(900.-.12));}
-      float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
+    this.u = { a: V(null), ao: V(null), cl: V(null), ra: V(null), ol: V(null), px: V(new T.Vector2()), pa: V(new T.Vector2()), t: V(0), ex: V(1.2), som: V(this.cor.s), luz: V(this.cor.l), sc: V(new T.Vector2(1, 1.05)), fe: V(0), tem: V(new T.Vector3()), z: V(null), IV: V(new T.Matrix4()), olho: V(new T.Vector3()) };
+    this.mFim = passe(this.u, `uniform sampler2D a,ao,cl,ra,ol;uniform vec2 px,pa,sc;uniform float t,ex,fe;uniform vec3 som,luz,tem,olho;uniform highp sampler2D z;uniform mat4 IV;
       vec3 aces(vec3 c){c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c;vec3 q=c*(c+.0245786)-.000090537,b=c*(.983729*c+.432951)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(q/b),0.,1.);}
-      void main(){vec2 d=v-.5;float r=dot(d,d);vec3 c;if(fe>.01){vec2 o=d*fe*.02;c=vec3(texture2D(a,v+o).r,texture2D(a,v).g,texture2D(a,v-o).b);}else c=texture2D(a,v).rgb;
+      void main(){vec2 d=v-.5;float r=dot(d,d);vec3 c;if(fe>.01){vec2 o=d*fe*.02;c=vec3(texture2D(a,v+o).r,texture2D(a,v).g,texture2D(a,v-o).b);}else {c=texture2D(a,v).rgb;vec3 vz=(texture2D(a,v+vec2(px.x,0.)).rgb+texture2D(a,v-vec2(px.x,0.)).rgb+texture2D(a,v+vec2(0.,px.y)).rgb+texture2D(a,v-vec2(0.,px.y)).rgb)*.25;float lz=dot(vz,vec3(.33))+.05;c=max(vec3(0.),c+clamp((c-vz)/lz,-.35,.35)*.5*lz);}
       if(tem.x>.5){float q=0.;q+=texture2D(ao,v+pa*vec2(-1.,-1.)).r+texture2D(ao,v+pa*vec2(1.,-1.)).r+texture2D(ao,v+pa*vec2(-1.,1.)).r+texture2D(ao,v+pa*vec2(1.,1.)).r;q*=.25;float l=max(c.r,max(c.g,c.b));c*=mix(q,1.,smoothstep(.7,2.,l));}
-      c+=texture2D(cl,v).rgb*.55;if(tem.y>.5)c+=texture2D(ra,v).rgb;c*=ex;if(tem.z>.5)c*=clamp(exp(-(texture2D(ol,vec2(.5)).r+1.75)*.34),.78,1.5);
-      c=aces(c/.6);float l=dot(c,vec3(.22,.7,.08));c*=mix(som,luz,smoothstep(.05,.7,l));l=dot(c,vec3(.22,.7,.08));c=mix(vec3(l),c,sc.x);c=max(vec3(0.),(c-.18)*sc.y+.18);c+=c*(1.-smoothstep(0.,.16,l))*.9+vec3(.0035,.004,.007)*tinta;if(tinta>.01){float D=li(v);if(D<620.){float g=1.+.9*rn(gl_FragCoord.xy*.045);vec2 e=px*g;float a1=li(v+vec2(e.x,0.)),a2=li(v-vec2(e.x,0.)),b1=li(v+vec2(0.,e.y)),b2=li(v-vec2(0.,e.y));float s=max(abs(1./a1+1./a2-2./D),abs(1./b1+1./b2-2./D))*D;
-        float tr=smoothstep(.035,.16,s)*(1.-smoothstep(90.,420.,D)*.75)*smoothstep(.35,1.4,D);
-        vec4 w=IV*vec4(v*2.-1.,texture2D(z,v).r*2.-1.,1.);vec3 W=w.xyz/w.w;float o=floor(log2(max(D,1.))),fr=fract(log2(max(D,1.)));float f1=26./exp2(o),co=W.x+W.y*1.35+W.z*.72+.05*rn(W.xz*3.);float ha=mix(smoothstep(.22,.06,abs(fract(co*f1)-.5)),smoothstep(.22,.06,abs(fract(co*f1*.5)-.5)),fr);
-        float esc=smoothstep(.13,.02,l)*(1.-smoothstep(60.,170.,D));c*=1.-ha*esc*.34*tinta;c=mix(c,vec3(.012,.011,.02),tr*.82*tinta);}
-        c*=1.+tinta*.09*(rn(gl_FragCoord.xy*.55)*.6+rn(gl_FragCoord.xy*.13)*.4-.5);}
+      c+=texture2D(cl,v).rgb*.4;if(tem.y>.5)c+=texture2D(ra,v).rgb;c*=ex;if(tem.z>.5)c*=clamp(exp(-(texture2D(ol,vec2(.5)).r+1.75)*.4),.74,2.3);
+      c=aces(c/.6);float l=dot(c,vec3(.22,.7,.08));c*=mix(som,luz,smoothstep(.03,.6,l));l=dot(c,vec3(.22,.7,.08));c=mix(vec3(l),c,sc.x);c*=max(.35,((l-.14)*sc.y+.14)/max(l,1e-3));c+=c*(1.-smoothstep(0.,.13,l))*.55+vec3(.0022,.0028,.005);
       c*=1.-r*(.75+fe*.8);
-      c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(sin(dot(gl_FragCoord.xy+t*61.7,vec2(12.9898,78.233)))*43758.5453)-.5)*.022;gl_FragColor=vec4(c,1.);}`);
+      c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(sin(dot(gl_FragCoord.xy+t*61.7,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;gl_FragColor=vec4(c,1.);}`);
   }
   #alvo(w, h, o = {}) { return new T.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T.HalfFloatType, depthBuffer: false, ...o }); }
   /** Larga e volta a criar as telas intermédias. */

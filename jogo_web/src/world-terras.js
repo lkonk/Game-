@@ -1,7 +1,7 @@
 // world-terras.js — as terras de lá das serras: castelos, a torre-arco, a casa do mago, o Carvalho-Rei; os portais das gargantas e os véus que fecham cada terra.
 import * as T from 'three';
 import { LUGAR, PASSOS, FECHAVEIS, ZONA, MAPA, muralha, alt, semente } from './core-mapa.js';
-import { macio, molda, materia, cose, RUIDO, TEMPO } from './world-oficina.js';
+import { macio, molda, materia, coseFolhas, sombraFolhas, RUIDO, TEMPO } from './world-oficina.js';
 import { copa } from './world-terra.js';
 import { estatua } from './world-lugares.js';
 
@@ -131,7 +131,7 @@ export class Veus {
 
 /** Levanta as terras novas. */
 export function ergueTerras(cena) {
-  const C = cena.cidade, MT = materia({ vento: 0.0006, side: T.DoubleSide }); /** Árvore grande de um lugar: `faz(fim)` dá as peças, cheias de perto e poucas ao longe. */ C.arvore = (faz, x, y, z) => { if (!C.mudo) return; for (const fim of [false, true]) { const m = new T.Mesh(cose(faz(fim)), MT); m.position.set(x, y, z); m.updateMatrix(); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; cena.s.add(m); C.dono.dela.push(m); } }; C.gira = (x, y, z, f, v) => C.obra(f, x, z, 12, 700, { pos: [x, y, z], gira: v });
+  const C = cena.cidade, MT = materia({ vento: 0.0006, folhas: true, side: T.DoubleSide }), DP = sombraFolhas(); /** Árvore grande de um lugar: `faz(fim)` dá as peças, cheias de perto e poucas ao longe. */ C.arvore = (faz, x, y, z) => { if (!C.mudo) return; for (const fim of [false, true]) { const m = new T.Mesh(coseFolhas(faz(fim)), MT); m.customDepthMaterial = DP; m.position.set(x, y, z); m.updateMatrix(); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; cena.s.add(m); C.dono.dela.push(m); } }; C.gira = (x, y, z, f, v) => C.obra(f, x, z, 12, 700, { pos: [x, y, z], gira: v });
   for (const [id, f] of Object.entries(PLANTAS)) { const l = LUGAR[id]; if (l) C.obra((o) => f.call(PLANTAS, C, o, l.x, l.z, l.y), l.x, l.z, l.r, { castelo: 900, arco: 1000, estrela: 900, carvalho: 900, escada: 700, velas: 700, corrente: 700, nome: 600 }[id] ?? 460); } portais(C); cena.veus = new Veus(cena);
 }
 export const catapulta = PLANTAS.catapulta;

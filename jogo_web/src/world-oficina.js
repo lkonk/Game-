@@ -3,8 +3,6 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const cor = new T.Color();
-/** Luz em degraus macios, como tinta: vale para todos os materiais do jogo. */
-T.ShaderChunk.lights_lambert_pars_fragment = 'float degrau = .7;\n' + T.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); { float q3 = dotNL * 3., f3 = fract( q3 ); dotNL = mix( dotNL, ( floor( q3 ) + smoothstep( .3, .7, f3 ) ) / 3., degrau ); }');
 /** Pinta uma geometria com uma cor por vértice e devolve-a pronta a fundir. */
 export function pinta(g, c, jeito = 0) {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -37,34 +35,69 @@ export const CONTRALUZ = { value: new T.Color(0, 0, 0) };
 export const AR = { arS: { value: new T.Vector3(0, 0.3, 1) }, arL: { value: new T.Color(0, 0, 0) }, arN: { value: new T.Vector4(0, 0.16, 0, 0) }, molha: { value: 0 }, ini: { value: 0 }, nuv: { value: new T.Vector3(0, 0, 0) }, ceuC: { value: new T.Color(0.3, 0.3, 0.3) } };
 export const AR_GLSL = `uniform vec3 arS,arL,nuv,ceuC;uniform vec4 arN;uniform float molha,ini;
 vec4 arNevoa(vec3 v,float dens,vec3 cor){float D=length(v),L=max(0.,D-ini);vec3 w=normalize((vec4(v,0.)*viewMatrix).xyz);float f=dens*L,dy=w.y*D*arN.y,q=arN.z*exp(-clamp(cameraPosition.y-arN.x,-3.,60.)*arN.y)*(abs(dy)>.002?(1.-exp(-dy))/dy:1.)*L;
-f=1.-exp(-f*f-clamp(q,0.,9.));float s=max(dot(w,arS),0.);return vec4(cor+arL*(pow(s,5.)*.5+pow(s,40.)*.7)*arN.w,f);}`;
+f=(1.-exp(-f*f-clamp(q,0.,9.)))*(ini>1.?.8:1.);float s=max(dot(w,arS),0.);return vec4(cor+arL*(pow(s,5.)*.5+pow(s,40.)*.7)*arN.w,f);}`;
 /** Liga um material ao ar: troca a névoa simples do three por uma que se deita no chão e se acende contra o sol. */
-export function comAr(s) { Object.assign(s.uniforms, AR); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${AR_GLSL}`).replace('#include <fog_fragment>', `#ifdef USE_FOG
+/** Relevo fino: inclina a normal pela altura `h` do próprio padrão. É o que dá aresta à pedra e à casca sem mais triângulos. */
+const RELEVO = `vec3 relevo(vec3 p,vec3 n,float h,float k){vec3 sx=dFdx(p),sy=dFdy(p),a=cross(sy,n),b=cross(n,sx);float d=dot(sx,a)*(gl_FrontFacing?1.:-1.);vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b);return normalize(abs(d)*n-clamp(k*g,vec3(-1.6*abs(d)),vec3(1.6*abs(d))));}
+float altF=0.,altK=0.,brilhaF=0.;`;
+/** Brilho seco da pedra e do metal sob a luz principal, mais forte com o chão molhado. */
+const LUME = `
+      #if NUM_DIR_LIGHTS > 0
+      if(brilhaF>.001){vec3 hv=normalize(directionalLights[0].direction+normalize(vViewPosition));outgoingLight+=directLight.color*pow(max(dot(normal,hv),0.),26.)*brilhaF*(1.+2.5*molha);}
+      #endif
+      #include <opaque_fragment>`;
+export function comAr(s) { Object.assign(s.uniforms, AR); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${AR_GLSL}\n${RELEVO}`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(altK>0.)normal=relevo(-vViewPosition,normal,altF,altK);').replace('#include <opaque_fragment>', LUME).replace('#include <fog_fragment>', `#ifdef USE_FOG
   { vec4 nv=arNevoa(-vViewPosition,fogDensity,fogColor);gl_FragColor.rgb=mix(gl_FragColor.rgb,nv.rgb,nv.a); }
   #endif`); }
+/** Folha de ramos: à esquerda um molho de folhas, à direita um ramo de agulhas. R é o tom, G o recorte. */
+const RAMOS = { value: (() => {
+  const n = 256, c = document.createElement('canvas'); c.width = n * 2; c.height = n; const x = c.getContext('2d'); let q = 7; const r = () => (q = (q * 16807) % 2147483647) / 2147483647, tom = (v) => `rgb(${v | 0},0,0)`;
+  const galho = (a, b, d, e, w) => { x.strokeStyle = tom(70); x.lineWidth = w; x.beginPath(); x.moveTo(a, b); x.lineTo(d, e); x.stroke(); };
+  for (let i = 0; i < 9; i++) { const a = i * 0.7 + r(); galho(128, 128, 128 + Math.cos(a) * 88, 128 + Math.sin(a) * 88, 3); }
+  for (let i = 0; i < 150; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 100, k = 60 + 120 * (i / 150) + r() * 60, t = 9 + r() * 8; x.save(); x.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); x.rotate(a + (r() - 0.5) * 2.2); x.fillStyle = tom(k); x.beginPath(); x.moveTo(-t, 0); x.quadraticCurveTo(-t * 0.1, -t * 0.62, t * 1.25, 0); x.quadraticCurveTo(-t * 0.1, t * 0.62, -t, 0); x.fill(); x.strokeStyle = tom(k * 0.62); x.lineWidth = 1; x.beginPath(); x.moveTo(-t, 0); x.lineTo(t, 0); x.stroke(); x.restore(); }
+  const agulhas = (a, b, d, e, m, f) => { const L = Math.hypot(d - a, e - b), g = Math.atan2(e - b, d - a); galho(a, b, d, e, 3.4); for (let i = 0; i < m; i++) { const t = i / m, h = f * (1 - t * 0.6) * (0.7 + r() * 0.5), s = i % 2 ? 1 : -1, w = g + s * (0.75 + r() * 0.5), X = a + Math.cos(g) * L * t, Y = b + Math.sin(g) * L * t; x.strokeStyle = tom(70 + r() * 150); x.lineWidth = 2 + r() * 1.4; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.cos(w) * h, Y + Math.sin(w) * h); x.stroke(); } };
+  for (let i = 0; i < 11; i++) { const t = i / 11, s = i % 2 ? 1 : -1, X = 266 + t * 205, l = 104 * (1 - t * 0.72); agulhas(X, 128, X + l * 0.62, 128 + s * l, 38, 19); } agulhas(262, 128, 506, 128, 90, 22);
+  const p = x.getImageData(0, 0, n * 2, n).data, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n * 2; i++) { const a = p[i * 4 + 3]; d[i * 2] = a > 8 ? p[i * 4] : 105; d[i * 2 + 1] = a; } const t = new T.DataTexture(d, n * 2, n, T.RGFormat); t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+})() };
+/** Sombra das folhas: recorta pelo mesmo desenho. */
+export const sombraFolhas = () => { const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); m.onBeforeCompile = (s) => { s.uniforms.ramoT = RAMOS; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float pad;varying vec3 vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=vec3(uv,pad);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vF;uniform sampler2D ramoT;').replace('#include <map_fragment>', '#include <map_fragment>\nif(vF.z>.5&&texture2D(ramoT,vF.xy).g<.4)discard;'); }; return m; };
+/** Junta peças de árvore: as que trazem `uv` são ramos recortados, as outras madeira. */
+export const coseFolhas = (l) => { let n = 0; const K = [], U = []; const g = funde(l.map((q) => { const f = q.attributes.uv, m = q.attributes.position.count; for (let i = 0; i < m; i++) { K.push(f ? 1 : 0); U.push(f ? f.getX(i) : 0, f ? f.getY(i) : 0); } n += m; const o = q.index ? q.toNonIndexed() : q.clone(); o.deleteAttribute('uv'); return o; })), a = g.attributes; return aperta(n, a.position.array, a.normal.array, a.color.array, U, K); };
+/** Fotografa árvores para uma folha de 4 por 4 e devolve o material que as mostra ao longe: um só quadro por árvore, virado a quem olha. */
+export class Retratos {
+  constructor() { this.alvo = new T.WebGLRenderTarget(1024, 1024, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, depthBuffer: true }); this.n = 0; this.l = [];
+    this.mat = new T.MeshLambertMaterial({ side: T.DoubleSide }); this.mat.onBeforeCompile = (s) => { s.uniforms.fo = { value: this.alvo.texture };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vU;').replace('#include <beginnormal_vertex>', `vU=uv;vec3 pI=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz,dI=cameraPosition-pI;mat3 iM=mat3(instanceMatrix);dI=vec3(dot(iM[0],dI),0.,dot(iM[2],dI));dI=normalize(dI+vec3(1e-4,0.,0.));vec3 rI=vec3(dI.z,0.,-dI.x);vec3 objectNormal=normalize(rI*normal.x+vec3(0.,normal.y,0.)+dI*.75);`).replace('#include <begin_vertex>', 'vec3 transformed=rI*position.x+vec3(0.,position.y,0.);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vU;uniform sampler2D fo;').replace('#include <color_fragment>', 'vec4 fT=texture2D(fo,vU);if(fT.a<.4)discard;fT.rgb/=fT.a;diffuseColor.rgb=fT.rgb*fT.rgb*.82;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal),nonPerturbedNormal=normal;'); comAr(s); }; this.mat.customProgramCacheKey = () => 'retrato'; }
+  /** Reserva um lugar na folha para a malha `g` e devolve o quadro que a vai mostrar. */
+  poe(g) { g.computeBoundingBox(); const b = g.boundingBox, w = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * 1.02, i = this.n++, u = (i % 4) / 4, v = ((i / 4) | 0) / 4, e = 0.25, f = 0.004, q = new T.BufferGeometry(), y0 = b.min.y, y1 = b.max.y; this.l.push({ g, w, y0, y1, i });
+    q.setAttribute('position', new T.Float32BufferAttribute([-w, y0, 0, w, y0, 0, w, y1, 0, -w, y1, 0], 3)); q.setAttribute('normal', new T.Float32BufferAttribute([-0.9, -0.2, 0, 0.9, -0.2, 0, 0.7, 1.3, 0, -0.7, 1.3, 0], 3)); q.setAttribute('uv', new T.Float32BufferAttribute([u + f, v + f, u + e - f, v + f, u + e - f, v + e - f, u + f, v + e - f], 2)); q.setIndex([0, 1, 2, 0, 2, 3]); return q; }
+  tira(r) { const s = new T.Scene(), c = new T.OrthographicCamera(-1, 1, 1, -1, -50, 50), m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ramoT: RAMOS }, vertexShader: 'attribute float pad;attribute vec3 color;varying vec3 c,f;varying float l;void main(){c=color;f=vec3(uv,pad);l=.62+.38*normalize(normal).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 c,f;varying float l;uniform sampler2D ramoT;void main(){vec3 k=c*l;if(f.z>.5){vec2 t=texture2D(ramoT,f.xy).rg;if(t.g<.4)discard;k*=t.r*2.2;}gl_FragColor=vec4(sqrt(k),1.);}' });
+    const cc = r.getClearColor(new T.Color()), ca = r.getClearAlpha(), tm = r.toneMapping, ac = r.autoClear, a = this.alvo; r.toneMapping = T.NoToneMapping; r.setClearColor(0, 0); r.autoClear = false; r.setRenderTarget(a); r.clear(); for (const { g, w, y0, y1, i } of this.l) { const o = new T.Mesh(g, m); o.frustumCulled = false; s.add(o); c.left = -w; c.right = w; c.bottom = y0; c.top = y1; c.updateProjectionMatrix(); a.viewport.set((i % 4) * 256 + 1, ((i / 4) | 0) * 256 + 1, 254, 254); r.setRenderTarget(a); r.render(s, c); s.remove(o); } a.viewport.set(0, 0, 1024, 1024); r.setRenderTarget(null); r.setClearColor(cc, ca); r.toneMapping = tm; r.autoClear = ac; m.dispose(); this.l = []; }
+}
 /** Material com grão gerado no shader. `figura` troca o grão de pedra por trama de pano e junta contraluz. */
-export function materia({ figura = false, vento = 0, ...o } = {}) {
+export function materia({ figura = false, vento = 0, folhas = false, ...o } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, ...o }); if (figura) m.userData.est = { value: new T.Vector4(0, 0, 0, 0) };
   m.onBeforeCompile = (s) => {
-    s.uniforms.cl = CONTRALUZ; s.uniforms.ruT = RUT; s.uniforms.tv = TEMPO; if (figura) s.uniforms.est = m.userData.est;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform float tv;${figura ? 'attribute vec4 mt;varying vec4 vMt;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.cl = CONTRALUZ; s.uniforms.ruT = RUT; s.uniforms.tv = TEMPO; if (folhas) s.uniforms.ramoT = RAMOS; if (figura) s.uniforms.est = m.userData.est;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform float tv;${figura ? 'attribute vec4 mt;varying vec4 vMt;' : ''}${folhas ? 'attribute float pad;varying vec3 vF;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 gG=vec4(position,1.);
       #ifdef USE_INSTANCING
       gG=instanceMatrix*gG;
       #endif
-      ${figura ? 'vG=position;vMt=mt;' : 'vG=(modelMatrix*gG).xyz;'}
+      ${figura ? 'vG=position;vMt=mt;' : 'vG=(modelMatrix*gG).xyz;'}${folhas ? 'vF=vec3(uv,pad);' : ''}
       ${vento ? `float ve=max(position.y,0.)*${vento.toFixed(3)};transformed.x+=sin(tv*1.7+vG.x*.35+vG.z*.5)*ve;transformed.z+=sin(tv*1.3+vG.z*.4)*ve*.6;` : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform vec3 cl;uniform float tv;${figura ? 'uniform vec4 est;varying vec4 vMt;float lustro=0.;' : ''}${RUIDO_T}`).replace('#include <color_fragment>', `#include <color_fragment>
-      ${figura ? 'float pt=exp(-dot(vViewPosition,vViewPosition)*.03);vec3 vP=vG;float n1=rd(vP.xy*9.+vP.z*7.),n2=rd(vP.xz*34.+vP.y*27.),pn=vMt.x,co=vMt.y,me0=vMt.z,ge=vMt.w;float tr=.5+.5*sin(vP.y*420.)*sin((vP.x+vP.z)*420.);float su=smoothstep(.55,.8,rd(vP.xy*4.+vP.z*5.+3.));diffuseColor.rgb*=.84+.2*n1;diffuseColor.rgb*=mix(1.,.8+.3*tr,pn*pt)*mix(1.,1.-.4*su*smoothstep(.75,.1,vP.y),pn);diffuseColor.rgb*=mix(1.,.72+.5*n2,co*pt);{float ri=smoothstep(.08,.0,abs(rd(vP.xy*vec2(3.,40.)+vP.z*9.)-.5));diffuseColor.rgb*=mix(1.,.82+.3*n2+.25*ri*pt,me0);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.06,.03),me0*.5*smoothstep(.62,.85,n1*.6+n2*.4));}float pl=1.-min(1.,pn+co+me0+ge);diffuseColor.rgb*=mix(1.,.9+.2*n2*pt,pl);lustro=me0*1.1+co*.3+pl*.05;degrau=mix(.7,.12,pl);vec3 oC=diffuseColor.rgb;float dn=rd(vG.xy*13.+vG.z*11.)*.6+rd(vG.xy*31.+vG.z*23.)*.4;if(est.x>0.&&dn<est.x*1.12-.06)discard;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.62,.74)*(.6+.5*dn),est.z*smoothstep(.25,.6,dn+est.z*.35)*.85);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.3,.07),est.w*.55*smoothstep(.3,.7,dn));'
-      : 'float gr=(rd(vG.xz*5.+vG.y*3.)+rd(vG.xy*5.7+vG.z*2.))*.5,gm=rd(vG.xz*.55+vG.y*.4);float gf=(rd(vG.xz*23.)+rd(vG.xy*23.))*.5;diffuseColor.rgb*=.64+.34*gr+.22*gf+.2*gm;diffuseColor.rgb*=1.-.3*molha;'}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform vec3 cl;uniform float tv;${figura ? 'uniform vec4 est;varying vec4 vMt;float lustro=0.;' : ''}${folhas ? 'varying vec3 vF;uniform sampler2D ramoT;' : ''}${RUIDO_T}`).replace('#include <color_fragment>', `#include <color_fragment>
+      ${folhas ? 'if(vF.z>.5){vec2 fo=texture2D(ramoT,vF.xy).rg;if(fo.g<mix(.5,.3,smoothstep(8.,60.,length(vViewPosition))))discard;diffuseColor.rgb*=fo.r*2.2;}' : ''}${figura ? 'float pt=exp(-dot(vViewPosition,vViewPosition)*.03);vec3 vP=vG;float n1=rd(vP.xy*9.+vP.z*7.),n2=rd(vP.xz*34.+vP.y*27.),pn=vMt.x,co=vMt.y,me0=vMt.z,ge=vMt.w;float tr=.5+.5*sin(vP.y*420.)*sin((vP.x+vP.z)*420.);float su=smoothstep(.55,.8,rd(vP.xy*4.+vP.z*5.+3.));diffuseColor.rgb*=.84+.2*n1;diffuseColor.rgb*=mix(1.,.8+.3*tr,pn*pt)*mix(1.,1.-.4*su*smoothstep(.75,.1,vP.y),pn);diffuseColor.rgb*=mix(1.,.72+.5*n2,co*pt);{float ri=smoothstep(.08,.0,abs(rd(vP.xy*vec2(3.,40.)+vP.z*9.)-.5));diffuseColor.rgb*=mix(1.,.82+.3*n2+.25*ri*pt,me0);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.06,.03),me0*.5*smoothstep(.62,.85,n1*.6+n2*.4));}float pl=1.-min(1.,pn+co+me0+ge);diffuseColor.rgb*=mix(1.,.9+.2*n2*pt,pl);lustro=me0*1.1+co*.3+pl*.05;vec3 oC=diffuseColor.rgb;float dn=rd(vG.xy*13.+vG.z*11.)*.6+rd(vG.xy*31.+vG.z*23.)*.4;if(est.x>0.&&dn<est.x*1.12-.06)discard;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.62,.74)*(.6+.5*dn),est.z*smoothstep(.25,.6,dn+est.z*.35)*.85);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.3,.07),est.w*.55*smoothstep(.3,.7,dn));'
+      : 'float gr=(rd(vG.xz*5.+vG.y*3.)+rd(vG.xy*5.7+vG.z*2.))*.5,gm=rd(vG.xz*.55+vG.y*.4);float gf=(rd(vG.xz*23.)+rd(vG.xy*23.))*.5;diffuseColor.rgb*=.5+.42*gr+.34*gf+.24*gm;diffuseColor.rgb*=1.-.3*molha;altF=gr*.6+gf*.4;altK=.07*(1.-smoothstep(14.,46.,length(vViewPosition)));brilhaF=.05*gf;'}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${vento ? '\nfloat pd=length(vViewPosition);if(pd<5.4&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(2.6,5.4,pd))discard;' : ''}`)
       .replace('#include <opaque_fragment>', `${figura ? `float bo=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=cl*pow(bo,2.6)*(1.-.72*vMt.x)*(.35+.65*clamp(normal.y+.6,0.,1.));
       #if NUM_DIR_LIGHTS > 0
       { float cz=1.-smoothstep(.02,.14,max(oC.r,max(oC.g,oC.b))-min(oC.r,min(oC.g,oC.b)));float lu=max(max(oC.r,oC.g),oC.b);float me=(cz*smoothstep(.12,.32,lu)+.12)*vMt.w+lustro;cz=mix(max(vMt.z,vMt.y*.4),cz,vMt.w);vec3 hv=normalize(directionalLights[0].direction+normalize(vViewPosition));outgoingLight+=directionalLights[0].color*pow(max(dot(normal,hv),0.),mix(14.,46.,cz))*me*.55*(.4+oC); }
       #endif
-      if(est.x>0.)outgoingLight+=vec3(2.6,.9,.22)*smoothstep(est.x*1.12+.05,est.x*1.12-.06,dn)*step(.001,est.x);if(est.y>0.)outgoingLight+=vec3(1.9,.55,.1)*est.y*smoothstep(.52,.8,rd(vec2(vG.x*9.+vG.z*7.,vG.y*6.-tv*2.6)));` : ''}\n#include <opaque_fragment>`);
+      if(est.x>0.)outgoingLight+=vec3(2.6,.9,.22)*smoothstep(est.x*1.12+.05,est.x*1.12-.06,dn)*step(.001,est.x);if(est.y>0.)outgoingLight+=vec3(1.9,.55,.1)*est.y*smoothstep(.52,.8,rd(vec2(vG.x*9.+vG.z*7.,vG.y*6.-tv*2.6)));` : ''}${folhas ? '\n#if NUM_DIR_LIGHTS > 0\nif(vF.z>.5)outgoingLight+=diffuseColor.rgb*directLight.color*pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.)*.5;\n#endif' : ''}\n#include <opaque_fragment>`);
     comAr(s);
-  }; m.customProgramCacheKey = () => `m${figura}${vento}`; return m;
+  }; m.customProgramCacheKey = () => `m${figura}${vento}${folhas}`; return m;
 }
 export const TEMPO = { value: 0 };
 export const MATE = materia();
@@ -95,7 +128,7 @@ export function materiaObra() {
       else if(P==12){vec2 g=vM/vec2(.42,.55);vec2 q=floor(g),f=fract(g)-.5;float t=h2(q),l=min(abs(f.x+(t-.5)*.3),min(abs(f.x*.6+f.y*(t>.5?1.:-1.)*.7),abs(f.y-(t-.5)*.5)));float r=smoothstep(.06,.02,l)*step(abs(f.x),.34)*step(abs(f.y),.38);c*=.6+.5*gx;brasa=vec3(.25,.95,.85)*r*(.55+.45*sin(tv*1.1+t*6.));}
       else if(P==13){c*=(.68+.36*h2(floor(vM/vec2(.84,.4))))*(.78+.38*gx);c=mix(c,vec3(.62,.68,.74),smoothstep(.35,.7,gm+.35*gx+.4*max(vN.y,0.)));}
       else c*=.72+.4*gx;
-      c*=1.-.28*molha*step(-.5,vG.y);diffuseColor.rgb=c; }`).replace('#include <opaque_fragment>', 'outgoingLight+=brasa;\n#include <opaque_fragment>'); comAr(s);
+      c*=1.-.28*molha*step(-.5,vG.y);altF=dot(c,vec3(.33))/max(.02,dot(diffuseColor.rgb,vec3(.33)));altK=(P==5||P==6||P==8||P==10||P==12)?0.:.05*nit;brilhaF=P==11?.5*gx:P==1||P==3?.07*gx:P==9?.6:.0;diffuseColor.rgb=c; }`).replace('#include <opaque_fragment>', 'outgoingLight+=brasa;\n#include <opaque_fragment>'); comAr(s);
   }; m.customProgramCacheKey = () => 'obra'; return m;
 }
 

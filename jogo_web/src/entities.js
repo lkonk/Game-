@@ -1,5 +1,6 @@
 // entities.js — figuras articuladas feitas em código, as bestas do paul, as caravanas e a gente da Portagem.
 import * as T from 'three';
+import { chega, vive, gesto } from './entities-acolhidos.js';
 import { N, FOGOS, prende, longe, sorte, vira, escolhe } from './core.js';
 import { alt, RUAS, aEstrada } from './core-mapa.js';
 import { pinta, macio, molda, materia, caixa, tubo, funde, ABRIGO } from './world.js';
@@ -175,7 +176,7 @@ export class Caravana {
   /** Partida retomada: a caravana volta ao sítio onde estava, só com quem ainda lá ia. */
   repoe(d, o) { this.chega(d); Object.assign(this, { fase: o.fase, espera: o.espera, visto: o.visto, trevas: o.trevas ?? 0 }); this.p.z = o.z; const fica = new Map(o.g.map((a) => [a[0], a])); for (const a of this.g) { const q = fica.get(a.i); if (q) { a.p.x = q[1]; a.p.z = q[2]; } else this.#poe(a.f); } this.g = this.g.filter((a) => fica.has(a.i)); }
   /** Quem já tinha entrado volta ao pátio. */
-  recolhe(ks) { for (const k of ks) { const [t] = Object.keys(GENTE).filter((q) => k.startsWith(q)).sort((a, b) => b.length - a.length); if (!t) continue; const luz = LANTERNA[k.slice(t.length)] ? k.slice(t.length) : null; this.g = [{ f: this.#tira(t, luz), p: { x: 0, y: 0, z: 0 }, v: 0 }]; const antes = this.gentes.length; this.acolhe(true); const a = this.gentes[antes]; if (a) Object.assign(a.p, { x: a.casa.x, z: a.casa.z }); } }
+  recolhe(ks) { for (const k of ks) { const [t] = Object.keys(GENTE).filter((q) => k.startsWith(q)).sort((a, b) => b.length - a.length); if (!t) continue; const luz = LANTERNA[k.slice(t.length)] ? k.slice(t.length) : null; this.g = [{ f: this.#tira(t, luz), p: { x: 0, y: 0, z: 0 }, v: 0 }]; const antes = this.gentes.length; this.acolhe(true); const a = this.gentes[antes]; if (a) chega(a, antes, true); } }
   get exposta() { if (!this.d || this.d.falsa || this.p.z < -0.5) return false; return this.fase === 'anda' || this.fase === 'porta' || (this.fase === 'marco' && this.jogo.p.fogos[4] <= 0 && this.espera < N.caravana.medo); }
   get chamavel() { return this.fase === 'marco'; }
   maisPerto(p) { let r = null, m = 1e9; for (const a of this.g) { const d = longe(a.p, p); if (d < m) { m = d; r = a; } } return r; }
@@ -189,12 +190,14 @@ export class Caravana {
     else if (this.fase === 'volta') { v = C.vel; if (this.p.z > 74) return this.jogo.vigilia.fecha('foi'); }
     this.p.z += v * dt; const perto = this.p.z < 6 ? 0.75 : 1;
     for (const a of this.g) { const x = a.dx * perto, z = this.p.z + a.dz * (v > 0 ? -1 : 1), dx = x - a.p.x, dz = z - a.p.z, d = Math.hypot(dx, dz), s = Math.min(C.vel * 1.6, d * 5); if (d > 0.02) { a.p.x += (dx / d) * s * dt; a.p.z += (dz / d) * s * dt; } a.v = v ? Math.abs(v) : s; a.rumo = v > 0 ? 0 : Math.PI; }
-    for (const a of this.gentes) { const q = a.via ?? a.casa, dx = q.x - a.p.x, dz = q.z - a.p.z, d = Math.hypot(dx, dz); if (d > 0.3) { a.p.x += (dx / d) * 2.2 * dt; a.p.z += (dz / d) * 2.2 * dt; a.rumo = Math.atan2(dx, dz); a.v = 2.2; } else if (a.via) a.via = null; else { a.v = 0; a.rumo = a.casa.r; } }
+    if (this.jogo.heroi.p.z < 60) for (const a of this.gentes) vive(a, dt, this.jogo);
     for (let i = this.mortos.length - 1; i >= 0; i--) { const a = this.mortos[i]; a.k += dt; if (a.k > 9) { this.#poe(a.f); this.mortos.splice(i, 1); } }
   }
-  /** Quem entra fica no pátio, à volta do abrigo. */
-  acolhe() { for (const a of this.g) { const i = this.gentes.length; if (i >= 9) { this.#poe(a.f); continue; } a.casa = { x: [-3, 3.2, -5, 5.6, -6.6, 7, -2, 2.2, -8][i], z: -15.6 + (i % 3) * 0.8, r: [0.4, -0.4, 0.7, -0.7, 1, -1, 0, 0, 1][i] }; this.gentes.push(a); } this.g = []; this.carro.visible = false; }
-  anima(dt) { for (const a of [...this.g, ...this.gentes]) { a.f.anda(dt, a.v); a.f.anima(dt, a.p, a.rumo ?? Math.PI); } for (const a of this.mortos) { a.f.age('morto', a.k); a.f.anima(dt, a.p, a.rumo ?? 0); } if (this.carro.visible && this.g[0]) { this.carro.position.set(this.g[0].p.x, 0, this.g[0].p.z - 1.45); this.carro.rotation.y = Math.PI; } }
+  /** Quem entra passa a viver na cidade: aquece-se e depois procura o que fazer. Mostram-se 14; os outros ficam dentro de casa. */
+  acolhe() { for (const a of this.g) { const i = this.gentes.length; if (i >= 14) { this.#poe(a.f); continue; } a.i = i; a.t = Object.keys(GENTE).filter((q) => a.f.k.startsWith(q)).sort((x, y) => y.length - x.length)[0]; chega(a, i); this.gentes.push(a); } this.g = []; this.carro.visible = false; }
+  /** Gente salva no ermo: entra pela porta como os outros. */
+  traz(l) { const g = this.g, c = this.carro.visible; this.g = l.map((t, i) => ({ f: this.#tira(t), p: { x: i - l.length / 2, y: 0, z: -4 - i * 0.7 }, v: 0 })); this.acolhe(); this.g = g; this.carro.visible = c; }
+  anima(dt) { this.t = (this.t ?? 0) + dt; const o = this.jogo.heroi.p; for (const a of this.g) { a.f.anda(dt, a.v); a.f.anima(dt, a.p, a.rumo ?? Math.PI); } for (const a of this.gentes) { const ve = !a.dentro && longe(a.p, o) < 62; a.f.no.visible = ve; if (ve) { a.f.anda(dt, a.v); gesto(a, this.t); a.f.anima(dt, a.p, a.rumo ?? Math.PI); } } for (const a of this.mortos) { a.f.age('morto', a.k); a.f.anima(dt, a.p, a.rumo ?? 0); } if (this.carro.visible && this.g[0]) { this.carro.position.set(this.g[0].p.x, 0, this.g[0].p.z - 1.45); this.carro.rotation.y = Math.PI; } }
 }
 
 /** A gente da Portagem: anda pelas ruas de dia, recolhe-se à noite. Quem tem ofício fica no seu posto e fala. */

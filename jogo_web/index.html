@@ -169,7 +169,7 @@ try {
   let noEspelho = false; const mochila = new moc.Mochila(jogo, $('#mochila'), () => joga());
   /** Mochila: o tempo para, mas a Sentinela continua à vista com o que se lhe veste. */
   function abreMochila(aba) { if (!aJogar() || jogo.parado || jogo.vigilia.fim || jogo.heroi.hp <= 0) return; jogo.parado = noEspelho = true; guarda(); jogo.som.suspende(false); jogo.entrada.soltar(); acho.hidden = true; achoT = 0; mochila.abre(typeof aba === 'string' ? aba : undefined); mostra('mochila'); jogo.diz('mochila', {}); $('#mx').focus({ preventScroll: true }); }
-  jogo.espelho = (dt) => { const h = jogo.heroi, a = h.acao, v = h.v; if (!h.sela) { h.acao = null; h.giro = 0; h.v = 0; h.corre = false; } h.anima(dt); for (const b of [...jogo.bestas.l, ...jogo.povo.l, ...jogo.povo.oficios]) if (Math.hypot(b.p.x - h.p.x, b.p.z - h.p.z) < 9) b.f.no.visible = false; h.acao = a; h.v = v; jogo.camara.espelho(dt, h); jogo.cena.anima(dt, cam, h.p, jogo.p); jogo.lente.desenha(dt, { regiao: jogo.cena.reg }); };
+  jogo.espelho = (dt) => { const h = jogo.heroi, a = h.acao, v = h.v; if (!h.sela) { h.acao = null; h.giro = 0; h.v = 0; h.corre = false; } h.anima(dt); for (const b of [...jogo.bestas.l, ...jogo.povo.l, ...jogo.povo.oficios, ...jogo.caravana.gentes]) if (Math.hypot(b.p.x - h.p.x, b.p.z - h.p.z) < 9) b.f.no.visible = false; h.acao = a; h.v = v; jogo.camara.espelho(dt, h); jogo.cena.anima(dt, cam, h.p, jogo.p); jogo.lente.desenha(dt, { regiao: jogo.cena.reg }); };
   $('#bi').onclick = abreMochila;
   /** Conversa com quem tem ofício: cada opção devolve a conversa seguinte, ou nada para sair. */
   function abreFala(d) {
