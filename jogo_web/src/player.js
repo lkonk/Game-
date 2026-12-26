@@ -31,7 +31,7 @@ export class Sentinela {
   /** Troca de sentinela: figura e números. */
   veste(k) { this.quem = k; this.nome = SENTINELAS[k].nome; this.s = N.sentinelas[k]; this.#despe(); this.f = this.figs[k]; for (const n in this.figs) this.figs[n].no.visible = n === k; this.a = atributos(k, rpgNovo(k)); }
   #chama(f) { const v = new T.Mesh(new T.SphereGeometry(0.055, 10, 8), new T.MeshBasicMaterial({ color: 0xffc56a })), h = brilhoDe(0xffa040, 1.5); v.position.z = h.position.z = 1.66; v.position.y = h.position.y = -0.02; f.arma.add(v, h); }
-  #despe() { if (!this.traje) return; const f = this.traje; f.no.removeFromParent(); f.no.traverse((o) => o.isMesh && o.geometry.dispose()); f.mat.dispose(); f.capaMat?.dispose(); this.traje = null; this.aspeto = ''; }
+  #despe() { if (!this.traje) return; const f = this.traje; f.no.removeFromParent(); f.no.traverse((o) => o.isMesh && !o.geometry.userData.fica && o.geometry.dispose()); f.osso.dispose(); f.ossoC?.dispose(); f.mat.dispose(); f.capaMat?.dispose(); this.traje = null; this.aspeto = ''; }
   /** Refaz contas e figura depois de mexer no equipamento, nos pontos ou nas melhorias. A figura só se refaz se o aspeto mudou. */
   recalcula() {
     const R = this.jogo.p.rpg, eq = R.eq, m = this.max || 1, novo = atributos(this.quem, R, this.jogo.p.melhorias); this.a = novo; this.max = novo.vida; if (this.hp > 0) this.hp = prende(this.hp + Math.max(0, this.max - m), 1, this.max); this.folego = Math.min(this.folego ?? 0, novo.folego);

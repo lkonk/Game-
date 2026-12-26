@@ -3,6 +3,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const cor = new T.Color();
+/** Luz em degraus macios, como tinta: vale para todos os materiais do jogo. */
+T.ShaderChunk.lights_lambert_pars_fragment = T.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); { float q3 = dotNL * 3., f3 = fract( q3 ); dotNL = mix( dotNL, ( floor( q3 ) + smoothstep( .3, .7, f3 ) ) / 3., .7 ); }');
 /** Pinta uma geometria com uma cor por vértice e devolve-a pronta a fundir. */
 export function pinta(g, c, jeito = 0) {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -40,20 +42,20 @@ export function materia({ figura = false, vento = 0, ...o } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, ...o }); if (figura) m.userData.est = { value: new T.Vector4(0, 0, 0, 0) };
   m.onBeforeCompile = (s) => {
     s.uniforms.cl = CONTRALUZ; s.uniforms.tv = TEMPO; if (figura) s.uniforms.est = m.userData.est;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;uniform float tv;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform float tv;${figura ? 'attribute vec4 mt;varying vec4 vMt;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 gG=vec4(position,1.);
       #ifdef USE_INSTANCING
       gG=instanceMatrix*gG;
       #endif
-      ${figura ? 'vG=position;' : 'vG=(modelMatrix*gG).xyz;'}
+      ${figura ? 'vG=position;vMt=mt;' : 'vG=(modelMatrix*gG).xyz;'}
       ${vento ? `float ve=max(position.y,0.)*${vento.toFixed(3)};transformed.x+=sin(tv*1.7+vG.x*.35+vG.z*.5)*ve;transformed.z+=sin(tv*1.3+vG.z*.4)*ve*.6;` : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform vec3 cl;uniform float tv;${figura ? 'uniform vec4 est;' : ''}${RUIDO}`).replace('#include <color_fragment>', `#include <color_fragment>
-      ${figura ? 'float gr=.5+.5*sin(vG.y*420.)*sin((vG.x+vG.z)*420.);gr=mix(.5,gr,exp(-dot(vViewPosition,vViewPosition)*.045));diffuseColor.rgb*=.86+.16*rd(vG.xy*9.+vG.z*7.)+.1*gr;vec3 oC=diffuseColor.rgb;float dn=rd(vG.xy*13.+vG.z*11.)*.6+rd(vG.xy*31.+vG.z*23.)*.4;if(est.x>0.&&dn<est.x*1.12-.06)discard;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.62,.74)*(.6+.5*dn),est.z*smoothstep(.25,.6,dn+est.z*.35)*.85);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.3,.07),est.w*.55*smoothstep(.3,.7,dn));'
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform vec3 cl;uniform float tv;${figura ? 'uniform vec4 est;varying vec4 vMt;float lustro=0.;' : ''}${RUIDO}`).replace('#include <color_fragment>', `#include <color_fragment>
+      ${figura ? 'float pt=exp(-dot(vViewPosition,vViewPosition)*.03);vec3 vP=vG;float n1=rd(vP.xy*9.+vP.z*7.),n2=rd(vP.xz*34.+vP.y*27.),pn=vMt.x,co=vMt.y,me0=vMt.z,ge=vMt.w;float tr=.5+.5*sin(vP.y*420.)*sin((vP.x+vP.z)*420.);float su=smoothstep(.55,.8,rd(vP.xy*4.+vP.z*5.+3.));diffuseColor.rgb*=.84+.2*n1;diffuseColor.rgb*=mix(1.,.8+.3*tr,pn*pt)*mix(1.,1.-.4*su*smoothstep(.75,.1,vP.y),pn);diffuseColor.rgb*=mix(1.,.72+.5*n2,co*pt);{float ri=smoothstep(.08,.0,abs(rd(vP.xy*vec2(3.,40.)+vP.z*9.)-.5));diffuseColor.rgb*=mix(1.,.82+.3*n2+.25*ri*pt,me0);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.06,.03),me0*.5*smoothstep(.62,.85,n1*.6+n2*.4));}float pl=1.-min(1.,pn+co+me0+ge);diffuseColor.rgb*=mix(1.,.9+.2*n2*pt,pl);lustro=me0*1.1+co*.3+pl*.12;vec3 oC=diffuseColor.rgb;float dn=rd(vG.xy*13.+vG.z*11.)*.6+rd(vG.xy*31.+vG.z*23.)*.4;if(est.x>0.&&dn<est.x*1.12-.06)discard;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.62,.74)*(.6+.5*dn),est.z*smoothstep(.25,.6,dn+est.z*.35)*.85);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.3,.07),est.w*.55*smoothstep(.3,.7,dn));'
       : 'float gr=(rd(vG.xz*5.+vG.y*3.)+rd(vG.xy*5.7+vG.z*2.))*.5,gm=rd(vG.xz*.55+vG.y*.4);float gf=(rd(vG.xz*23.)+rd(vG.xy*23.))*.5;diffuseColor.rgb*=.64+.34*gr+.22*gf+.2*gm;diffuseColor.rgb*=1.-.3*molha;'}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${vento ? '\nfloat pd=length(vViewPosition);if(pd<5.4&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(2.6,5.4,pd))discard;' : ''}`)
       .replace('#include <opaque_fragment>', `${figura ? `float bo=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=cl*pow(bo,2.6)*(.35+.65*clamp(normal.y+.6,0.,1.));
       #if NUM_DIR_LIGHTS > 0
-      { float cz=1.-smoothstep(.02,.14,max(oC.r,max(oC.g,oC.b))-min(oC.r,min(oC.g,oC.b)));float lu=max(max(oC.r,oC.g),oC.b);float me=cz*smoothstep(.12,.32,lu)+.12;vec3 hv=normalize(directionalLights[0].direction+normalize(vViewPosition));outgoingLight+=directionalLights[0].color*pow(max(dot(normal,hv),0.),mix(14.,46.,cz))*me*.55*(.4+oC); }
+      { float cz=1.-smoothstep(.02,.14,max(oC.r,max(oC.g,oC.b))-min(oC.r,min(oC.g,oC.b)));float lu=max(max(oC.r,oC.g),oC.b);float me=(cz*smoothstep(.12,.32,lu)+.12)*vMt.w+lustro;cz=mix(max(vMt.z,vMt.y*.4),cz,vMt.w);vec3 hv=normalize(directionalLights[0].direction+normalize(vViewPosition));outgoingLight+=directionalLights[0].color*pow(max(dot(normal,hv),0.),mix(14.,46.,cz))*me*.55*(.4+oC); }
       #endif
       if(est.x>0.)outgoingLight+=vec3(2.6,.9,.22)*smoothstep(est.x*1.12+.05,est.x*1.12-.06,dn)*step(.001,est.x);if(est.y>0.)outgoingLight+=vec3(1.9,.55,.1)*est.y*smoothstep(.52,.8,rd(vec2(vG.x*9.+vG.z*7.,vG.y*6.-tv*2.6)));` : ''}\n#include <opaque_fragment>`);
     comAr(s);
