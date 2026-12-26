@@ -3,7 +3,7 @@ import * as T from 'three';
 import { pinta, caixa, tubo, funde, macio, molda, materia, MATE, RUIDO, CONTRALUZ, TEMPO, JANELA, SINOS, AR } from './world-oficina.js';
 export { pinta, caixa, tubo, funde, macio, molda, materia, MATE, CONTRALUZ, TEMPO } from './world-oficina.js';
 import { N, FOGOS, Solidos, prende, sorte } from './core.js';
-import { LUGARES, MAPA, alt, regiao, suave } from './core-mapa.js';
+import { LUGARES, MAPA, alt, regiao, suave, aEstrada } from './core-mapa.js';
 import { Terra } from './world-terra.js';
 import { Cidade } from './world-cidade.js';
 import { Efeitos } from './world-efeitos.js';
@@ -17,7 +17,7 @@ const cor = new T.Color(), v3c = new T.Color(), v3 = new T.Vector3();
 
 /** O que cada região junta ao céu: bruma, cor e quanto pesa. */
 const TINTA = { paul: [0.0022, 0x5c6f60, 0.25], breu: [0.011, 0x1f2c26, 0.62], lancas: [0.0035, 0x6a4a38, 0.4], cinza: [0.002, 0x66707a, 0.3], serra: [0.001, 0x7d8288, 0.2], ermo: [0, 0x7d7a6c, 0.1], portagem: [0, 0x7d7a6c, 0.05],
-  neve: [0.0042, 0x93a4b4, 0.5], brasa: [0.0058, 0x5e3a28, 0.62], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x8d8468, 0.35], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.016, 0x0b0d10, 1] };
+  neve: [0.0042, 0x93a4b4, 0.5], brasa: [0.0058, 0x5e3a28, 0.62], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x8d8468, 0.35], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1] };
 
 /** Paleta de cada hora: zénite, horizonte, luz, névoa; `astro` e `dir` são o sol ou a lua, `veu` a bruma ao longe. */
 const CEUS = {
@@ -33,7 +33,7 @@ const CEUS = {
   2: { alto: 0x1a2426, baixo: 0x5a6e66, luz: 0xc8e0d0, nev: 0x4b5f58, forca: 0.95, amb: 1.05, chuva: 0, veu: 0.019, astro: 0.2, dir: [-0.3, 0.4, 1], foco: [-11, 21, -9] },
   3: { alto: 0x071420, baixo: 0x2c4a6e, luz: 0x9ab8f0, nev: 0x223a55, forca: 1.35, amb: 0.95, chuva: 0.5, veu: 0.011, astro: 0.7, dir: [-0.1, 0.3, 1], foco: [-9, 21, -10] },
   4: { alto: 0x1c0d16, baixo: 0x84402b, luz: 0xff9c78, nev: 0x5c3631, forca: 1.1, amb: 1, chuva: 0, veu: 0.011, astro: 0.55, dir: [0.18, 0.26, 1], foco: [11, 21, -9] },
-  cripta: { alto: 0x05070a, baixo: 0x0a0c10, luz: 0x8fa6c8, nev: 0x07090c, forca: 0.0, amb: 0.62, chuva: 0, veu: 0.012, astro: 0, dir: [0.2, 0.9, 0.3], foco: [3, 21, 4] },
+  cripta: { alto: 0x0a0e14, baixo: 0x141a22, luz: 0x8fa6c8, nev: 0x0c1016, forca: 0.0, amb: 3.6, chuva: 0, veu: 0.012, astro: 0, dir: [0.2, 0.9, 0.3], foco: [3, 21, 4] },
   aurora: { alto: 0x6f9fc0, baixo: 0xffdba6, luz: 0xffeccb, nev: 0xe6d6be, forca: 3.2, amb: 2, chuva: 0, veu: 0.004, astro: 0.9, dir: [0.5, 0.16, 1], foco: [15, 13, 8] },
 };
 
@@ -197,10 +197,12 @@ export class Cena {
   /** Fonte de luz quente: `f()` devolve a força, 0 a 1. */
   poeBrasa(x, y, z, c, forca, raio, f) { const b = { x, y, z, c, forca, raio, f }; this.brasas.push(b); return b; }
   /** Postes e tochas da cidade: chamas pequenas num só desenho, e luz quando calha estarem perto. */
-  #tochas() {
-    const l = this.cidade.tochas, p = [], s = []; l.forEach((t, i) => { p.push(t.x, t.y + 0.25, t.z); s.push(t.forca, i * 3.7); this.poeBrasa(t.x, t.y + 0.5, t.z, 0xff9a4e, 30 * t.forca, 15, () => (0.35 + 0.65 * this.escuro) * (0.9 + 0.1 * Math.sin(this.t * 11 + i))); }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('s', new T.Float32BufferAttribute(s, 2));
-    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: this.uf, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: 'attribute vec2 s;varying float q;uniform float esc,t;void main(){q=s.y;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=(1.15+.12*sin(t*13.+s.y))*s.x*esc/max(.5,-p.z);gl_Position=projectionMatrix*p;}',
-      fragmentShader: `varying float q;uniform float t;${RUIDO}\nvoid main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float n=rd(vec2(p.x*3.+q,p.y*2.5-t*3.4+q));float d=length(vec2(p.x*(1.9+p.y*1.2)+(n-.5)*.5,p.y*.9+.12));float f=smoothstep(.62,.1,d),h=smoothstep(1.,0.,length(p))*.22;gl_FragColor=vec4(mix(vec3(1.,.3,.06),vec3(1.,.8,.4),f)*(f*2.6+h),1.);\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; m.renderOrder = 8; this.s.add(m);
+  #tochas() { const l = this.cidade.tochas; l.forEach((t, i) => this.poeBrasa(t.x, t.y + 0.5, t.z, 0xff9a4e, 30 * t.forca, 15, () => (0.35 + 0.65 * this.escuro) * (0.9 + 0.1 * Math.sin(this.t * 11 + i)))); this.poeTochas(l); }
+  /** Chamas pequenas para uma lista de `{x, y, z, forca}`; a luz delas é à parte. */
+  poeTochas(l) {
+    const p = [], s = []; l.forEach((t, i) => { p.push(t.x, t.y + 0.25 * Math.min(1, t.forca * 1.4), t.z); s.push(t.forca, i * 3.7); }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('s', new T.Float32BufferAttribute(s, 2)); g.setAttribute('tom', new T.Float32BufferAttribute(l.flatMap((t) => (t.c && t.c !== 0xffa24e ? [...cor.setHex(t.c).toArray(), 1] : [0, 0, 0, 0])), 4));
+    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: this.uf, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: 'attribute vec2 s;attribute vec4 tom;varying vec4 vT;varying float q;uniform float esc,t;void main(){q=s.y;vT=tom;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=(1.15+.12*sin(t*13.+s.y))*s.x*esc/max(.5,-p.z);gl_Position=projectionMatrix*p;}',
+      fragmentShader: `varying float q;varying vec4 vT;uniform float t;${RUIDO}\nvoid main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float n=rd(vec2(p.x*3.+q,p.y*2.5-t*3.4+q));float d=length(vec2(p.x*(1.9+p.y*1.2)+(n-.5)*.5,p.y*.9+.12));float f=smoothstep(.62,.1,d),h=smoothstep(1.,0.,length(p))*.22;vec3 c=mix(vec3(1.,.3,.06),vec3(1.,.8,.4),f);c=mix(c,vT.rgb*(.5+.8*f),vT.a);gl_FragColor=vec4(c*(f*2.6+h),1.);\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; m.renderOrder = 8; this.s.add(m); return m;
   }
   /** 0 baixa, 1 média, 2 alta: camadas de névoa, erva, distância das árvores e sombras. */
   qualidade(n) {
@@ -236,6 +238,11 @@ export class Cena {
     this.grade.position.y = p.gradeAlt * (ALTO - 0.35) + (this.tremor > 0 ? Math.sin(t * 70) * 0.05 * this.tremor : 0); this.grade.rotation.x = p.gradeHp <= 0 ? 0.22 : 0; this.tremor = Math.max(0, this.tremor - dt * 4); this.roda.rotation.x = p.gradeAlt * 14;
     this.torroes.count = Math.min(60, p.turfa);
     this.efe.passo(dt);
+  }
+  /** Em que se pisa aqui: é o que escolhe o som e o pó dos passos. */
+  piso(p, alto = false) {
+    if (alto) return 'madeira'; const r = this.reg; if (r === 'cripta') return 'pedra'; const h = alt(p.x, p.z); if (p.y > h + 0.35) return r === 'lagoa' || r === 'costa' ? 'madeira' : 'pedra'; if (r === 'portagem' || (p.z > 0 && p.z < 80 && Math.abs(p.x) < 5)) return 'pedra';
+    if (r === 'neve') return 'neve'; if (r === 'brasa' || r === 'cinza') return 'cinza'; if (r === 'paul' || r === 'lagoa') return h < 0.5 ? 'lama' : 'erva'; return aEstrada(p.x, p.z) < 2.6 ? 'terra' : 'erva';
   }
   /** Debaixo da terra só fica o que é de lá: o céu, a água, a terra e a cidade saem de cena. */
   #fecha(sim) { this.fechado = sim; if (sim) { this.foraDeCena = this.s.children.filter((o) => o.visible && (o === this.ceu || o === this.agua || this.mundo.has(o))); for (const o of this.foraDeCena) o.visible = false; } else { for (const o of this.foraDeCena ?? []) o.visible = true; } }

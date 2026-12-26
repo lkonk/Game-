@@ -1,5 +1,6 @@
 // quest-itens.js — armas, armaduras e amuletos em números: tipos, raridades, sorteio, atributos da Sentinela, experiência e encomendas.
 import { N, escolhe, prende } from './core.js';
+import { TALENTOS } from './quest-talentos.js';
 
 export const RARIDADES = [{ nome: 'Comum', cor: '#cfc8b4', ferro: 1 }, { nome: 'Raro', cor: '#86c8f0', ferro: 1 }, { nome: 'Nobre', cor: '#efc255', ferro: 3 }, { nome: 'Relíquia', cor: '#ff9a72', ferro: 6 }];
 export const ESPACOS = { arma: 'Arma', elmo: 'Cabeça', peito: 'Corpo', amuleto: 'Amuleto' };
@@ -18,16 +19,19 @@ const RELIQUIAS = { arma: ['Voto de Sal', 'Quebra-Nevoeiro', 'Última Badalada',
 /** Propriedades extra das peças nobres e das relíquias. */
 const EXTRAS = { arma: [['critico', 0.08], ['sorve', 2], ['recuo', 0.6], ['dano', 0.4]], peito: [['folego', 14], ['vida', 14], ['vel', 0.03], ['cura', 0.25]], elmo: [['folego', 12], ['critico', 0.05], ['vida', 10], ['sorte', 0.2]], amuleto: [['vida', 14], ['folego', 12], ['critico', 0.06], ['dano', 0.3]] };
 /** O que cada senhor do ermo guardava. */
-export const TESOUROS = { abade: { t: 'osso', r: 3, n: 'Dedo do Abade', x: [['vida', 25], ['cura', 0.4]] }, mae: { t: 'lanca', r: 3, n: 'Espinho do Breu', x: [['sorve', 4], ['critico', 0.12]] }, alcaide: { t: 'montante', r: 3, n: 'Montante do Alcaide', x: [['dano', 0.5], ['recuo', 0.6]] }, barqueiro: { t: 'coroa', r: 3, n: 'Coroa dos Afogados', x: [['vida', 30], ['critico', 0.1]] } };
+export const TESOUROS = { abade: { t: 'osso', r: 3, n: 'Dedo do Abade', x: [['vida', 25], ['cura', 0.4]] }, mae: { t: 'lanca', r: 3, n: 'Espinho do Breu', x: [['sorve', 4], ['critico', 0.12]] }, alcaide: { t: 'montante', r: 3, n: 'Montante do Alcaide', x: [['dano', 0.5], ['recuo', 0.6]] }, barqueiro: { t: 'coroa', r: 3, n: 'Coroa dos Afogados', x: [['vida', 30], ['critico', 0.1]] },
+  viuva: { t: 'capuz', r: 3, n: 'Véu da Viúva', x: [['folego', 22], ['critico', 0.1]] }, fundidor: { t: 'couraca', r: 3, n: 'Peito do Fundidor', x: [['vida', 30], ['recuo', 0.5]] }, rei: { t: 'espada', r: 3, n: 'Espada do Rei Debaixo', x: [['critico', 0.14], ['sorve', 4], ['dano', 0.4]], e: 'gelo' }, bispo: { t: 'pedraluz', r: 3, n: 'Olho do Bispo', x: [['vida', 22], ['critico', 0.08]] }, cavaleiro: { t: 'montante', r: 2, n: 'Montante sem Senhor', x: [['critico', 0.08]] } };
+/** Runa que cada senhor larga. */
+export const RUNA_DE = { viuva: 'gelo', fundidor: 'fogo', bispo: 'veneno', rei: 'fogo', mae: 'veneno' };
 export const INICIAIS = { brites: ['alabarda', 'Alabarda da porta'], fernao: ['martelo', 'Martelo da forja'], mecia: ['lanca', 'Lança do paul'], gaspar: ['cajado', 'Cajado do guardião'] };
 
-export const rpgNovo = (quem = 'brites') => ({ nivel: 1, xp: 0, pontos: 0, forca: 0, vigor: 0, folego: 0, saco: [], eq: { arma: { id: 1, t: INICIAIS[quem][0], r: 0, nv: 1, m: 0, n: INICIAIS[quem][1], x: [] }, elmo: null, peito: null, amuleto: null }, seq: 1, enc: {}, feitas: {}, conta: {}, dicas: {} });
+export const rpgNovo = (quem = 'brites') => ({ nivel: 1, xp: 0, pontos: 0, forca: 0, vigor: 0, folego: 0, saco: [], eq: { arma: { id: 1, t: INICIAIS[quem][0], r: 0, nv: 1, m: 0, n: INICIAIS[quem][1], x: [] }, elmo: null, peito: null, amuleto: null }, seq: 1, enc: {}, feitas: {}, conta: {}, dicas: {}, tal: {}, lume: 0, runas: { fogo: 0, gelo: 0, veneno: 0 } });
 export const SACO = 20, REFORCO = 5;
 
 /** Sorteia uma peça. `nv` é o perigo do sítio (1 a 5), `min` a raridade mínima. */
 export function gera(R, nv, { min = 0, s = null, sorte = 0, t = null } = {}) {
   const k = 1 + sorte, a = Math.random(), p3 = 0.007 * nv * k, p2 = p3 + (0.03 + 0.04 * nv) * k, p1 = p2 + (0.17 + 0.05 * nv) * k; const r = Math.max(min, a < p3 ? 3 : a < p2 ? 2 : a < p1 ? 1 : 0), e = s ?? escolhe(['arma', 'arma', 'arma', 'peito', 'peito', 'elmo', 'elmo', 'amuleto']), tipo = t ?? escolhe(POR[e]), T = TIPOS[tipo];
-  const x = [], q = [...EXTRAS[T.s]]; for (let i = 1; i < r; i++) { const [c, v] = q.splice((Math.random() * q.length) | 0, 1)[0]; x.push([c, Math.round(v * (0.8 + Math.random() * 0.5) * 100) / 100]); } return { id: ++R.seq, t: tipo, r, nv: prende(Math.round(nv), 1, 6), m: 0, n: r === 3 ? escolhe(RELIQUIAS[T.s]) : `${T.nome} ${escolhe(SOBRENOME[r])}`, x };
+  const x = [], q = [...EXTRAS[T.s]]; for (let i = 1; i < r; i++) { const [c, v] = q.splice((Math.random() * q.length) | 0, 1)[0]; x.push([c, Math.round(v * (0.8 + Math.random() * 0.5) * 100) / 100]); } const eR = e === 'arma' && Math.random() < [0, 0.05, 0.22, 0.5][r] ? { e: escolhe(['fogo', 'gelo', 'veneno']) } : {}; return { ...eR, id: ++R.seq, t: tipo, r, nv: prende(Math.round(nv), 1, 6), m: 0, n: r === 3 ? escolhe(RELIQUIAS[T.s]) : `${T.nome} ${escolhe(SOBRENOME[r])}`, x };
 }
 export const tesouro = (R, quem, nv) => ({ id: ++R.seq, nv, m: 0, ...structuredClone(TESOUROS[quem]) });
 
@@ -36,11 +40,16 @@ export function valores(i) {
   const T = TIPOS[i.t], v = {}, som = (k, q) => { v[k] = (v[k] ?? 0) + q; }; if (T.s === 'arma') { v.dano = T.dano + i.r * 0.3 + (i.nv - 1) * 0.1 + i.m * 0.15; if (T.recuo) v.recuo = T.recuo; if (T.luz) v.luz = T.luz * (1 + i.r); } else if (T.s === 'amuleto') { for (const k of ['folego', 'cura', 'vida', 'luz', 'vel', 'sorve', 'sorte', 'critico']) if (T[k]) v[k] = T[k] * (1 + i.r * 0.35 + i.m * 0.08); } else { v.vida = Math.round(T.vida * (1 + i.r * 0.35) + (i.nv - 1) * 2 + i.m * 3); v.defesa = T.defesa * (1 + i.r * 0.2) + i.m * 0.008; for (const k of ['folego', 'vel']) if (T[k]) v[k] = T[k]; }
   for (const [k, q] of i.x) som(k, q); return v;
 }
+/** Quantas moedas vale uma peça para quem a compra. */
+export const valor = (i) => [5, 12, 32, 85][i.r] + (i.nv - 1) * 3 + i.m * 4 + (i.e ? 15 : 0);
+/** Distância da mão à ponta de cada arma. */
+const PONTA = { espada: 1.05, montante: 1.7, machado: 0.95, maca: 0.95, alabarda: 1.95, martelo: 1.35, lanca: 2.4, cajado: 1.75 };
 const LENTO = { brites: 1, fernao: 1.12, mecia: 0.95, gaspar: 1 };
 /** Tudo o que a Sentinela vale com um dado equipamento. É só contas: a mochila usa-a para comparar. */
 export function atributos(quem, R, melhorias, eq = R.eq) {
-  const s = N.sentinelas[quem], T = TIPOS[eq.arma?.t ?? 'espada'], a = { dano: s.dano + R.forca * 0.15 + (R.nivel - 1) * 0.03 + (melhorias?.has('gume') ? 0.6 : 0), vida: s.hp + R.vigor * 10 + (R.nivel - 1) * 2 + (melhorias?.has('cota') ? 35 : 0), defesa: 0, folego: N.heroi.folego + R.folego * 9, recupera: s.recupera * (1 + R.folego * 0.05), vel: 0, luz: s.luz, alcance: T.alcance, golpe: T.golpe * LENTO[quem], custo: T.custo, sorve: 0, critico: 0.03, sorte: 0, cura: 0, recuo: 0 };
-  for (const e in eq) if (eq[e]) { const v = valores(eq[e]); for (const k in v) a[k] += v[k]; } a.vel = s.vel * (1 + prende(a.vel, -0.15, 0.25)); a.defesa = prende(a.defesa, 0, 0.6); a.vida = Math.round(a.vida); a.folego = Math.round(a.folego); return a;
+  const s = N.sentinelas[quem], T = TIPOS[eq.arma?.t ?? 'espada'], a = { dano: s.dano + R.forca * 0.15 + (R.nivel - 1) * 0.03 + (melhorias?.has('gume') ? 0.6 : 0), vida: s.hp + R.vigor * 10 + (R.nivel - 1) * 2 + (melhorias?.has('cota') ? 35 : 0), defesa: 0, folego: N.heroi.folego + R.folego * 9, recupera: s.recupera * (1 + R.folego * 0.05), vel: 0, luz: s.luz, alcance: T.alcance, golpe: T.golpe * LENTO[quem], custo: T.custo, sorve: 0, critico: 0.03, sorte: 0, cura: 0, recuo: 0,
+    apara: N.heroi.apara, bloqueio: T.golpe > 0.55 ? 0.12 : 0, carrega: 1, aberta: 0, brasa: 0, recarga: R.nivel >= 5 ? 0.75 : 1, calor: 1, executa: false, danca: false, contragolpe: false, persiste: false, onda: false, habFogo: false, elem: eq.arma?.e ?? null, ponta: PONTA[eq.arma?.t] ?? 1.5 };
+  for (const e in eq) if (eq[e]) { const v = valores(eq[e]); for (const k in v) a[k] += v[k]; } for (const id in R.tal ?? {}) TALENTOS[id]?.faz(a); if (R.bencao === 'forca') a.dano += 0.35; else if (R.bencao === 'pedra') a.defesa += 0.1; else if (R.bencao === 'vento') { a.vel += 0.08; a.folego += 20; } a.vel = s.vel * (1 + prende(a.vel, -0.15, 0.25)); a.defesa = prende(a.defesa, 0, 0.6); a.vida = Math.round(a.vida); a.folego = Math.round(a.folego); return a;
 }
 const pc = (v) => `${Math.round(v * 100)} %`, dez = (v) => `${Math.round((1 + v) * 10)}`;
 /** Como cada atributo se escreve: rótulo e formato. */
@@ -48,12 +57,12 @@ export const ROTULOS = { dano: ['Dano', dez], golpe: ['Rapidez', (v) => (1 / v).
 /** Diferenças entre dois conjuntos de atributos: [rótulo, valor novo, sinal]. */
 export function compara(a, b) { const l = []; for (const k in ROTULOS) { const [n, f] = ROTULOS[k], x = f(a[k]), y = f(b[k]); if (x !== y) l.push([n, x, y, Math.sign((b[k] - a[k]) * (k === 'golpe' ? -1 : 1))]); } return l; }
 /** Nota única, para saber se uma peça é melhor do que a que se traz. */
-export const nota = (a) => ((1 + a.dano) / a.golpe) * 26 * (1 + a.critico) * (0.7 + a.alcance * 0.1) + a.vida / (1 - a.defesa) * 0.55 + a.folego * 0.12 + a.vel * 5 + a.sorve * 3 + a.luz * 1.5 + a.cura * 12 + a.recuo * 6 + a.sorte * 12;
+export const nota = (a) => ((1 + a.dano) / a.golpe) * 26 * (1 + a.critico) * (0.7 + a.alcance * 0.1) + a.vida / (1 - a.defesa) * 0.55 + a.folego * 0.12 + a.vel * 5 + a.sorve * 3 + a.luz * 1.5 + a.cura * 12 + a.recuo * 6 + a.sorte * 12 + (a.elem ? 9 : 0);
 export const melhor = (quem, R, mel, i) => nota(atributos(quem, R, mel, { ...R.eq, [TIPOS[i.t].s]: i })) > nota(atributos(quem, R, mel)) + 0.5;
 
 // ---------- Experiência ----------
 export const falta = (nivel) => 45 + nivel * 45;
-export const XP = { afogado: 5, rastejo: 5, sineiro: 14, casco: 18, enforcado: 8, lanceiro: 12, abade: 160, mae: 170, alcaide: 200, barqueiro: 250, lugar: 20, limpo: 25, salvou: 25, noite: 60, fogo: 10, arca: 6 };
+export const XP = { afogado: 5, rastejo: 5, sineiro: 14, casco: 18, enforcado: 8, lanceiro: 12, abade: 160, mae: 170, alcaide: 200, barqueiro: 250, arqueiro: 10, escudeiro: 14, brasido: 9, carpideira: 13, gelado: 12, cavaleiro: 120, viuva: 280, fundidor: 320, rei: 420, bispo: 220, evento: 35, lugar: 20, limpo: 25, salvou: 25, noite: 60, fogo: 10, arca: 6 };
 /** Habilidade de cada Sentinela: `raio` em metros, `dano` multiplica o golpe. */
 export const HABIL = {
   brites: { nome: 'Varrimento', diz: 'Roda a arma e atinge tudo à volta.', dur: 0.62, bate: 0.42, raio: 3.9, dano: 1.8, forca: 10, espera: 12 }, fernao: { nome: 'Abalo', diz: 'Bate no chão e deixa as bestas tontas.', dur: 0.78, bate: 0.52, raio: 5, dano: 1.5, forca: 6, tonta: 1.8, espera: 14 },
@@ -71,6 +80,9 @@ export const ENCOMENDAS = {
   pontas: { de: 'ferreira', t: 'Ferro da guarda velha', d: 'Abate 4 lanceiros.', conta: 'lanceiro', n: 4, ganha: { ferro: 6 }, xp: 80, item: { min: 1, s: 'arma' } },
   cascos: { de: 'ferreira', t: 'Tábuas e cravos', d: 'Abate 3 cascos.', conta: 'casco', n: 3, ganha: { ferro: 5 }, xp: 80, item: { min: 2, s: 'peito' } },
   perdidos: { de: 'deao', t: 'Os que ficaram lá fora', d: 'Manda para a Portagem 3 grupos de gente perdida.', conta: 'salvos', n: 3, ganha: { pao: 6 }, xp: 90, item: { min: 2, s: 'elmo' } },
+  guarda: { de: 'ferreira', t: 'Aço contra aço', d: 'Apara 8 golpes.', conta: 'aparou', n: 8, ganha: { ferro: 4, ouro: 30 }, xp: 80, item: { min: 2, s: 'arma' } },
+  caminho: { de: 'taberneiro', t: 'Coisas da estrada', d: 'Resolve 3 acontecimentos no caminho.', conta: 'evento', n: 3, ganha: { ouro: 60, pao: 3 }, xp: 90, item: { min: 1, s: 'amuleto' } },
+  cripta: { de: 'deao', t: 'O que está debaixo da Sé', d: 'Desce à cripta e vence o Bispo Emparedado.', conta: 'bispo', n: 1, ganha: { ouro: 120 }, xp: 180, item: { min: 2, s: 'elmo' } },
   terra: { de: 'deao', t: 'Terra limpa', d: 'Limpa 6 lugares.', conta: 'limpou', n: 6, ganha: { ervas: 3 }, xp: 110, item: { min: 2, s: null } },
 };
 /** Bestas com nome: a mais forte de cada lugar sem senhor. */
