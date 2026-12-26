@@ -7,12 +7,15 @@ const PEDRA = 0x8b887b, PEDRA2 = 0x6f6d64, PAU = 0x3b2b1e, TABUA = 0x6b4f34, CAL
 
 /** Constrói tudo e devolve luzes (`brasas`), tochas e pontos úteis à cena. */
 export class Cidade {
-  constructor(cena) { this.cena = cena; this.S = cena.sol; this.r = semente(1312); this.tochas = []; this.malhas = []; this.#portagem(); this.#se(); this.#praca(); this.#paco(); this.#muros(); this.#lugares(); }
+  constructor(cena) { this.cena = cena; this.S = cena.sol; this.sr = 1312; /** Sorte de estado guardado: cada obra lembra-se de onde ia, e refaz-se igual. */ this.r = () => { this.sr = (this.sr + 0x6d2b79f5) | 0; let t = Math.imul(this.sr ^ (this.sr >>> 15), 1 | this.sr); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; this.k = 1; this.vez = 0; this.mudo = false; this.tochas = []; this.malhas = []; this.#portagem(); this.#se(); this.#praca(); this.#paco(); this.#muros(); this.#lugares(); }
   um(l) { return l[(this.r() * l.length) | 0]; }
-  obra(f, x, z, raio, longe = 300) { const o = new Obra(this.r); f(o); const m = o.fim(this.cena); this.malhas.push({ m, x, z, raio, longe }); return m; }
+  /** Marca uma obra no mapa: corre a planta oca (colisões, tochas) e deixa a malha para quando alguém se aproximar. */
+  obra(f, x, z, raio, longe = 300, extra) { const e = { f, x, z, raio, longe, s: this.sr, m: null, dela: [], ...extra }; if (!this.mudo) { this.malhas.push(e); const d = this.dono; this.dono = e; f(new Obra(this.r, true)); this.dono = d; } else f(new Obra(this.r, true)); return e; }
+  #ergue(e) { const g = this.sr, C = this.cena; this.sr = e.s; this.mudo = C.sol.mudo = true; this.dono = e; const o = new Obra(this.r); e.f(o); e.m = o.fim(C); this.dono = null; this.mudo = C.sol.mudo = false; this.sr = g; if (e.pos) { e.m.position.set(...e.pos); e.m.matrixAutoUpdate = true; } for (const m of [e.m, ...e.dela]) C.mundo?.add(m); }
+  #apaga(e) { for (const m of [e.m, ...e.dela]) { m.removeFromParent(); m.geometry.dispose(); this.cena.mundo?.delete(m); } e.m = null; e.dela = []; }
   /** Caixa de colisão no referencial da obra; só serve para rotações de 90°. */
   solido(o, x0, x1, y0, y1, z0, z1, op) { const a = new T.Vector3(x0, y0, z0).applyMatrix4(o.m), b = new T.Vector3(x1, y1, z1).applyMatrix4(o.m); return this.S.por(Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y), Math.min(a.z, b.z), Math.max(a.z, b.z), op); }
-  tocha(x, y, z, forca = 1) { this.tochas.push({ x, y, z, forca }); }
+  tocha(x, y, z, forca = 1) { if (!this.mudo) this.tochas.push({ x, y, z, forca }); }
 
   /** Casa de empena virada à rua (+z local): rés do chão em pedra, sobrado em taipa que avança, telhado íngreme. */
   casa(o, x, z, w, d, ry, { andar = true, y = 0, loja = false, torta = 0.03 } = {}) {
@@ -116,6 +119,11 @@ export class Cidade {
     aqui('nau', (o, x, z, y) => { const c = 0x4b3a2a; o.em(x, y - 0.8, z, 0.6); for (let i = 0; i < 13; i++) for (const s of [-1, 1]) { const t = Math.abs(i - 6) / 7, h = 5.4 - t * 1.2 - (s > 0 && i > 5 ? 2.4 : 0), w = 3.2 * (1 - t * t * 0.8); for (let k = 0; k < 4; k++) o.bloco(0.24, h / 4 + 0.25, 0.3, s * w * (0.35 + Math.sin(((k + 0.5) / 4) * 1.5) * 0.66), (k + 0.5) * (h / 4), (i - 6) * 1.55, c, 4, 0, 0, -s * (0.95 - k * 0.28)); if (s < 0 || i < 5) for (let k = 0; k < 6; k++) if (r() < 0.8) o.bloco(0.1, 0.62, 1.6, s * (w * (0.42 + Math.sin(((k + 0.6) / 6) * 1.45) * 0.64) + 0.1), 0.5 + k * 0.72, (i - 6) * 1.55, TABUA, 4, 0, 0, -s * (0.75 - k * 0.12)); } o.bloco(0.4, 0.5, 20, 0, 0.2, 0, PAU, 4); o.bloco(0.45, 11, 0.45, 0.4, 5.4, 1, PAU, 4, 0.12, 0, 0.2); o.bloco(6, 0.24, 0.24, -0.6, 8.2, 1.4, PAU, 4, 0, 0, 0.3); o.bloco(4.4, 3.2, 0.04, -0.4, 6.4, 1.5, 0x8d8468, 2, 0.1, 0, 0.3); this.S.por(x - 1.4, x + 1.4, y - 3, y + 3, z - 5, z + 6, { cam: false }); });
     aqui('ermida', (o, x, z, y) => { o.em(x, y, z); o.bloco(5.4, 6, 8, 0, 1.4, 0, PEDRA, 1); o.aguas(5.4, 8, 3.8, 0, 4.4, 0, 0x343a3c, 0.35); for (const s of [-1, 1]) o.empena(5.4, 3.8, 0.4, 0, 4.4, s * 3.8, PEDRA, 1); o.bloco(1.5, 2.4, 0.2, 0, 1.2, -4.05, 0x1b1713, 4); o.bloco(1.3, 1.3, 0.1, 0, 5.4, -4.05, 0xffffff, 6); for (const s of [-1, 1]) o.bloco(0.4, 2, 0.4, s * 0.6, 9, -3.4, PEDRA2, 1); o.bloco(1.8, 0.4, 0.6, 0, 10.1, -3.4, PEDRA2, 1); this.S.por(x - 2.7, x + 2.7, y - 2, y + 6, z - 4, z + 4); });
   }
-  anima(cam, dt = 0) { const c = cam.position; for (const [m, v] of this.giros ?? []) m.rotation.z += v * dt; for (const p of this.malhas) p.m.visible = Math.hypot(p.x - c.x, p.z - c.z) - p.raio < p.longe * this.k; }
+  /** Mostra o que está ao alcance. O que falta ergue-se um de cada vez, o mais perto primeiro; o que ficou muito para trás larga a memória. */
+  anima(cam, dt = 0) {
+    const c = cam.position; let prox = null, pd = 1e9; this.vez++; for (const p of this.malhas) { const d = Math.hypot(p.x - c.x, p.z - c.z) - p.raio, l = p.longe * this.k; if (!p.m) { if (d < l + 30) { if (d < 70) this.#ergue(p); else if (d - l < pd) { pd = d - l; prox = p; } } if (!p.m) continue; } else if (d > l + 140) { this.#apaga(p); continue; }
+      p.m.visible = d < l; if (p.dela.length) p.dela.forEach((m, i) => { m.visible = p.m.visible && (d < 45) === !i; }); if (p.gira && p.m.visible) p.m.rotation.z = (p.ang = (p.ang ?? 0) + p.gira * dt); }
+    if (prox && (this.vez % 5 === 0 || this.pressa > 0)) this.#ergue(prox); if (this.pressa > 0) this.pressa--;
+  }
   qualidade(n) { this.k = [0.55, 0.8, 1][n]; }
 }

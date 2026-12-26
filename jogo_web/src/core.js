@@ -81,10 +81,10 @@ export const vira = (de, para, passo) => de + prende(Math.atan2(Math.sin(para - 
 
 /** Mundo de caixas alinhadas sobre um terreno `alt(x,z)`; os corpos são cilindros que sobem degraus baixos sozinhos. */
 export class Solidos {
-  constructor(alt = () => 0) { this.l = []; this.alt = alt; this.g = new Map(); this.vez = 0; }
-  por(x0, x1, y0, y1, z0, z1, o = {}) { const c = { x0, x1, y0, y1, z0, z1, on: true, cam: true, v: 0, ...o }; this.l.push(c); for (let i = Math.floor(x0 / 8); i <= Math.floor(x1 / 8); i++) for (let k = Math.floor(z0 / 8); k <= Math.floor(z1 / 8); k++) { const n = i * 4096 + k; (this.g.get(n) ?? this.g.set(n, []).get(n)).push(c); } return c; }
+  constructor(alt = () => 0) { this.alt = alt; this.g = new Map(); this.vez = 0; }
+  por(x0, x1, y0, y1, z0, z1, o = {}) { if (this.mudo) return {}; const c = { x0, x1, y0, y1, z0, z1, on: true, cam: true, v: 0, ...o }; for (let i = Math.floor(x0 / 8); i <= Math.floor(x1 / 8); i++) for (let k = Math.floor(z0 / 8); k <= Math.floor(z1 / 8); k++) { const n = i * 4096 + k; (this.g.get(n) ?? this.g.set(n, []).get(n)).push(c); } return c; }
   /** Tira uma caixa posta antes: a masmorra refaz-se a cada descida. */
-  tira(c) { const i = this.l.indexOf(c); if (i >= 0) this.l.splice(i, 1); for (const [k, q] of this.g) { const n = q.indexOf(c); if (n >= 0) { q.splice(n, 1); if (!q.length) this.g.delete(k); } } }
+  tira(c) { for (let i = Math.floor(c.x0 / 8); i <= Math.floor(c.x1 / 8); i++) for (let k = Math.floor(c.z0 / 8); k <= Math.floor(c.z1 / 8); k++) { const n = i * 4096 + k, q = this.g.get(n), a = q ? q.indexOf(c) : -1; if (a < 0) continue; q.splice(a, 1); if (!q.length) this.g.delete(n); } }
   /** Alguma caixa ocupa este ponto? */
   dentro(x, y, z) { for (const c of this.perto(x, x, z, z)) if (c.on && y > c.y0 && y < c.y1 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) return true; return false; }
   /** Caixas que tocam o retângulo dado, sem repetir. */

@@ -123,6 +123,6 @@ function bermas(C) {
 
 /** Levanta tudo o que fica longe da Portagem. */
 export function ergue(cena) {
-  const C = cena.cidade; C.lume = (x, y, z, c, k = 1) => cena.poeBrasa(x, y, z, c, 34 * k, 17 + 5 * k, () => 0.85 + 0.15 * Math.sin(cena.t * 1.3 + x));
+  const C = cena.cidade; C.lume = (x, y, z, c, k = 1) => C.mudo || cena.poeBrasa(x, y, z, c, 34 * k, 17 + 5 * k, () => 0.85 + 0.15 * Math.sin(cena.t * 1.3 + x));
   for (const [id, f] of Object.entries(PLANTAS)) { const l = LUGAR[id]; C.obra((o) => f(C, o, l.x, l.z, l.y), l.x, l.z, l.r, { colosso: 620, fornalha: 620, farol: 620, convento: 560, reis: 420 }[id] ?? 360); } bermas(C);
 }

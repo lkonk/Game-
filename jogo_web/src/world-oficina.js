@@ -95,31 +95,49 @@ export function materiaObra() {
 }
 
 const CUBO = (() => { const g = new T.BoxGeometry(1, 1, 1).toNonIndexed(); return { p: g.attributes.position.array, n: g.attributes.normal.array, u: g.attributes.uv.array }; })();
-const LADOS = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]], K = new T.Color(), VV = new T.Vector3(), E = new T.Euler(), M3 = new T.Matrix4();
-/** Junta peças num só desenho. `em` muda o referencial; as medidas são sempre em metros. */
+const LADOS = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]], K = new T.Color(), VV = new T.Vector3(), VN = new T.Vector3(), E = new T.Euler(), M3 = new T.Matrix4();
+/** Depois de chegarem à placa, os vetores saem da memória do navegador. */
+const solta = function () { this.array = null; }, bruto = (a, k, norma) => { const b = new T.BufferAttribute(a, k, norma); b.onUpload(solta); return b; };
+/** Aperta uma malha solta (três vértices por triângulo): junta os vértices repetidos vizinhos, põe índice e guarda normais em 8 bits e cores em 16. `P N C` vêm em vírgula flutuante; `U` e `K` só nas obras. Fica em metade da memória e a placa trabalha cada vértice uma vez. */
+export function aperta(n, P, N, C, U, K) {
+  const I = new (n > 65535 ? Uint32Array : Uint16Array)(n), de = new Uint32Array(n); let m = 0;
+  for (let i = 0; i < n; i++) { const a = i * 3; let o = -1; for (let q = m - 1; q >= 0 && q > m - 10; q--) { const j = de[q], b = j * 3; if (P[a] === P[b] && P[a + 1] === P[b + 1] && P[a + 2] === P[b + 2] && Math.abs(N[a] - N[b]) + Math.abs(N[a + 1] - N[b + 1]) + Math.abs(N[a + 2] - N[b + 2]) < 0.02 && C[a] === C[b] && C[a + 1] === C[b + 1] && C[a + 2] === C[b + 2] && (!U || (U[i * 2] === U[j * 2] && U[i * 2 + 1] === U[j * 2 + 1] && K[i] === K[j]))) { o = q; break; } } if (o < 0) { o = m; de[m++] = i; } I[i] = o; }
+  const g = new T.BufferGeometry(), p = new Float32Array(m * 3), v = new Int8Array(m * 4), c = new Uint16Array(m * 4), u = U && new Float32Array(m * 2); let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+  for (let q = 0; q < m; q++) { const i = de[q], a = i * 3, x = (p[q * 3] = P[a]), y = (p[q * 3 + 1] = P[a + 1]), z = (p[q * 3 + 2] = P[a + 2]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; for (let k = 0; k < 3; k++) { v[q * 4 + k] = Math.round(N[a + k] * 127); c[q * 4 + k] = Math.round(Math.min(1, Math.max(0, C[a + k])) * 65535); } if (U) { u[q * 2] = U[i * 2]; u[q * 2 + 1] = U[i * 2 + 1]; v[q * 4 + 3] = K[i]; } }
+  g.setAttribute('position', bruto(p, 3)); if (U) { const b = new T.InterleavedBuffer(v, 4).onUpload(solta); g.setAttribute('normal', new T.InterleavedBufferAttribute(b, 3, 0, true)); g.setAttribute('pad', new T.InterleavedBufferAttribute(b, 1, 3, false)); g.setAttribute('uv', bruto(u, 2)); } else g.setAttribute('normal', bruto(v, 4, true));
+  g.setAttribute('color', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(c, 4).onUpload(solta), 3, 0, true)); g.setIndex(bruto(I.length === n && m <= 65535 && I instanceof Uint32Array ? Uint16Array.from(I) : I, 1));
+  g.boundingSphere = new T.Sphere(new T.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2); g.boundingBox = new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1)); return g;
+}
+/** `funde` e `aperta` de uma vez, para o que já não muda. */
+export const cose = (l) => { const g = funde(l), a = g.attributes; return aperta(a.position.count, a.position.array, a.normal.array, a.color.array); };
+
+/** Junta peças num só desenho. `em` muda o referencial; as medidas são sempre em metros. `oca` só corre a planta (colisões, luzes, sorte), sem fazer malha. */
 export class Obra {
-  constructor(r = Math.random) { this.P = []; this.N = []; this.C = []; this.U = []; this.K = []; this.m = new T.Matrix4(); this.r = r; }
+  constructor(r = Math.random, oca = false) { this.oca = oca; this.n = 0; this.cabe = 0; this.m = new T.Matrix4(); this.r = r; }
   em(x, y, z, ry = 0) { this.m.makeRotationY(ry).setPosition(x, y, z); return this; }
   #tom(c, j) { K.set(c); if (j) K.offsetHSL(0, 0, (this.r() - 0.5) * j); return K; }
+  #cresce(q) { if (this.n + q <= this.cabe) return; const c = (this.cabe = Math.max(4096, (this.n + q) * 2)); for (const [k, i] of [['P', 3], ['N', 3], ['C', 3], ['U', 2], ['K', 1]]) { const a = new Float32Array(c * i); if (this[k]) a.set(this[k].subarray(0, this.n * i)); this[k] = a; } }
+  #ponto(k, u, v, pad) { const n = this.n++, i = n * 3, { P, N, C, U } = this; P[i] = VV.x; P[i + 1] = VV.y; P[i + 2] = VV.z; N[i] = VN.x; N[i + 1] = VN.y; N[i + 2] = VN.z; C[i] = k.r; C[i + 1] = k.g; C[i + 2] = k.b; U[n * 2] = u; U[n * 2 + 1] = v; this.K[n] = pad; }
   bloco(w, h, d, x, y, z, c, pad = 0, rx = 0, ry = 0, rz = 0) {
-    const t = [w, h, d], k = this.#tom(c, 0.05), gira = rx || ry || rz; if (gira) M3.makeRotationFromEuler(E.set(rx, ry, rz, 'YXZ')); const uo = pad === 1 || pad === 3 ? 0 : this.r() * 9;
-    for (let i = 0; i < 36; i++) {
-      VV.set(CUBO.p[i * 3] * w, CUBO.p[i * 3 + 1] * h, CUBO.p[i * 3 + 2] * d); if (gira) VV.applyMatrix4(M3); VV.x += x; VV.y += y; VV.z += z; VV.applyMatrix4(this.m); this.P.push(VV.x, VV.y, VV.z);
-      VV.set(CUBO.n[i * 3], CUBO.n[i * 3 + 1], CUBO.n[i * 3 + 2]); if (gira) VV.applyMatrix4(M3); VV.transformDirection(this.m); this.N.push(VV.x, VV.y, VV.z); this.C.push(k.r, k.g, k.b); const l = LADOS[(i / 6) | 0]; let u = CUBO.u[i * 2] * t[l[0]], v = CUBO.u[i * 2 + 1] * t[l[1]]; if (pad === 4 && t[l[0]] > t[l[1]]) [u, v] = [v, u]; this.U.push(u + uo, v); this.K.push(pad);
-    } return this;
+    if (this.oca) { this.r(); if (pad !== 1 && pad !== 3) this.r(); return this; }
+    const t = [w, h, d], k = this.#tom(c, 0.05), gira = rx || ry || rz; if (gira) M3.makeRotationFromEuler(E.set(rx, ry, rz, 'YXZ')); const uo = pad === 1 || pad === 3 ? 0 : this.r() * 9; this.#cresce(36);
+    for (let f = 0; f < 6; f++) { const l = LADOS[f], a = f * 6; VN.set(CUBO.n[a * 3], CUBO.n[a * 3 + 1], CUBO.n[a * 3 + 2]); if (gira) VN.applyMatrix4(M3); VN.transformDirection(this.m); for (let i = a; i < a + 6; i++) {
+      VV.set(CUBO.p[i * 3] * w, CUBO.p[i * 3 + 1] * h, CUBO.p[i * 3 + 2] * d); if (gira) VV.applyMatrix4(M3); VV.x += x; VV.y += y; VV.z += z; VV.applyMatrix4(this.m);
+      let u = CUBO.u[i * 2] * t[l[0]], v = CUBO.u[i * 2 + 1] * t[l[1]]; if (pad === 4 && t[l[0]] > t[l[1]]) [u, v] = [v, u]; this.#ponto(k, u + uo, v, pad);
+    } } return this;
   }
   /** Qualquer geometria, com `eu`/`ev` metros por unidade de uv. */
   forma(g, c, pad = 0, eu = 1, ev = 1) {
-    g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, k = this.#tom(c, 0.03);
-    for (let i = 0; i < p.count; i++) { VV.fromBufferAttribute(p, i).applyMatrix4(this.m); this.P.push(VV.x, VV.y, VV.z); VV.fromBufferAttribute(n, i).transformDirection(this.m); this.N.push(VV.x, VV.y, VV.z); this.C.push(k.r, k.g, k.b); this.U.push((u ? u.getX(i) : 0) * eu, (u ? u.getY(i) : 0) * ev); this.K.push(pad); } return this;
+    if (this.oca) { this.r(); return this; } const X = g.index, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, k = this.#tom(c, 0.03), q = X ? X.count : p.count; this.#cresce(q);
+    for (let e = 0; e < q; e++) { const i = X ? X.getX(e) : e; VV.fromBufferAttribute(p, i).applyMatrix4(this.m); VN.fromBufferAttribute(n, i).transformDirection(this.m); this.#ponto(k, (u ? u.getX(i) : 0) * eu, (u ? u.getY(i) : 0) * ev, pad); } return this;
   }
-  tubo(r1, r0, h, x, y, z, c, pad = 0, n = 10) { return this.forma(new T.CylinderGeometry(r1, r0, h, n, 1).translate(x, y, z), c, pad, Math.round((6.28 * Math.max(r0, r1)) / 0.84) * 0.84, h); }
+  tubo(r1, r0, h, x, y, z, c, pad = 0, n = 10) { return this.oca ? this.forma() : this.forma(new T.CylinderGeometry(r1, r0, h, n, 1).translate(x, y, z), c, pad, Math.round((6.28 * Math.max(r0, r1)) / 0.84) * 0.84, h); }
   /** Empena: triângulo de base w e altura h, com espessura d, virado para +z. */
-  empena(w, h, d, x, y, z, c, pad = 2) { const f = new T.Shape([new T.Vector2(-w / 2, 0), new T.Vector2(w / 2, 0), new T.Vector2(0, h)]); return this.forma(new T.ExtrudeGeometry(f, { depth: d, bevelEnabled: false }).translate(x, y, z - d / 2), c, pad); }
+  empena(w, h, d, x, y, z, c, pad = 2) { if (this.oca) return this.forma(); const f = new T.Shape([new T.Vector2(-w / 2, 0), new T.Vector2(w / 2, 0), new T.Vector2(0, h)]); return this.forma(new T.ExtrudeGeometry(f, { depth: d, bevelEnabled: false }).translate(x, y, z - d / 2), c, pad); }
   /** Telhado de duas águas com a cumeeira ao longo de z; beiral `b`. */
   aguas(w, d, h, x, y, z, c, b = 0.4, pad = 3) { const hw = w / 2 + b, hh = (h * hw) / (w / 2), l = Math.hypot(hw, hh), a = Math.atan2(hh, hw); for (const s of [-1, 1]) this.bloco(d + b * 2, 0.16, l, x + (s * hw) / 2, y + h - hh / 2 + 0.07, z, c, pad, a, (s * Math.PI) / 2); return this.bloco(0.2, 0.2, d + b * 2 + 0.1, x, y + h + 0.08, z, 0x2a2622, 4); }
   fim(cena, o = {}) {
-    const g = new T.BufferGeometry(); for (const [n, a, i] of [['position', this.P, 3], ['normal', this.N, 3], ['color', this.C, 3], ['uv', this.U, 2], ['pad', this.K, 1]]) g.setAttribute(n, new T.BufferAttribute(new Float32Array(a), i));
+    const g = aperta(this.n, this.P ?? [], this.N, this.C, this.U ?? [], this.K); this.P = this.N = this.C = this.U = this.K = null;
     const m = new T.Mesh(g, (Obra.mat ??= materiaObra())); m.castShadow = o.sombra ?? true; m.receiveShadow = true; m.matrixAutoUpdate = false; cena.s.add(m); return m;
   }
 }

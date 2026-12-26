@@ -1,6 +1,6 @@
 // world.js — a cena: porta e calçada, água, nevoeiro que o fogo abre, chamas, luzes e céu. Terra e cidade estão em world-terra.js e world-cidade.js.
 import * as T from 'three';
-import { pinta, caixa, tubo, funde, macio, molda, materia, MATE, RUIDO, CONTRALUZ, TEMPO, JANELA, SINOS, AR } from './world-oficina.js';
+import { pinta, caixa, tubo, cose, funde, macio, molda, materia, MATE, RUIDO, CONTRALUZ, TEMPO, JANELA, SINOS, AR } from './world-oficina.js';
 export { pinta, caixa, tubo, funde, macio, molda, materia, MATE, CONTRALUZ, TEMPO } from './world-oficina.js';
 import { N, FOGOS, Solidos, prende, sorte, ceuDe } from './core.js';
 import { LUGARES, MAPA, alt, regiao, suave, aEstrada } from './core-mapa.js';
@@ -60,7 +60,7 @@ export class Cena {
     this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); ergueTerras(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.clima = new Clima(this); this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
   }
   paleta(nome, ja = false) { this.alvoPal = CEUS[nome]; this.nomePal = nome; if (ja) { const a = this.alvoPal, p = this.pal; for (const k of ['alto', 'baixo', 'luz', 'nev']) p[k].setHex(a[k]); for (const k of ['forca', 'amb', 'chuva', 'veu', 'astro']) p[k] = a[k]; p.dir.set(...a.dir); p.foco.set(...a.foco); } }
-  junta(l, o = {}) { const m = new T.Mesh(funde(l), o.mat ?? MATE); m.castShadow = o.sombra ?? true; m.receiveShadow = true; m.matrixAutoUpdate = false; this.s.add(m); return m; }
+  junta(l, o = {}) { const m = new T.Mesh(cose(l), o.mat ?? MATE); m.castShadow = o.sombra ?? true; m.receiveShadow = true; m.matrixAutoUpdate = false; this.s.add(m); return m; }
   #luzes() {
     this.amb = new T.HemisphereLight(0xffffff, 0x655a4a, 1); this.luz = new T.DirectionalLight(0xffffff, 1); this.luz.castShadow = true; this.luz.shadow.mapSize.set(2048, 2048);
     Object.assign(this.luz.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 1, far: 80 }); this.luz.shadow.bias = -0.002; this.luz.shadow.normalBias = 0.05; this.s.add(this.amb, this.luz, this.luz.target);
