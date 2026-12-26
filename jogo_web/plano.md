@@ -7,7 +7,10 @@ Rumo pedido por ele em 25/12, 17:55: cidade maior e mundo aberto, dark fantasy.
 - [x] Build 2 (25/12 à noite): mundo aberto, cidade grande, dias livres, mapa, bússola, lojas, 3 senhores, 5 noites
 - [x] Build 3 (25/12 à noite), pedida por ele depois de testar a build 2: correr, saltar, itens e inventário, recompensas dos inimigos fortes, arcas com equipamento, níveis, habilidades, encomendas
 - [x] Salvamento automático, pedido por ele em 25/12, 21:03: entregue antes da Build 4
-- [ ] Build 4 (03:45): golpe forte e bloqueio, tutorial curto no primeiro dia, acontecimentos na estrada
-- [ ] Build 5 (08:45): interiores (cripta da Sé, torre)
-- [ ] Build 6 (13:45): definições (volume, sensibilidade), dificuldades, mais sons e música
-- [ ] Final (16:45): equilíbrio, ronda de erros, estado.md, resumo
+- [x] Build 4 (25/12, 23:15): tudo o que estava previsto para as builds 4 a 6 e a primeira fase dos grandes saltos: mundo de 1 km, lente HDR, clima, 20 criaturas, 8 senhores, magias, cripta, estrada viva, talentos, runas, mapa novo, guia, definições, dificuldades, som e música novos
+
+Regra dele desde 25/12, 21:54: uma build não se gasta com coisas simples. Cada uma tem de ser um salto em funções complexas, gráficos, efeitos, som e mundo.
+
+- [ ] Build 5 (08:45): cidade viva (rotinas de dia e de noite, interiores da Sé, da taberna e da forja), companheiros que se contratam e combatem, missões com escolhas e consequências, figuras com mais detalhe e animação
+- [ ] Build 6 (13:45): cerco de verdade (defesas que se constroem na calçada, máquinas, brechas), noites com objetivos próprios, estações e tempestades que mudam o combate, segunda masmorra
+- [ ] Final (16:45): equilíbrio com o que ele disser, desempenho no iPhone, ronda de erros, estado.md, resumo

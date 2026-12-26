@@ -119,7 +119,7 @@ export class Solidos {
 }
 
 const TECLA = { KeyJ: 'golpe', KeyV: 'defender', KeyL: 'defender', KeyT: 'alvo', ControlLeft: 'defender', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyR: 'curar', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
-const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'saltar', 4: 'defender', 5: 'habil', 6: 'empurrar', 8: 'mapa', 9: 'pausa', 10: 'assobio', 11: 'alvo', 12: 'curar', 13: 'mochila', 14: 'recusar', 15: 'chamar' };
+const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'saltar', 4: 'defender', 5: 'habil', 6: 'empurrar', 8: 'mapa', 9: 'pausa', 10: 'cavalo', 11: 'alvo', 12: 'curar', 13: 'mochila', 14: 'recusar', 15: 'chamar' };
 /** Pedidos que também contam enquanto se mantém o botão carregado. */
 const MANTEM = new Set(['golpe', 'defender']);
 /** Quanto se tem de puxar o manípulo do ecrã para correr sem carregar no botão. */
