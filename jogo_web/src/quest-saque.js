@@ -2,17 +2,20 @@
 import * as T from 'three';
 import { N, longe, sorte } from './core.js';
 import { alt } from './core-mapa.js';
-import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO } from './quest-itens.js';
+import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, TESOUROS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO, RUNA_DE, valor } from './quest-itens.js';
 import { funde, macio } from './world.js';
+import { podeAprender, RUNAS } from './quest-talentos.js';
 
 /** Probabilidade de cada besta deixar uma peça. */
-const CAI = { afogado: 0.035, rastejo: 0.04, enforcado: 0.1, lanceiro: 0.2, sineiro: 0.4, casco: 0.5 };
+const CAI = { afogado: 0.035, rastejo: 0.04, enforcado: 0.1, lanceiro: 0.2, sineiro: 0.4, casco: 0.5, arqueiro: 0.14, escudeiro: 0.24, brasido: 0.08, carpideira: 0.18, gelado: 0.18, lobo: 0.06, tecedeira: 0.16, vulto: 0.18, semeador: 0.18, gargula: 0.24, ramudo: 0.24, draco: 0.2, alferes: 0.4, ferrugento: 0.2, escalador: 0.12, sapador: 0.22, tambor: 0.4, carneiro: 0.4, trabuco: 0.45, arpoeiro: 0.22 };
+/** Moedas que cada besta traz nos bolsos. */
+const BOLSO = { afogado: 0.35, enforcado: 0.5, lanceiro: 0.8, casco: 1, arqueiro: 0.7, escudeiro: 0.9, carpideira: 0.6, gelado: 0.7, sineiro: 1, alferes: 1.4, vulto: 0.8, gargula: 0.6, ferrugento: 0.9, escalador: 0.6, sapador: 0.9, tambor: 1.2, carneiro: 1.2, trabuco: 1.3, arpoeiro: 0.9 };
 
 export class Saque {
   constructor(jogo) {
     this.j = jogo; this.l = []; this.calado = false; const sacoG = funde([macio(new T.SphereGeometry(0.2, 12, 9).scale(1, 0.85, 1).translate(0, 0.16, 0), 0x7a5a3a, 0.4), macio(new T.ConeGeometry(0.1, 0.16, 9).rotateX(Math.PI).translate(0, 0.38, 0), 0x7a5a3a, 0.2), macio(new T.TorusGeometry(0.065, 0.016, 5, 12).rotateX(Math.PI / 2).translate(0, 0.33, 0), 0xc9993f, 0)]), mat = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1c10 });
-    const raio = new T.CylinderGeometry(0.16, 0.24, 3.4, 10, 1, true).translate(0, 1.7, 0), c = new Float32Array(raio.attributes.position.count * 3); for (let i = 0; i < c.length / 3; i++) c.fill(Math.max(0, 1 - raio.attributes.position.getY(i) / 3.4), i * 3, i * 3 + 3); raio.setAttribute('color', new T.BufferAttribute(c, 3));
-    this.livres = Array.from({ length: 10 }, () => { const g = new T.Group(), luz = new T.Mesh(raio, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })), anel = new T.Mesh(new T.RingGeometry(0.3, 0.42, 22).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false })); anel.position.y = 0.04; const s = new T.Mesh(sacoG, mat); g.add(s, luz, anel); g.visible = false; jogo.cena.s.add(g); return { g, luz, anel, s }; });
+    const raio = new T.CylinderGeometry(0.1, 0.3, 3.4, 18, 1, true).translate(0, 1.7, 0), facho = (c = { value: new T.Color() }) => Object.assign(new T.ShaderMaterial({ uniforms: { c, t: jogo.cena.u.t }, vertexShader: 'varying float y,b;varying vec3 w;void main(){y=uv.y;w=position;vec4 p=modelViewMatrix*vec4(position,1.);b=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}', fragmentShader: 'varying float y,b;varying vec3 w;uniform vec3 c;uniform float t;void main(){float f=.7+.3*sin(atan(w.x,w.z)*5.+t*1.6+w.y*2.);gl_FragColor=vec4(c*pow(b,2.6)*(1.-y)*(1.-y)*f*.75,1.);\n#include <colorspace_fragment>\n}', transparent: true, depthWrite: false, blending: T.AdditiveBlending }), { color: c.value });
+    this.livres = Array.from({ length: 10 }, () => { const g = new T.Group(), luz = new T.Mesh(raio, facho()), anel = new T.Mesh(new T.RingGeometry(0.3, 0.42, 22).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false })); anel.position.y = 0.04; const s = new T.Mesh(sacoG, mat); g.add(s, luz, anel); g.visible = false; jogo.cena.s.add(g); return { g, luz, anel, s }; });
   }
   get R() { return this.j.p.rpg; }
   /** Perigo de onde se está, com o peso dos dias. */
@@ -20,11 +23,16 @@ export class Saque {
 
   // ---------- Bestas abatidas ----------
   morreu(b) {
-    if (this.calado) return; const j = this.j, id = b.casa?.id, nv = this.perigo(id), h = j.heroi, elite = !!b.elite, chefe = !!b.c.nome || b.t === 'barqueiro'; this.xp(XP[b.t] * (elite ? 3 : 1) * (1 + (nv - 1) * 0.12)); this.conta(b.t); if (elite) this.conta('elite');
-    if (h.a.sorve && h.hp > 0) h.hp = Math.min(h.max, h.hp + h.a.sorve); const s = h.a.sorte;
-    if (chefe) { this.larga(b.p, tesouro(this.R, b.t, Math.round(nv))); this.larga(b.p, gera(this.R, nv, { min: 2, sorte: s, s: 'peito' })); this.larga(b.p, gera(this.R, nv, { min: 1, sorte: s })); }
+    if (this.calado) return; const j = this.j, id = b.casa?.id, nv = b.casa?.nv ?? this.perigo(id), h = j.heroi, elite = !!b.elite, chefe = !!b.c.nome || b.t === 'barqueiro'; this.xp(XP[b.t] * (elite ? 3 : 1) * (1 + (nv - 1) * 0.12)); this.conta(b.t); if (elite) this.conta('elite');
+    if (Math.random() < (BOLSO[b.t] ?? (chefe ? 1 : 0))) j.ermo.ganha({ ouro: Math.round((chefe ? 45 : elite ? 14 : 2) * nv ** 0.7 * sorte(0.8, 1.4)) }); if (RUNA_DE[b.t]) this.runa(RUNA_DE[b.t]); if (h.a.sorve && h.hp > 0) h.hp = Math.min(h.max, h.hp + h.a.sorve); const s = h.a.sorte;
+    if (chefe) { if (TESOUROS[b.t]) this.larga(b.p, tesouro(this.R, b.t, Math.round(nv))); this.larga(b.p, gera(this.R, nv, { min: 2, sorte: s, s: 'peito' })); this.larga(b.p, gera(this.R, nv, { min: 1, sorte: s })); }
     else if (elite) { this.larga(b.p, gera(this.R, nv + 1, { min: 1, sorte: s + 0.4 })); j.ermo.ganha({ ferro: 2 }); } else if (Math.random() < CAI[b.t] * (1 + s)) this.larga(b.p, gera(this.R, nv, { sorte: s }));
   }
+  runa(e) { this.R.runas[e]++; this.j.diz('runa', { e }); this.j.diz('ganho', { texto: `+1 ${RUNAS[e][0].toLowerCase()}` }); }
+  /** Grava uma runa na arma que se traz; a antiga perde-se. */
+  grava(e) { const R = this.R; if (!R.runas[e] || !R.eq.arma || R.eq.arma.e === e) return false; R.runas[e]--; R.eq.arma.e = e; this.j.heroi.recalcula(); this.j.diz('forja', { p: this.j.heroi.p }); return true; }
+  aprende(id) { const R = this.R; if (!podeAprender(R, id)) return false; R.lume--; R.tal[id] = 1; this.j.heroi.recalcula(); this.j.diz('talento', { id }); return true; }
+  vende(id) { const R = this.R, k = R.saco.findIndex((i) => i.id === id); if (k < 0) return 0; const [i] = R.saco.splice(k, 1), v = valor(i); this.j.p.ermo.ouro += v; this.j.diz('moedas', {}); return v; }
   larga(p, item) {
     const o = this.livres.pop(); if (!o) return this.guarda(item); const a = sorte(0, 6.28), v = sorte(1.2, 2.2), cor = RARIDADES[item.r].cor; o.luz.material.color.set(cor); o.anel.material.color.set(cor); o.luz.scale.set(1, 0.45 + item.r * 0.22, 1); o.g.visible = true; this.l.push({ ...o, o, item, t: 0, x: p.x, y: p.y + 0.8, z: p.z, vx: Math.cos(a) * v, vy: 4, vz: Math.sin(a) * v, raio: 0.3 }); this.j.diz('cai', { p, r: item.r });
   }
@@ -58,7 +66,7 @@ export class Saque {
 
   // ---------- Níveis ----------
   xp(n) {
-    const R = this.R, h = this.j.heroi; if (!R || !n) return; n = Math.round(n); R.xp += n; let subiu = false; while (R.xp >= falta(R.nivel)) { R.xp -= falta(R.nivel); R.nivel++; R.pontos++; subiu = true; } this.j.diz('xp', { n }); if (!subiu) return; h.recalcula(); if (h.hp > 0) h.hp = Math.min(h.max, h.hp + h.max * 0.5); this.j.diz('nivel', { n: R.nivel, p: h.p });
+    const R = this.R, h = this.j.heroi; if (!R || !n) return; n = Math.round(n * N.dificuldades[this.j.p.dif ?? 1].xp); R.xp += n; let subiu = false; while (R.xp >= falta(R.nivel)) { R.xp -= falta(R.nivel); R.nivel++; R.pontos++; R.lume++; subiu = true; } this.j.diz('xp', { n }); if (!subiu) return; h.recalcula(); if (h.hp > 0) h.hp = Math.min(h.max, h.hp + h.max * 0.5); this.j.diz('nivel', { n: R.nivel, p: h.p });
   }
   gasta(k) { const R = this.R; if (R.pontos <= 0 || !(k in { forca: 1, vigor: 1, folego: 1 })) return; R.pontos--; R[k]++; this.j.heroi.recalcula(); this.j.diz('equipa', {}); }
 

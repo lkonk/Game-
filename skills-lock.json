@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "game-vfx": {
+      "commit": "3d64af1a97872cceaec6016eed1efb4cd1474a7c",
+      "computedHash": "04d7ce9846c78d323a8e0533e07eb295deac8886d64556ca1857d3be3d1d6f74",
+      "skillPath": ".agent-skills/game-vfx/SKILL.md",
+      "source": "akillness/jeo-skills",
+      "sourceType": "github"
+    },
+    "sound-effects": {
+      "commit": "d03796ab90a04088f92f037d23a3ba3906d3da16",
+      "computedHash": "25cc5acf8023cf8ea39a2ec3b44fb7cfe2129aed3c6faabe83b960af856f50b9",
+      "skillPath": "skills/sound-effects/SKILL.md",
+      "source": "owoevan-dev/sfx-skill",
+      "sourceType": "github"
+    },
+    "vulk-design-system": {
+      "commit": "7becc2644cc084bc251741a9bca8ad5eb1a6bf94",
+      "computedHash": "43e8ceb667162f39c56bcc19eb5e470b45d68554c1796ae93b0ea7b40dc5607e",
+      "skillPath": "design-system/SKILL.md",
+      "source": "devjoaocastro/vulk-skills",
+      "sourceType": "github"
+    },
+    "vulk-gsap": {
+      "commit": "7becc2644cc084bc251741a9bca8ad5eb1a6bf94",
+      "computedHash": "5db7a0fd5d4f6034eea633e0d28e0096f3817e48bd779109cee4af98cea10615",
+      "skillPath": "gsap/SKILL.md",
+      "source": "devjoaocastro/vulk-skills",
+      "sourceType": "github"
+    },
+    "vulk-tailwind": {
+      "commit": "7becc2644cc084bc251741a9bca8ad5eb1a6bf94",
+      "computedHash": "8354f1503f0f538211be1a697323804478c81c863c5e41c4312f9aa30fc18f14",
+      "skillPath": "tailwind/SKILL.md",
+      "source": "devjoaocastro/vulk-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

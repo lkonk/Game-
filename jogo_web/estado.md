@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-25. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 9: combate com aprumo, dons por região, masmorras secretas, acasos, tempo vivo, som por matéria e interface nova; depois dela, mais cinco cidades a defender em sequência no mapa, cada uma com a sua escola, e equipamento por terra. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -9,19 +9,118 @@ Esta versão usa dois vídeos indicados pelo William só como referência de ní
 Abrir `http://localhost:8000`. Sem build nem backend. O Three.js 0.180.0 vem do CDN jsDelivr.
 
 ## O jogo
-Mundo aberto de 640 × 640 m em volta da Portagem, uma cidade murada à beira de um paul. São cinco dias e cinco noites (cerca de 45 minutos). O objetivo é chegar à última manhã com 18 pessoas; devolver os três badalos da Sé dá o melhor final.
+Mundo aberto de cerca de 2 × 2 km em volta da Portagem, uma cidade murada à beira de um paul, com serras, gargantas e estradas em vala. São sete dias e sete noites. O objetivo é chegar à última manhã com 24 pessoas; devolver os três badalos da Sé dá o melhor final.
 
 0. **Sentinela:** Brites (recupera o fôlego depressa; Varrimento), Fernão (bate mais forte, é lento; Abalo), Mécia (corre mais, é frágil; Estocada) e Frei Gaspar (a lanterna trava os afogados, leva mais turfa; Clarão).
-1. **Dia (270 s):** explorar a pé ou a cavalo. Doze lugares com guardas, arcas, ferro, ervas e gente perdida. Os guardas voltam cada manhã, menos os três senhores.
-2. **Fogueiras de vigia:** acendem-se com turfa. Cada uma mostra o mapa à volta, é o sítio onde se acorda depois de cair e permite viajar para outra fogueira ou para a Portagem. De noite só se viaja para a Portagem.
-3. **Três senhores, três sinos:** o Abade Sem Rosto (chama afogados), a Mãe do Breu (abre raízes) e o Alcaide Afogado (investe). Cada badalo entregue ao deão abranda os afogados, espaça as ondas e tira 22 % de vida ao Barqueiro. Cada senhor larga uma relíquia só dele.
-4. **Cidade:** cerca de 50 casas, praça, Sé, Paço, cemitério e vizinhos na rua. A ferreira troca ferro por armas e grade, a boticária ervas por cura, cesto e óleo, o taberneiro dá boatos e deixa descansar até ao entardecer.
-5. **Entardecer (55 s):** voltar e acender os fogos da calçada. Guarda-se aqui: perder a noite não custa o dia.
-6. **Noite (200 s):** os afogados só sobem à calçada onde está escuro. Até três caravanas para observar, chamar ou recusar. Grade, porteiro e porta do abrigo, que aguenta umas pancadas antes de levarem alguém.
-7. **Livro da manhã:** consequências (febre, roubo, pão, turfa) e uma melhoria à escolha.
-8. **Fim:** vitória com 18 ou mais pessoas, com ou sem os três sinos. Derrota se a Sentinela cair de noite, se o abrigo ficar vazio ou se restarem menos de 18. Repete-se só a noite ou recomeça-se tudo.
+1. **Guia do primeiro dia:** dez passos no terreiro, com o estafermo. O relógio espera até 210 s. Pode saltar-se, e desliga-se nas definições.
+2. **Dia (480 s):** explorar a pé ou a cavalo. 40 lugares com guardas, arcas, ferro, ervas e gente perdida.
+3. **Estrada:** cinco a sete acontecimentos por dia, em sítios novos: carroça atacada, mercador, duelo com o Cavaleiro sem Senhor, altar com bênçãos, terra remexida, procissão dos mortos e alguém ferido.
+4. **Fogueiras de vigia:** acendem-se com turfa. Mostram o mapa à volta, são o sítio onde se acorda depois de cair e permitem viajar.
+5. **Cripta da Sé:** três andares sorteados a cada descida, uma vez por dia, com o relógio parado. Velas para abrir a descida, espigões, arcas e o Bispo Emparedado.
+6. **Senhores:** Abade Sem Rosto, Mãe do Breu e Alcaide Afogado guardam os badalos; a Viúva Branca, o Fundidor e o Rei Debaixo são opcionais e mais fortes. Cada um larga uma relíquia só dele.
+7. **Cidade:** cerca de 50 casas, praça, Sé, Paço e cemitério. Ferreira, boticária, deão, taberneiro e mercador.
+8. **Entardecer (55 s):** voltar e acender os fogos da calçada. Guarda-se aqui: perder a noite não custa o dia.
+9. **Noite (200 s):** os afogados só sobem à calçada onde está escuro. Até três caravanas para observar, chamar ou recusar. Grade, porteiro e porta do abrigo.
+10. **Livro da manhã:** consequências e uma melhoria à escolha.
+11. **Fim:** vitória com 24 ou mais pessoas, com ou sem os três sinos; depois pode continuar-se a vigília, cada vez mais dura. Derrota se a Sentinela cair de noite, se o abrigo ficar vazio ou se restarem menos de 24.
 
-Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo. O Barqueiro, na quinta noite, só a pode atrasar 60 s.
+Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo.
+
+## Combate
+- **Série de três golpes**, golpe no ar (2,2 vezes mais) e **golpe carregado** (manter Golpe).
+- **Defender** gasta fôlego; no último instante **apara** e abre a besta ao contragolpe. As ondas no chão não se defendem: saltam-se.
+- **Mira presa** numa besta, esquiva, empurrão e habilidade própria.
+- **Fogo, gelo e veneno:** enchem uma medida até pegarem, na besta ou na Sentinela. Vêm de runas, gravadas na arma pela ferreira.
+- **19 espécies**, cada uma com uma manha só dela, e 13 chefes com poderes próprios.
+- **Cada arma e cada Sentinela** tem mecânica, rasto e som seus.
+- **Dificuldades:** Peregrino, Sentinela e Mártir. Mudam vida e dano das bestas e a experiência; podem trocar-se a meio.
+
+## Terras fechadas, histórias e obras (Build 5)
+- **Nove terras fechadas** por um véu de bruma. Cada uma pede coisas diferentes: nível, sinos na Sé, uma fogueira acesa, a carta do mago ou uma história acabada. O mapa diz o que falta. Regras em `src/quest-terras.js`.
+- **Cinco histórias por região**, com escolhas que ficam: a princesa e a serpe, o mago da floresta azul, a legião das papoilas, os moinhos e o Carvalho-Rei. Vêem-se em Mochila > Histórias.
+- **Obras da cidade** com o Mestre Bento: quartel, estacas, catapulta, azeite e enfermaria. De início só a Sentinela defende a porta. Quanto mais forte a cidade, mais bestas vêm (5 % por nível de obra).
+- **Aliados:** soldados, legionários e a serpe defendem à noite conforme o que se fez.
+- **Mapa** desenhado como pergaminho: construções, perigos, bruma nas terras fechadas.
+- **Interface** de livro de horas: velino, couro, cercaduras, ícones e escudos feitos em código.
+
+## A Jornada da Vela (Build 6)
+Pedido do William de 26/12, 04:00: juntar escola de magia e jornada épica, só como referência. História, nomes, feitiços e lugares são próprios.
+- **Nove capítulos**, do poço da praça ao Coro Submerso (`src/quest-jornada.js`). Seguem-se em Mochila > Histórias, na bússola e no mapa.
+- **Casa do Fundo:** escola debaixo do mar, com quatro mestres-fantasma e uma aula jogável por sala (`src/quest-escola.js`, `src/world-escola.js`). Desce-se pelo poço, só de dia; o relógio para lá dentro.
+- **Oito feitiços** (`src/entities-feiticos.js`): Centelha, Estilha, Maré e Véu aprendem-se nas aulas; Roda de Brasa, Chão de Vidro, Sorvedouro e Lua Cheia pedem nível e moedas.
+- **Companheiros:** Iria, Bastião e Nuno. Dois viajam e lutam com a Sentinela, também de noite; o outro espera junto ao poço (`src/entities-companhia.js`).
+- **Exame:** três vagas no salão e o Examinador. **Chefe final:** Ausenda, que a meio da luta só volta a ser vulnerável depois de tocados os três sinos do coro. Vencê-la enfraquece os afogados da noite.
+- **Cenas filmadas** com legendas e botão Saltar: abertura, descida, coro e final (`src/core-filme.js`).
+- Cair lá dentro é como cair de dia: acorda-se na última fogueira e pode voltar-se.
+- **Testado (Chromium sem GPU, zero erros):** jornada completa, gravar e reabrir dentro da escola, partidas das builds 3 a 5, quatro tamanhos de ecrã, três entradas e saídas sem memória acumulada, luta final com um robô nos níveis 4, 8 e 12. Falta a prova num iPhone real.
+
+## Nível profissional (Build 9)
+- **Aprumo:** cada pancada abala a besta (fio dourado por baixo da vida). Cheio o aprumo, ela verga e aceita o golpe de misericórdia. Empurrar ou golpear com força atira ao ar; elementos seguidos reagem entre si. Os senhores resistem mais de cada vez que vergam.
+- **Fulgor e dons:** lutar enche três gemas; os dons gastam-nas. São onze, um por terra: Passo de Névoa (Paul), Jardim de Lumes, Juramento dos Reis, Sopro da Serpe, Salto da Fornalha, Toque de Avançar, Muralha de Gelo, Outro de Mim, O Minuto Parado, Raízes do Rei e, ao vencer uma noite em Penhalta, o Raio da Penha.
+- **Roda de poderes:** manter o botão das duas setas (ou N) e puxar para o feitiço ou o dom.
+- **Fundos:** dez masmorras secretas, uma por região. Lumes baixos puxam para a boca. Cada uma tem enigma (sinos, taças, lajes ou espelhos), espigões, parede falsa, três arcas, guardião próprio e a fonte que dá o dom. Só se desce de dia; o relógio para. Cair lá dentro devolve à cidade.
+- **Acasos:** estrela caída, fenda, invasor, fogo-fátuo e ecos do passado, sorteados longe da cidade.
+- **Livro Afogado:** 24 folhas em quatro cadernos, espalhadas pelos acasos e fundos (Mochila, Histórias).
+- **Tempo:** doze tempos, cada um com efeito nas regras; vento que dobra a relva, trovoada com raio anunciado.
+- **Som:** pancadas, passos e metais modelados por matéria (`src/audio-materia.js`), sem ficheiros.
+- **Interface:** `src/core-hud.css` por cima da iluminura; em luta recolhe-se o que não serve.
+- **Ensaio:** Definições, "Ensaiar poderes e masmorras": nível 12, todos os dons, à porta de um fundo. Não mexe na partida guardada; sai-se pela Pausa.
+
+## Checklist técnica (26/12, 14:17)
+Pedido do William, com cinco skills em `.claude/skills/` (`game-vfx`, `sound-effects`, `vulk-design-system`, `vulk-tailwind`, `vulk-gsap`; versões em `skills-lock.json`).
+- **Já existia**: passo fixo com `deltaTime` limitado a 0,1 s, fases da partida, ecrã adaptável, entrada única (teclado, rato, toque, comando), simulação separada do desenho, reserva de inimigos e partículas, paragem de impacto, clarão no golpe, sons sintetizados com variação.
+- **Novo**: `src/core-anima.js` (GSAP 3.15.1 por CDN: ecrãs, contadores, avisos, botões; sem GSAP ou com movimento reduzido o jogo funciona igual), `src/core-depura.js` (constante `DEBUG`, Definições ou `?debug`: fps, custo, entidades e volumes de acerto), `src/quest-recordes.js` (recorde em `localStorage`, `calcada-recorde`; os ensaios não contam), tremor da câmara no sentido do golpe (`Camara.golpe`), som ligado ou desligado guardado nas definições, margem menor nos choques dos inimigos contra a Sentinela.
+- **Tailwind não entra no jogo**: sem etapa de build compilaria o CSS no telemóvel. As regras das skills aplicam-se a `src/core-hud.css`.
+
+## Cidades em sequência (26/12, 15:04 e 15:11)
+Ao vencer a sétima noite (`P.livre`) começam as outras cinco cidades, todas no mapa do mundo aberto, dentro da sua região. Vencer a última noite de uma abre as terras seguintes, marca a próxima no mapa e deixa a anterior em paz. Chega-se a pé ou a cavalo pela estrada, pelo portão sul; o estafeta Lopo, na praça da Portagem, e o mapa também levam lá.
+
+| Ordem | Cidade | Região | Hoste | Noites | Chefe |
+|---|---|---|---|---|---|
+| 1 | Penhalta | Cumes Brancos | Hoste da Ferrugem | 5 | O Marechal da Ferrugem |
+| 2 | Rubral | Campos de Papoila | Legião das Papoilas | 3 | A Legada Sem Ordens |
+| 3 | Vidral | Floresta Azul | os Adormecidos | 3 | O Que Sonha de Pé |
+| 4 | Altalua | Colinas da Lua | a Matilha | 4 | A Dama do Minguante |
+| 5 | Carvalhosa | Terras do Carvalho-Rei | todas | 5 | O Rei Enxertado |
+
+- **Assentamento (15:38, pedido dele):** nada fica no ar. `Obra.chao` (`world-oficina.js`) faz descer ao terreno a base de tudo o que assenta numa encosta, nas cidades e nos 40 lugares. As muralhas entram na rocha dos dois lados, com torre no canto, e uma serra fecha cada vale a norte (`vale` em `core-mapa.js`). Árvores não nascem na escarpa. A rocha perdeu as manchas pretas, e as linhas escuras no ecrã eram um erro da oclusão ambiente (`world-lente.js`).
+- **Escolas:** o poço de cada cidade desce para a sua escola de lume, com pedra, luz e mestres próprios. Ensinam os feitiços e o "apuro" da casa: mais 16 % de dano e menos 5 % de recarga por arte, para sempre.
+- **Equipamento por terra:** cada peça guarda a terra de onde veio. Numa terra mais avançada perde 12 % por terra de diferença, até 45 % (dano nas armas, vida e defesa nas armaduras). Resolve-se com peças da terra nova ou temperando as antigas na cidade, com ferro e moedas. A Mochila mostra a perda em cada peça.
+- **Ensaio:** Definições, "Ensaiar uma cidade": qualquer das cinco, sem mexer na partida guardada.
+- **Checklist técnico:** Definições, "Checklist técnico": lista com valores lidos do jogo e botão para ver as caixas de acerto.
+- **Partidas antigas:** quem já tinha vencido Penhalta passa para Rubral; quem estava a meio continua na mesma noite.
+
+Verificado em Chromium sem GPU, zero erros na consola: caminho a pé da estrada até dentro das cinco cidades e de volta, a noite final de cada uma e o avanço para a seguinte, as cinco escolas, partidas da Build 9 a abrir nesta, mapa, Mochila e Definições a 844 × 390, 772 × 257 e 390 × 844. Corrigido: a noite do chefe acabava no instante em que ele aparecia, se o campo estivesse vazio. Um robô vence Legada, Sonhador e Dama em cerca de 70 s de luta, perde por pouco com o Rei Enxertado e perde com o Marechal.
+
+## Penhalta
+- **Regra:** cinco noites contra a Hoste da Ferrugem. Três entradas para defender e o farol no centro. Perde-se se o farol se apagar ou se a Sentinela cair; a noite recomeça ao entardecer, um pouco mais branda por cada queda seguida (até três). Depois da quinta, vigílias sem fim, com chefe de três em três.
+- **Dia (170 s):** quatro patrulhas, arcas nas ruínas e madeira no campo. A castelã Aldonça troca tábuas e ferro por balistas, caldeirão de breu, estacas, sino de gelo e guarda (dois níveis cada). As portas reparam-se com tábuas.
+- **Noites:** A vanguarda; Os que cavam; Ferro e corda; Chuva de pedra; O Marechal. Ao fim de cada noite o sol queima quem sobrar, por isso nenhuma fica presa.
+- **Nível dos inimigos:** `nv` em `quest-marca.js`: cresce com o nível da Sentinela e com a noite.
+
+| Inimigo | Ataque novo | Resposta |
+|---|---|---|
+| Ferrugento | varre em leque com a alabarda | entrar por dentro ou esquivar para trás |
+| Escalador | trepa a muralha e salta de lá | apanhá-lo a trepar |
+| Sapador | cava por baixo do campo e deixa um barril aceso à porta | empurrar ou apagar antes do fim do pavio |
+| Tambor | o rufo dá casca de ferro aos outros | calar o tambor primeiro |
+| Carneiro | carrega a direito e parte portas | desviar no fim; contra pedra fica tonto |
+| Trabuco | atira pedras em arco às portas | ir lá acima |
+| Arpoeiro | prende e puxa com a corrente | esquivar ou cortar a corrente |
+| O Porta-Torre | traz a torre às costas, pisa, varre com o tronco e atira pedras | pela frente trava tudo; dar a volta e bater-lhe nos calcanhares |
+| O Marechal da Ferrugem | âncora em roda, íman, chuva de lâminas, três fases | sair do círculo antes de rebentar |
+
+Verificado em Chromium sem GPU, zero erros na consola: as cinco noites simuladas até ao fim, a sexta, a derrota pelo farol, a viagem pelo estafeta, guardar e reabrir de dia e a meio da noite, o ensaio sem tocar na partida, partidas antigas, a campanha da escola, e o HUD a 772 × 257, 844 × 390 e 390 × 844. Peso: cerca de 180 a 210 mil triângulos, como a cidade. Um robô de nível 12 ganha cerca de metade das noites 2 a 4 e todas as que fez com as defesas melhoradas na terceira, mas perdeu sempre com o Marechal; a dificuldade com pessoas está por medir.
+
+## Personagens (Build 7)
+Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do resto do jogo; 52 imagens só como referência, nada copiado.
+- **Cabeça esculpida por medidas** (`src/entities-rostos.js`): crânio, nariz, lábios, orelhas, barba e pescoço contínuo; olhos, sobrancelhas e lábios pintados no shader. Feições diferentes por pessoa, por sexo e por idade.
+- **Alfaiataria e armaria** (`src/entities-trajes.js`): túnicas, saias, tabardos, capelinas, malha, couraças de lâminas, manguitos, grevas, cintos, peles e joias, cortados sobre as medidas de cada corpo. Padrões no shader: malha, bordado, brocado, gravado, losango, escama, pelagem.
+- **Elmos, coroas, chapéus e toucados** (`src/entities-chapeus.js`) e **guarda-roupa** de cada um (`src/entities-guarda-roupa.js`: `TRAJES` para gente e companheiros, `HORDA` para inimigos e chefes).
+- As armaduras e elmos da mochila mudam mesmo o corpo da Sentinela, com quatro qualidades de cada.
+- **Versões ao longe** (`src/entities-molde.js`): cada pano simplifica-se sozinho, por isso uma camada já não fura a de cima.
+- Corrigido: normais nulas e potências de números negativos no shader davam pontos pretos com clarão branco em alguns habitantes.
+- Medido contra a Build 6: memória viva do JavaScript 69 contra 67 MB; pico do navegador 664 contra 612 MB; entre 159 e 283 mil triângulos por cena, contra 134 a 314 mil. Um corpo novo demora em média 15 ms a preparar neste computador.
 
 ## Itens, níveis e encomendas
 - **Movimento:** correr gasta fôlego; saltar passa por cima das raízes, e um golpe a cair bate 2,2 vezes mais. O cavalo galopa e salta.
@@ -30,12 +129,36 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 - **Mochila (20 espaços):** compara com o que está equipado, equipa, desmancha em ferro, equipa o melhor. Cheia, desmancha sozinha a pior peça.
 - **Ferreira:** forja por 10 de ferro e reforça cada peça até +5.
 - **Níveis:** experiência de bestas, lugares, encomendas e manhãs. Dois pontos por nível para força, vigor ou fôlego.
-- **Encomendas:** 9, dadas pelo taberneiro, pela boticária, pela ferreira e pelo deão. Cada uma faz-se uma só vez.
-- **Perigo de 1 a 4** em cada lugar: sobe a vida, o dano e o nível dos itens.
+- **Talentos:** três ramos de cinco (Lâmina, Muralha, Chama). Cada nível dá um ponto.
+- **Moedas e runas:** o mercador da cidade e o da estrada mudam de peças todos os dias.
+- **Encomendas:** 12, dadas pelo taberneiro, pela boticária, pela ferreira e pelo deão. Cada uma faz-se uma só vez.
+- **Perigo de 1 a 5** em cada lugar: sobe a vida, o dano e o nível dos itens.
+
+## Otimização (26/12, depois da Build 5)
+- **Mundo gerado ao chegar perto:** cidade e lugares guardam só a planta e as colisões; a pedra é erguida quando a Sentinela se aproxima e desfeita ao longe (`src/world-cidade.js`, `src/world-terras.js`).
+- **Terreno, floresta e relva na placa gráfica:** grelhas em instâncias, três versões por árvore, relva por casas (`src/world-terra.js`).
+- **Corpos moldados em segundo plano** (Worker, com recurso a fatias de tempo), com três versões por distância (`src/entities-molde.js`, `src/entities-escultor.js`).
+- **Qualidade que se ajusta sozinha** à fluidez medida (`src/core-fluidez.js`): no toque, quando os 60 não aguentam, prende em 30 certas, baixa a resolução se for preciso e volta a subir depois.
+- **Modo de gravação** (Pausa e Definições, Imagem): metade dos quadros e qualidade leve, para sobrar placa ao gravador de ecrã.
+- **Chuva gota a gota** em estéreo (`chuva` em `src/audio-materia.js`): cortina ao longe e gotas de folha, terra e poça. Só é calculada quando chove.
+- Memória numa volta pelos cenários, no Chromium: pico de 844–963 MB para 537 MB. Viagens: pior travagem de 920 ms para 44 ms.
+- **Recarregar sozinho:** a causa provável é o iPhone fechar a página por memória; não foi possível confirmar num iPhone real. Se a placa gráfica se perder, o jogo salva e reabre.
+- **Bestas dentro da pedra:** a carpideira fugia para trás da parede e a sala nunca ficava limpa. Os saltos exigem agora caminho livre e `Cripta.segura` impede qualquer besta de sair do chão. O vulto leva sempre algum dano.
+
+## Estilo e correções (26/12, 03:28 e 03:35)
+- **Imagem:** sem contorno preto, sem hachura e sem luz em degraus. Nitidez na lente, contraste que guarda a cor, exposição limitada e fogos menos fortes. Pedra, terra e madeira com relevo no sombreado.
+- **Mundo:** copas com folhas e agulhas recortadas, retratos planos ao longe, montanhas com luz lateral. A névoa só começa muito longe.
+- **Acolhidos:** aquecem-se, andam pelas ruas entre nove sítios, trabalham, conversam e dão um presente pequeno por dia. À noite recolhem-se ao albergue.
+- **Ecrã:** o livro da manhã tem sempre uma escolha para continuar; HUD ao alto e deitado.
+- **Testado (Chromium sem GPU, zero erros):** cinco dias com a masmorra, duas noites, partidas das builds 3 a 5, seis acontecimentos da estrada, bestas presas à masmorra, quatro tamanhos de ecrã, 240 s de vida dos acolhidos. Pico de memória no teste de viagem: 582 MB.
 
 ## Guardar e qualidade
-- A partida, com itens, nível e encomendas, fica guardada no navegador em cada manhã e em cada entardecer; o menu mostra "Continuar". As partidas da build 2 abrem.
-- Qualidade automática, alta, média ou baixa: muda resolução, névoa, erva, distância das árvores e sombras.
+- **Salvamento automático:** a cada 5 segundos, logo a seguir a ganhos importantes, ao pausar e quando a página se esconde ou fecha. "Continuar" volta ao mesmo instante: sítio, vida, relógio, fogos, bestas com a vida que tinham, caravana, itens no chão, cavalo e livro da manhã.
+- Cair de noite não se salva por cima: volta-se ao começo dessa noite. Ganhar apaga a partida. Começar de novo pede um segundo toque.
+- Fica no navegador. No artefacto do claude.ai fica também na conta de quem joga (`data/users/<id>/partida`), para o caso de o navegador esquecer ou de se mudar de aparelho; vale a mais recente.
+- Uma build nova abre as partidas antigas: o que faltar ganha o valor inicial, e uma fotografia estragada volta ao começo da fase.
+- **Definições:** dificuldade, guia, tamanho dos botões, números de dano, sensibilidade, inverter vertical, tremor, qualidade, contador de imagens e quatro volumes. Ficam guardadas no aparelho.
+- Qualidade automática, alta, média ou baixa: muda resolução, efeitos da lente, erva, distância das árvores e sombras.
 
 ## Controlos
 | Ação | Teclado e rato | Toque | Comando |
@@ -43,14 +166,17 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | Mover / câmara | WASD / rato ou setas | lado esquerdo / direito | manípulos |
 | Correr, galopar | Shift | puxar o dedo mais longe, ou Correr | RT |
 | Saltar | Espaço | Saltar | Y |
-| Golpe (série de 3) | clique ou J | Golpe | X |
-| Empurrar para o paul (a cavalo: carga) | botão direito ou K | Empurrar | LB |
+| Golpe (série de 3); manter para carregar | botão esquerdo ou J | Golpe | X |
+| Defender, aparar | botão direito, V, L ou Ctrl | Defender | LB |
+| Prender a mira | T ou botão do meio | alvo | R3 |
+| Empurrar para o paul (a cavalo: carga) | K | Empurrar | LT |
 | Esquiva (a cavalo: desmontar) | Q | Esquiva | B |
-| Habilidade da sentinela | F | botão roxo | RB |
+| Habilidade da sentinela | F | botão com a cor da Sentinela | RB |
+| Lançar feitiço / trocar de feitiço | Z / N | estrela / setas, depois da primeira aula | cruz esquerda / direita, sem caravana à espera |
 | Beber uma erva | R | Erva | cruz para cima |
 | Usar, montar | E | Usar | A |
-| Mochila | I ou B | botão | cruz para baixo ou R3 |
-| Grade (perto da porta) | G | Grade | LT |
+| Mochila | I ou B | botão | cruz para baixo |
+| Grade (perto da porta) | G | Grade | L3, perto da porta |
 | Assobiar ao cavalo (longe da porta) | H | Cavalo | L3 |
 | Mapa | M ou Tab | botão | Back |
 | Chamar / mandar embora | C / X | cartão da caravana | cruz direita / esquerda |
@@ -60,31 +186,95 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | Ficheiro | Responsabilidade |
 |---|---|
 | `src/core.js` | números do jogo (`N`), colisão, entrada |
-| `src/core-mapa.js` | relevo, estradas, lugares, regiões e ruas (só contas, sem gráficos) |
-| `src/world.js` | luz, céu, nevoeiro, água, fogos, calçada |
-| `src/world-terra.js` | terreno, erva, árvores, pedras, desenho do mapa |
-| `src/world-cidade.js` | cidade e construções dos doze lugares |
-| `src/world-oficina.js` | peças e materiais para construir tudo em código |
-| `src/player.js` | sentinelas, cavalo, interações, câmara |
-| `src/entities.js` | figuras, bestas e IA, caravanas, vizinhos, guarnição |
+| `src/core-mapa.js` | relevo, estradas, lugares, regiões e ruas (só contas) |
+| `src/core-opcoes.js` | definições e o seu ecrã |
+| `src/core-iluminura.js`, `src/core-iluminura.css` | aspeto da interface: ícones, texturas, cercaduras |
+| `src/world.js` | luz, céu, água, fogos, calçada, paletas |
+| `src/world-lente.js` | lente HDR: brilho, raios, foco, cor, grão |
+| `src/world-clima.js` | nuvens, chuva, neve, trovoada, bruma, cinza |
+| `src/world-efeitos.js` | ondas, rastos, marcas no chão, raios |
+| `src/world-sinais.js` | o que se vê quando cada coisa acontece |
+| `src/world-terra.js` | terreno, erva, árvores, desenho do mapa |
+| `src/world-cidade.js`, `src/world-lugares.js` | cidade e construções dos lugares |
+| `src/world-terras.js` | construções das terras novas, véus e portais |
+| `src/world-carta.js` | desenho do mapa em pergaminho |
+| `src/world-escola.js` | a Casa do Fundo e o Coro Submerso |
+| `src/core-filme.js` | cenas filmadas, legendas e abertura |
+| `src/world-cripta.js` | planta sorteada e construção da cripta |
+| `src/world-oficina.js` | peças e materiais |
+| `src/player.js` | sentinelas, combate, cavalo, interações, câmara |
+| `src/player-mochila.js`, `src/player-carta.js` | ecrãs da mochila e do mapa |
+| `src/entities.js` | figuras, caravanas, vizinhos, guarnição |
+| `src/entities-bestas.js`, `src/entities-magia.js` | bestas e IA; projéteis, poderes e estados |
+| `src/entities-especies.js`, `src/entities-zonas.js` | a manha de cada espécie; zonas no chão |
+| `src/entities-rostos.js`, `src/entities-trajes.js`, `src/entities-chapeus.js`, `src/entities-guarda-roupa.js` | rostos, roupa, armaduras, elmos e quem veste o quê |
+| `src/entities-escultor.js`, `src/entities-corpo.js`, `src/entities-feras.js` | malhas de corpos, cabelos e feras |
+| `src/entities-acolhidos.js` | vida de quem foi acolhido: tarefas, conversa, recolher à noite |
+| `src/entities-feiticos.js`, `src/entities-companhia.js` | feitiços; companheiros de viagem |
+| `src/entities-tropa.js` | soldados, catapultas e aliados da noite |
+| `src/player-oficio.js` | mecânica própria de cada Sentinela e arma |
 | `src/entities-armas.js` | modelos de armas, armaduras, elmos e amuletos |
-| `src/player-mochila.js` | ecrã da mochila, níveis e encomendas, miniaturas |
-| `src/quest-itens.js` | tabelas e contas: raridades, sorteio, atributos, níveis, encomendas |
-| `src/quest-saque.js` | saque no chão, equipar, desmanchar, forja, experiência |
+| `src/player-duelo.js` | aprumo, misericórdia, reações entre elementos, Fulgor |
+| `src/quest-dons.js` | os onze dons |
+| `src/core-roda.js` | roda de poderes |
+| `src/world-fundos.js`, `src/quest-fundos.js` | masmorras secretas: planta e regras |
+| `src/quest-acasos.js`, `src/quest-livro.js` | acasos, ecos, invasores e as 24 folhas |
+| `src/quest-ares.js` | o que cada tempo muda nas regras |
+| `src/world-rastos.js` | marcas que ficam no chão |
+| `src/audio-materia.js` | sons por matéria |
+| `src/core-hud.css` | interface em jogo e menus |
 | `src/quest.js` | dias e noites, ondas, grade, caravanas, livro, fins |
-| `src/quest-ermo.js` | mundo aberto: guardas, fogueiras, arcas, lojas, sinos, viagem |
-| `src/audio.js` | som procedural (Web Audio) |
-| `index.html` | HUD, bússola, mapa, conversas, ciclo de quadros |
+| `src/quest-ermo.js` | mundo aberto: guardas, fogueiras, arcas, ofícios, sinos, viagem |
+| `src/quest-terras.js`, `src/quest-obras.js`, `src/quest-cronicas.js` | terras fechadas; obras; histórias |
+| `src/quest-caminho.js` | acontecimentos da estrada e lojas |
+| `src/quest-cripta.js` | a descida à cripta |
+| `src/quest-escola.js`, `src/quest-jornada.js` | mestres, aulas, exame e chefe final; capítulos e cenas |
+| `src/quest-marca.js`, `src/entities-hoste.js`, `src/world-marca.js` | Penhalta: regras e defesas; a Hoste da Ferrugem; a fortaleza |
+| `src/quest-guia.js` | guia do primeiro dia e estafermo |
+| `src/quest-itens.js`, `src/quest-talentos.js` | tabelas e contas de itens, níveis, encomendas, talentos e runas |
+| `src/quest-saque.js` | saque no chão, equipar, forja, experiência |
+| `src/quest-guardar.js` | salvamento automático |
+| `src/audio.js`, `src/audio-musica.js` | som procedural e música que muda com o que se passa |
+| `src/world-arcano.js`, `src/entities-gestos.js` | motor de efeitos; poses-chave do combate |
+| `src/core-app.js`, `sw.js`, `manifest.json`, `app/` | o jogo como aplicativo |
+| `index.html` | HUD, bússola, conversas, ecrãs, ciclo de quadros |
 
-## Verificado
-Chromium sem GPU, com a mesma versão do Three.js servida localmente (o CDN estava bloqueado no ambiente de teste). Zero erros e avisos na consola em todas as execuções:
-- **Mundo:** um percurso automático chegou aos 12 lugares, abriu todas as arcas, salvou toda a gente perdida, venceu os três senhores e entregou os badalos.
-- **Partidas inteiras** com jogador automático (cinco dias, cerca de 35 minutos de jogo cada): as últimas 12, três por sentinela, acabaram todas em vitória. O jogador automático reage sem falhar, por isso não mede a dificuldade para uma pessoa.
-- **Correr e saltar:** milhares de passos ao acaso junto de casas, muralhas e pedras, sem ficar preso.
-- **Toque a 772 × 257:** andar, correr, saltar, habilidade, erva, equipar, mochila, guardar, recarregar e abrir uma partida antiga.
-- Imagens em telemóvel deitado, telemóvel em pé e computador.
+## Verificado (Build 5)
+Chromium sem GPU, com a mesma versão do Three.js servida localmente. Zero erros e avisos na consola nas execuções abaixo.
+- **Terras:** as nove travam quem chega e os 40 lugares têm caminho a pé quando estão abertas (contas só com o relevo).
+- **Histórias:** as cinco jogadas do princípio ao fim, a da princesa e a do mago com as duas escolhas. O teste salta de sítio em sítio, não anda a distância.
+- **Noites:** 1, 4, 6 e 7 até ao fim, com e sem guarda, com a Sentinela imortal e parada. Queda com enfermaria, derrota, vitória e vigília livre.
+- **Estrada:** os sete acontecimentos.
+- **Partidas antigas:** salvas nas builds 3 e 4, abriram e continuaram.
+- **Ecrãs** a 772 × 257 com toque e a 1280 × 720.
+- **Peso:** 130 a 225 chamadas de desenho e 0,5 a 1,3 milhões de triângulos na qualidade alta; 95 a 125 e 0,2 a 0,7 milhões na baixa.
+
+## Verificado (Build 9)
+Zero erros na consola em todas as execuções.
+- Os dez fundos vencidos pelas próprias sugestões do jogo: enigma, parede, arcas, guardião, fonte, saída, gravar e reabrir lá dentro, cair lá dentro. O teste salta de peça em peça e mata as bestas com um comando.
+- Onze dons, cinco acasos, oito tempos, roda e golpe carregado com toque simulado.
+- Escola completa, ciclo de Penhalta com gravação, partidas da Build 3 em quatro fases.
+- Peso: 137 a 180 mil triângulos nos cinco fundos medidos, 165 a 289 mil no mundo; quatro entradas seguidas em Penhalta sem crescer.
+- Robô sem batota contra Ausenda: vence 7 de 8, em cerca de 40 s, com companheiros. Contra o Marechal perde ainda, com 36 % de vida por tirar.
+
+## Efeitos e combate novos (26/12, 16:15)
+Pedido: efeitos refeitos do zero e animações de combate melhores, com Hogwarts Legacy e Elden Ring só como referência.
+- **Motor de efeitos** (`src/world-arcano.js`): uma malha de quadros com onze desenhos próprios (chama, jorro, selo com runas, vórtice, raio, coluna, nuvem...), fitas atrás de tudo o que voa, rasto largo das lâminas, paredes de choque, cristais e ar a tremer (desligado com movimento reduzido). Tudo criado no arranque. A luz é dobrada antes de sair, para não estourar.
+- **Feitiços:** a luz junta-se na mão, abre-se um selo no chão e outro à frente, e cada arte tem o seu gesto. Os oito têm coreografia nova.
+- **Esgrima** (`src/entities-gestos.js`): poses-chave com preparação, descarga, seguimento e recomposição. Golpes por família de arma (leve, pesada, de haste, cajado), pulso articulado, golpe carregado, golpe final e esquiva em cambalhota (0,48 s, 0,38 s sem dano, a mesma distância).
+- **Bestas com ferro na mão:** cinco golpes que variam (quatro nos chefes), com a pancada no mesmo instante de antes e rasto da arma.
+- **Verificado** (Chromium sem GPU, zero erros do jogo na consola): os oito feitiços, os onze dons, seis armas, golpe final, esquiva, a escola completa, Ausenda e o Marechal vencidos 4 em 4 pelo robô, uma noite de Rubral simulada até ao fim (o robô cai, com meia vida por tirar ao chefe), partidas antigas, ensaio, HUD a 772 × 257 e 844 × 390. 57 a 148 chamadas de desenho nas cenas medidas.
+
+## Aplicativo (26/12, 16:25)
+Pedido: jogar fora do Claude, em tela cheia, como um aplicativo.
+- **Aplicativo web instalável:** `manifest.json`, ícones em `app/`, `sw.js` (o jogo inteiro guardado no aparelho, abre sem internet) e `src/core-app.js` (botão Instalar com os passos de cada aparelho, tela cheia ao começar onde o navegador deixa, tela que não se apaga, botão "Atualizar o jogo" quando há versão nova). Nada disto corre dentro do artefacto do Claude.
+- **Depois de mudar qualquer peça do jogo:** `python3 app/selar.py`, senão quem instalou fica na versão antiga. `--ver` confirma.
+- **Partida:** a do Claude não passa sozinha. Definições, "Levar a partida para outro aparelho": copiar o código num lado e trazer no outro.
+- **Casa:** GitHub Pages do próprio repositório (ligado pelo dono em Settings, Pages, neste ramo; publicado às 16:37). Endereço: https://lkonk.github.io/Game-/jogo_web/
+- **Verificado** (Chromium, toque simulado): guarda 86 peças, abre e joga sem rede, anuncia e aplica versão nova, código de partida entre dois navegadores, 772 × 257, 844 × 390 e 390 × 844, zero erros. **Por verificar:** no iPhone e no endereço verdadeiro.
 
 ## Por verificar
-- Fluidez num telemóvel real: a cena tem até cerca de 260 mil triângulos e 200 chamadas de desenho na cidade.
-- O som, ouvido por uma pessoa, e um comando físico.
-- Dificuldade com jogadores humanos. Ajusta-se em `N` (`src/core.js`), em `NOITES` e em `src/quest-itens.js`.
+- Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
+- O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.
+- O som ouvido por uma pessoa, e um comando físico.
+- Dificuldade com jogadores humanos, e uma partida inteira de sete dias sem ajudas. Ajusta-se em `N` (`src/core.js`), em `NOITES` e em `src/quest-itens.js`.
