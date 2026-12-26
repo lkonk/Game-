@@ -17,4 +17,5 @@ Regra dele desde 25/12, 21:54: uma build não se gasta com coisas simples. Cada 
 - [x] Build 6 (26/12, manhã), pedida por ele às 04:00: escola de magia, oito feitiços, companheiros, jornada em nove capítulos, chefe final com fases, cenas filmadas
 - [x] Build 7 (26/12, manhã), pedida por ele às 04:53 com 52 imagens de referência: rostos, roupas, armaduras, inimigos e chefes refeitos
 - [x] Build 8 (26/12, começo da tarde), pedida por ele às 11:51: Penhalta, segunda região a defender depois dos sete dias, com nove inimigos novos e dois chefes
+- [x] Build 9 (26/12, tarde), pedida por ele às 12:48: combate com aprumo, dons por região, dez masmorras secretas, acasos, tempo vivo, histórias, som por matéria, efeitos e interface novos
 - [ ] Final (16:45): equilíbrio, desempenho no iPhone, ronda de erros, estado.md, resumo

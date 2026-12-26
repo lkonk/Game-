@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-26, Build 8: segunda região a defender, Penhalta. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 9: combate com aprumo, dons por região, masmorras secretas, acasos, tempo vivo, som por matéria e interface nova. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -53,6 +53,18 @@ Pedido do William de 26/12, 04:00: juntar escola de magia e jornada épica, só 
 - **Cenas filmadas** com legendas e botão Saltar: abertura, descida, coro e final (`src/core-filme.js`).
 - Cair lá dentro é como cair de dia: acorda-se na última fogueira e pode voltar-se.
 - **Testado (Chromium sem GPU, zero erros):** jornada completa, gravar e reabrir dentro da escola, partidas das builds 3 a 5, quatro tamanhos de ecrã, três entradas e saídas sem memória acumulada, luta final com um robô nos níveis 4, 8 e 12. Falta a prova num iPhone real.
+
+## Nível profissional (Build 9)
+- **Aprumo:** cada pancada abala a besta (fio dourado por baixo da vida). Cheio o aprumo, ela verga e aceita o golpe de misericórdia. Empurrar ou golpear com força atira ao ar; elementos seguidos reagem entre si. Os senhores resistem mais de cada vez que vergam.
+- **Fulgor e dons:** lutar enche três gemas; os dons gastam-nas. São onze, um por terra: Passo de Névoa (Paul), Jardim de Lumes, Juramento dos Reis, Sopro da Serpe, Salto da Fornalha, Toque de Avançar, Muralha de Gelo, Outro de Mim, O Minuto Parado, Raízes do Rei e, ao vencer uma noite em Penhalta, o Raio da Penha.
+- **Roda de poderes:** manter o botão das duas setas (ou N) e puxar para o feitiço ou o dom.
+- **Fundos:** dez masmorras secretas, uma por região. Lumes baixos puxam para a boca. Cada uma tem enigma (sinos, taças, lajes ou espelhos), espigões, parede falsa, três arcas, guardião próprio e a fonte que dá o dom. Só se desce de dia; o relógio para. Cair lá dentro devolve à cidade.
+- **Acasos:** estrela caída, fenda, invasor, fogo-fátuo e ecos do passado, sorteados longe da cidade.
+- **Livro Afogado:** 24 folhas em quatro cadernos, espalhadas pelos acasos e fundos (Mochila, Histórias).
+- **Tempo:** doze tempos, cada um com efeito nas regras; vento que dobra a relva, trovoada com raio anunciado.
+- **Som:** pancadas, passos e metais modelados por matéria (`src/audio-materia.js`), sem ficheiros.
+- **Interface:** `src/core-hud.css` por cima da iluminura; em luta recolhe-se o que não serve.
+- **Ensaio:** Definições, "Ensaiar poderes e masmorras": nível 12, todos os dons, à porta de um fundo. Não mexe na partida guardada; sai-se pela Pausa.
 
 ## Penhalta, a segunda região (Build 8)
 Abre ao vencer a sétima noite (`P.livre`). Um estafeta, Lopo, espera na praça da Portagem (-9.5, -47) e leva a Penhalta. O dia da Portagem fica parado enquanto lá se está. Para testar sem jogar os sete dias: Definições, "Ensaiar a segunda região" (não mexe na partida guardada).
@@ -176,6 +188,15 @@ Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do 
 | `src/entities-tropa.js` | soldados, catapultas e aliados da noite |
 | `src/player-oficio.js` | mecânica própria de cada Sentinela e arma |
 | `src/entities-armas.js` | modelos de armas, armaduras, elmos e amuletos |
+| `src/player-duelo.js` | aprumo, misericórdia, reações entre elementos, Fulgor |
+| `src/quest-dons.js` | os onze dons |
+| `src/core-roda.js` | roda de poderes |
+| `src/world-fundos.js`, `src/quest-fundos.js` | masmorras secretas: planta e regras |
+| `src/quest-acasos.js`, `src/quest-livro.js` | acasos, ecos, invasores e as 24 folhas |
+| `src/quest-ares.js` | o que cada tempo muda nas regras |
+| `src/world-rastos.js` | marcas que ficam no chão |
+| `src/audio-materia.js` | sons por matéria |
+| `src/core-hud.css` | interface em jogo e menus |
 | `src/quest.js` | dias e noites, ondas, grade, caravanas, livro, fins |
 | `src/quest-ermo.js` | mundo aberto: guardas, fogueiras, arcas, ofícios, sinos, viagem |
 | `src/quest-terras.js`, `src/quest-obras.js`, `src/quest-cronicas.js` | terras fechadas; obras; histórias |
@@ -199,6 +220,14 @@ Chromium sem GPU, com a mesma versão do Three.js servida localmente. Zero erros
 - **Partidas antigas:** salvas nas builds 3 e 4, abriram e continuaram.
 - **Ecrãs** a 772 × 257 com toque e a 1280 × 720.
 - **Peso:** 130 a 225 chamadas de desenho e 0,5 a 1,3 milhões de triângulos na qualidade alta; 95 a 125 e 0,2 a 0,7 milhões na baixa.
+
+## Verificado (Build 9)
+Zero erros na consola em todas as execuções.
+- Os dez fundos vencidos pelas próprias sugestões do jogo: enigma, parede, arcas, guardião, fonte, saída, gravar e reabrir lá dentro, cair lá dentro. O teste salta de peça em peça e mata as bestas com um comando.
+- Onze dons, cinco acasos, oito tempos, roda e golpe carregado com toque simulado.
+- Escola completa, ciclo de Penhalta com gravação, partidas da Build 3 em quatro fases.
+- Peso: 137 a 180 mil triângulos nos cinco fundos medidos, 165 a 289 mil no mundo; quatro entradas seguidas em Penhalta sem crescer.
+- Robô sem batota contra Ausenda: vence 7 de 8, em cerca de 40 s, com companheiros. Contra o Marechal perde ainda, com 36 % de vida por tirar.
 
 ## Por verificar
 - Fluidez num telemóvel real. A qualidade automática baixa sozinha se faltar velocidade.
