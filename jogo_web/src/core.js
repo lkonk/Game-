@@ -132,10 +132,10 @@ export class Solidos {
   }
 }
 
-const TECLA = { KeyJ: 'golpe', KeyV: 'defender', KeyL: 'defender', KeyT: 'alvo', ControlLeft: 'defender', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyZ: 'feitico', KeyN: 'trocar', KeyR: 'curar', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
+const TECLA = { KeyJ: 'golpe', KeyV: 'defender', KeyL: 'defender', KeyT: 'alvo', ControlLeft: 'defender', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyZ: 'feitico', KeyN: 'trocar', KeyU: 'dom', KeyY: 'dom', KeyR: 'curar', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
 const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'saltar', 4: 'defender', 5: 'habil', 6: 'empurrar', 8: 'mapa', 9: 'pausa', 10: 'cavalo', 11: 'alvo', 12: 'curar', 13: 'mochila', 14: 'cruzE', 15: 'cruzD' };
 /** Pedidos que também contam enquanto se mantém o botão carregado. */
-const MANTEM = new Set(['golpe', 'defender']);
+const MANTEM = new Set(['golpe', 'defender', 'trocar', 'cruzD']);
 /** Quanto se tem de puxar o manípulo do ecrã para correr sem carregar no botão. */
 const PUXA = 82;
 
@@ -173,7 +173,7 @@ export class Entrada {
     if (g) {
       corre ||= !!g.buttons[7]?.pressed;
       const e = (i) => (Math.abs(g.axes[i] ?? 0) > 0.18 ? g.axes[i] : 0); x += e(0); z -= e(1); this.ox += e(2) * dt * 2.8 * this.sens; this.oy += e(3) * dt * 1.8 * this.sens;
-      for (const [i, a] of Object.entries(BOTAO)) { const on = !!g.buttons[i]?.pressed; if (on && !this.antes[i]) { this.carrega(a); if (a === 'usar') this.pedidos.add('ok'); } else if (!on && this.antes[i]) this.segura.delete(a); this.antes[i] = on; }
+      for (const [i, a] of Object.entries(BOTAO)) { const on = !!g.buttons[i]?.pressed; if (on && !this.antes[i]) { this.carrega(a === 'habil' && this.segura.has('defender') ? 'dom' : a); if (a === 'usar') this.pedidos.add('ok'); } else if (!on && this.antes[i]) this.segura.delete(a); this.antes[i] = on; }
     }
     const m = Math.max(1, Math.hypot(x, z)); this.x = x / m; this.z = z / m; if (Math.hypot(x, z) < 0.2) this.parou = (this.parou ?? 0) + dt; else this.parou = 0; if (this.parou > 0.6) this.trancaCorre = false; this.corre = corre || this.trancaCorre;
   }

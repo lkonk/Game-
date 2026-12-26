@@ -6,6 +6,7 @@ import { N, FOGOS, Solidos, prende, sorte, ceuDe } from './core.js';
 import { LUGARES, MAPA, PENHA, alt, regiao, suave, aEstrada } from './core-mapa.js';
 import { Terra } from './world-terra.js';
 import { Cidade } from './world-cidade.js';
+import { Rastos } from './world-rastos.js';
 import { Efeitos } from './world-efeitos.js';
 import { Clima } from './world-clima.js';
 import { ergue } from './world-lugares.js';
@@ -65,7 +66,7 @@ export class Cena {
     this.u = { t: { value: 0 }, fogos: { value: FOGOS.map((f) => new T.Vector4(f.x, f.z, 0, 0)) }, nev: { value: new T.Color() }, alto: { value: new T.Color() }, baixo: { value: new T.Color() }, dens: { value: 0.6 }, olho: { value: new T.Vector3() }, sol: { value: new T.Vector3(0, 0.2, 1) }, luzc: { value: new T.Color() }, astro: { value: 1 }, veu: { value: 0.01 }, ini: AR.ini, ruT: RUT, noite: { value: 0 }, nub: { value: 0 }, fla: { value: 0 }, lua: { value: 0 }, cum: { value: 0.5 }, altT: { value: null }, chu: AR.molha, antC: { value: null }, antZ: { value: null }, antVP: { value: new T.Matrix4() }, tel: { value: new T.Vector2(1, 1) }, ref: { value: 0 } }; this.uf = { esc: { value: 600 }, t: this.u.t }; this.fechado = false; this.brilho = 1;
     this.pal = { alto: new T.Color(), baixo: new T.Color(), luz: new T.Color(), nev: new T.Color(), forca: 1, amb: 1, chuva: 0, veu: 0.01, astro: 1, dir: new T.Vector3(0, 0.2, 1), foco: new T.Vector3(1, 2, 0) }; this.paleta('entardecer', true);
     this.s.fog = new T.FogExp2(0x888888, 0.02);
-    this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); ergueTerras(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.clima = new Clima(this); this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
+    this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); ergueTerras(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.rastos = new Rastos(this); this.clima = new Clima(this); this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
   }
   paleta(nome, ja = false) { this.alvoPal = CEUS[nome]; this.nomePal = nome; if (ja) { const a = this.alvoPal, p = this.pal; for (const k of ['alto', 'baixo', 'luz', 'nev']) p[k].setHex(a[k]); for (const k of ['forca', 'amb', 'chuva', 'veu', 'astro']) p[k] = a[k]; p.dir.set(...a.dir); p.foco.set(...a.foco); } }
   junta(l, o = {}) { const m = new T.Mesh(cose(l), o.mat ?? MATE); m.castShadow = o.sombra ?? true; m.receiveShadow = true; m.matrixAutoUpdate = false; this.s.add(m); return m; }
@@ -272,7 +273,7 @@ export class Cena {
     SINOS.value = p.ermo?.sinos.length ?? 0; this.agua.position.y += ((p.fase === 'noite' && ceuDe(p.noite) === 3 ? -0.24 : -0.75) - this.agua.position.y) * Math.min(1, dt * 0.2);
     this.grade.position.y = p.gradeAlt * (ALTO - 0.35) + (this.tremor > 0 ? Math.sin(t * 70) * 0.05 * this.tremor : 0); this.grade.rotation.x = p.gradeHp <= 0 ? 0.22 : 0; this.tremor = Math.max(0, this.tremor - dt * 4); this.roda.rotation.x = p.gradeAlt * 14;
     this.torroes.count = Math.min(60, p.turfa);
-    this.efe.passo(dt);
+    this.efe.passo(dt); this.rastos.passo(dt);
   }
   /** Em que se pisa aqui: é o que escolhe o som e o pó dos passos. */
   piso(p, alto = false) {

@@ -3,6 +3,7 @@ import { N, FOGOS, mistura, escolhe, sorte, prende, ceuDe } from './core.js';
 import { obrasNovas } from './quest-obras.js';
 import { cronNovas } from './quest-cronicas.js';
 import { marcaNova } from './quest-marca.js';
+import { donsNovos } from './quest-dons.js';
 import { jornadaNova } from './entities-feiticos.js';
 import { ermoNovo } from './quest-ermo.js';
 import { rpgNovo, XP } from './quest-itens.js';
@@ -49,7 +50,7 @@ const APRESSA = new Set(['ganho', 'item', 'equipa', 'desmancha', 'nivel', 'fogo'
 
 /** A noite `n`. Depois da sétima a vigia continua, cada vez mais dura. */
 const noiteDe = (n) => { if (n < N.noites) return NOITES[n]; const o = NOITES[1 + (n % 5)]; return { ...o, ritmo: o.ritmo * Math.max(0.6, 0.94 - (n - 7) * 0.04) }; };
-export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, dif: 1, guia: null, feridos: 0, livre: false, obras: obrasNovas(), cron: cronNovas(), jornada: jornadaNova(), marca: marcaNova(), ermo: ermoNovo(), rpg: rpgNovo() });
+export const partidaNova = () => ({ fase: 'menu', noite: 0, t: 0, resta: N.preparo, fogos: [0, 0, 0, 0, 0], gradeHp: N.grade.hp, gradeAlt: 0, gradeAlvo: 0, gente: N.gente, pao: N.pao, turfa: N.turfa, ervas: 1, melhorias: new Set(), livro: [], abates: 0, entraram: 0, perdidos: 0, densidade: 0.22, dif: 1, guia: null, feridos: 0, livre: false, obras: obrasNovas(), cron: cronNovas(), jornada: jornadaNova(), marca: marcaNova(), dons: donsNovos(), ermo: ermoNovo(), rpg: rpgNovo() });
 
 export class Vigilia {
   constructor(jogo) { this.j = jogo; this.plano = null; this.guardada = null; this.cofre = new Cofre(); this.salvaT = SALVA; this.livroAberto = null; }
