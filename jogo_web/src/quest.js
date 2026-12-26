@@ -103,7 +103,7 @@ export class Vigilia {
   }
   #ondas(dt, no) {
     const j = this.j, P = j.p; while (this.certos.length && P.t > this.certos[0][0]) { const [, t] = this.certos.shift(); if (t === 'barqueiro') { this.chefe = j.bestas.nasce(t, 0, 63, false); this.chefe.surgiu = true; this.chefe.hp *= 1 - N.ermo.sino.barqueiro * P.ermo.sinos.length; this.avisa('O Barqueiro vem buscar o que lhe devem.', true); j.diz('chefe', {}); j.diz('chefeSurge', { b: this.chefe }); } else { const o = this.#escuro(t === 'casco' ? 58 : 0); j.bestas.nasce(t, o.x, o.z); if (t === 'sineiro') this.avisa('Um sineiro! As badaladas apagam os fogos.', true); } }
-    if ((this.ondaT -= dt) > 0) return; const acesos = P.fogos.slice(1).filter((f) => f > 0).length; this.ondaT = no.ritmo * (1 + N.ermo.sino.ritmo * P.ermo.sinos.length) * (0.62 + acesos * 0.13) * sorte(0.75, 1.25) * (P.t < 30 ? 1.5 : 1) * (this.chefe?.hp > 0 ? 2.4 : 1);
+    if ((this.ondaT -= dt) > 0) return; const acesos = P.fogos.slice(1).filter((f) => f > 0).length; const muro = Object.values(P.obras).reduce((s, n) => s + n, 0) + (P.cron.feito.legiao ? 1.5 : 0); this.ondaT = no.ritmo / (1 + muro * 0.05) * (1 + N.ermo.sino.ritmo * P.ermo.sinos.length) * (0.62 + acesos * 0.13) * sorte(0.75, 1.25) * (P.t < 30 ? 1.5 : 1) * (this.chefe?.hp > 0 ? 2.4 : 1);
     const n = P.t > 60 && Math.random() < 0.4 ? 2 : 1; for (let i = 0; i < n; i++) { const o = this.#escuro(); j.bestas.nasce(escolhe(no.tipos), o.x, o.z); }
   }
   /** Escolhe um ponto da berma fora da luz: é por isso que os fogos valem a pena. */

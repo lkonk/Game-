@@ -11,6 +11,6 @@ Rumo pedido por ele em 25/12, 17:55: cidade maior e mundo aberto, dark fantasy.
 
 Regra dele desde 25/12, 21:54: uma build não se gasta com coisas simples. Cada uma tem de ser um salto em funções complexas, gráficos, efeitos, som e mundo.
 
-- [ ] Build 5 (08:45): cidade viva (rotinas de dia e de noite, interiores da Sé, da taberna e da forja), companheiros que se contratam e combatem, missões com escolhas e consequências, figuras com mais detalhe e animação
-- [ ] Build 6 (13:45): cerco de verdade (defesas que se constroem na calçada, máquinas, brechas), noites com objetivos próprios, estações e tempestades que mudam o combate, segunda masmorra
-- [ ] Final (16:45): equilíbrio com o que ele disser, desempenho no iPhone, ronda de erros, estado.md, resumo
+- [x] Build 5 (26/12, madrugada), pedida por ele em 25/12, 23:43, com imagens de referência: mundo de 2 km com relevo e valas, terras fechadas, histórias por região, obras da cidade e guarda, mecânica por espécie, arma e Sentinela, figuras novas, mapa em pergaminho, interface nova
+- [ ] Build 6 (13:45): o que ele disser da Build 5; vida de dia na cidade (rotinas, interiores da Sé, da taberna e da forja); noites com objetivos próprios; segunda masmorra
+- [ ] Final (16:45): equilíbrio, desempenho no iPhone, ronda de erros, estado.md, resumo

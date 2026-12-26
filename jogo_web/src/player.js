@@ -173,7 +173,7 @@ export class Sentinela {
 
   /** Uma só sugestão de cada vez: a ação útil mais próxima. */
   #sugere() {
-    const P = this.jogo.p, c = this.jogo.caravana, l = [], cv = this.jogo.cavalo, poe = (o, r, t, f, ok = true) => { const d = longe(this.p, o); if (d < r + (this.sela ? 0.9 : 0) && Math.abs(this.p.y - (o.y ?? 0)) < 1.2) l.push({ d, t, f, ok }); };
+    const P = this.jogo.p, c = this.jogo.caravana, l = [], cv = this.jogo.cavalo, poe = (o, r, t, f, ok = true) => { const d = longe(this.p, o); if (d < r + (this.sela ? 0.9 : 0) && Math.abs(this.p.y - (o.y ?? 0)) < 1.2 + (this.p.z > 5 ? d * 0.5 : 0)) l.push({ d, t, f, ok }); };
     FOGOS.forEach((f, i) => { if (P.fogos[i] < N.fogo.max - 22) poe(f, 2, this.bolsa ? (P.fogos[i] > 0 ? 'Alimentar o fogo' : 'Acender o fogo') : 'Falta turfa', () => { this.bolsa--; this.jogo.vigilia.alimenta(i); }, this.bolsa > 0); });
     const cheia = this.bolsa >= this.cabeBolsa; if (!this.noAlto) poe(TURFEIRA, 3.1, cheia ? 'Já não cabe mais' : P.turfa ? 'Carregar turfa' : 'Não há mais turfa', () => { const n = Math.min(P.turfa, this.cabeBolsa - this.bolsa); P.turfa -= n; this.bolsa += n; this.jogo.diz('turfa', { p: this.p }); }, !cheia && P.turfa > 0);
     if (c.chamavel && c.visto < 2) { if (this.noAlto && Math.abs(this.p.x) < 11) l.push({ d: 1.5, t: 'Observar a caravana', f: () => this.jogo.vigilia.observa(P.fogos[4] > 0), ok: c.visto < (P.fogos[4] > 0 ? 2 : 1) }); else if (longe(this.p, c.p) < 7) l.push({ d: 1.5, t: 'Falar com eles', f: () => this.jogo.vigilia.observa(true), ok: true }); }

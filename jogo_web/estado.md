@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-25, Build 4. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 5. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -9,11 +9,11 @@ Esta versão usa dois vídeos indicados pelo William só como referência de ní
 Abrir `http://localhost:8000`. Sem build nem backend. O Three.js 0.180.0 vem do CDN jsDelivr.
 
 ## O jogo
-Mundo aberto de 1024 × 1024 m em volta da Portagem, uma cidade murada à beira de um paul: floresta, serra, neve, terra ardida, vale de cogumelos, campos dos reis, lagoa e costa. São cinco dias e cinco noites (cerca de uma hora). O objetivo é chegar à última manhã com 18 pessoas; devolver os três badalos da Sé dá o melhor final.
+Mundo aberto de cerca de 2 × 2 km em volta da Portagem, uma cidade murada à beira de um paul, com serras, gargantas e estradas em vala. São sete dias e sete noites. O objetivo é chegar à última manhã com 24 pessoas; devolver os três badalos da Sé dá o melhor final.
 
 0. **Sentinela:** Brites (recupera o fôlego depressa; Varrimento), Fernão (bate mais forte, é lento; Abalo), Mécia (corre mais, é frágil; Estocada) e Frei Gaspar (a lanterna trava os afogados, leva mais turfa; Clarão).
 1. **Guia do primeiro dia:** dez passos no terreiro, com o estafermo. O relógio espera até 210 s. Pode saltar-se, e desliga-se nas definições.
-2. **Dia (420 s):** explorar a pé ou a cavalo. 24 lugares com guardas, arcas, ferro, ervas e gente perdida.
+2. **Dia (480 s):** explorar a pé ou a cavalo. 40 lugares com guardas, arcas, ferro, ervas e gente perdida.
 3. **Estrada:** cinco a sete acontecimentos por dia, em sítios novos: carroça atacada, mercador, duelo com o Cavaleiro sem Senhor, altar com bênçãos, terra remexida, procissão dos mortos e alguém ferido.
 4. **Fogueiras de vigia:** acendem-se com turfa. Mostram o mapa à volta, são o sítio onde se acorda depois de cair e permitem viajar.
 5. **Cripta da Sé:** três andares sorteados a cada descida, uma vez por dia, com o relógio parado. Velas para abrir a descida, espigões, arcas e o Bispo Emparedado.
@@ -22,7 +22,7 @@ Mundo aberto de 1024 × 1024 m em volta da Portagem, uma cidade murada à beira 
 8. **Entardecer (55 s):** voltar e acender os fogos da calçada. Guarda-se aqui: perder a noite não custa o dia.
 9. **Noite (200 s):** os afogados só sobem à calçada onde está escuro. Até três caravanas para observar, chamar ou recusar. Grade, porteiro e porta do abrigo.
 10. **Livro da manhã:** consequências e uma melhoria à escolha.
-11. **Fim:** vitória com 18 ou mais pessoas, com ou sem os três sinos. Derrota se a Sentinela cair de noite, se o abrigo ficar vazio ou se restarem menos de 18.
+11. **Fim:** vitória com 24 ou mais pessoas, com ou sem os três sinos; depois pode continuar-se a vigília, cada vez mais dura. Derrota se a Sentinela cair de noite, se o abrigo ficar vazio ou se restarem menos de 24.
 
 Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo.
 
@@ -31,8 +31,17 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 - **Defender** gasta fôlego; no último instante **apara** e abre a besta ao contragolpe. As ondas no chão não se defendem: saltam-se.
 - **Mira presa** numa besta, esquiva, empurrão e habilidade própria.
 - **Fogo, gelo e veneno:** enchem uma medida até pegarem, na besta ou na Sentinela. Vêm de runas, gravadas na arma pela ferreira.
-- **20 criaturas**, com arqueiros, escudos, quem rebenta, quem chama os mortos e poderes próprios dos senhores.
+- **19 espécies**, cada uma com uma manha só dela, e 13 chefes com poderes próprios.
+- **Cada arma e cada Sentinela** tem mecânica, rasto e som seus.
 - **Dificuldades:** Peregrino, Sentinela e Mártir. Mudam vida e dano das bestas e a experiência; podem trocar-se a meio.
+
+## Terras fechadas, histórias e obras (Build 5)
+- **Nove terras fechadas** por um véu de bruma. Cada uma pede coisas diferentes: nível, sinos na Sé, uma fogueira acesa, a carta do mago ou uma história acabada. O mapa diz o que falta. Regras em `src/quest-terras.js`.
+- **Cinco histórias por região**, com escolhas que ficam: a princesa e a serpe, o mago da floresta azul, a legião das papoilas, os moinhos e o Carvalho-Rei. Vêem-se em Mochila > Histórias.
+- **Obras da cidade** com o Mestre Bento: quartel, estacas, catapulta, azeite e enfermaria. De início só a Sentinela defende a porta. Quanto mais forte a cidade, mais bestas vêm (5 % por nível de obra).
+- **Aliados:** soldados, legionários e a serpe defendem à noite conforme o que se fez.
+- **Mapa** desenhado como pergaminho: construções, perigos, bruma nas terras fechadas.
+- **Interface** de livro de horas: velino, couro, cercaduras, ícones e escudos feitos em código.
 
 ## Itens, níveis e encomendas
 - **Movimento:** correr gasta fôlego; saltar passa por cima das raízes, e um golpe a cair bate 2,2 vezes mais. O cavalo galopa e salta.
@@ -65,7 +74,7 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | Prender a mira | T ou botão do meio | alvo | R3 |
 | Empurrar para o paul (a cavalo: carga) | K | Empurrar | LT |
 | Esquiva (a cavalo: desmontar) | Q | Esquiva | B |
-| Habilidade da sentinela | F | botão roxo | RB |
+| Habilidade da sentinela | F | botão com a cor da Sentinela | RB |
 | Beber uma erva | R | Erva | cruz para cima |
 | Usar, montar | E | Usar | A |
 | Mochila | I ou B | botão | cruz para baixo |
@@ -81,22 +90,30 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | `src/core.js` | números do jogo (`N`), colisão, entrada |
 | `src/core-mapa.js` | relevo, estradas, lugares, regiões e ruas (só contas) |
 | `src/core-opcoes.js` | definições e o seu ecrã |
+| `src/core-iluminura.js`, `src/core-iluminura.css` | aspeto da interface: ícones, texturas, cercaduras |
 | `src/world.js` | luz, céu, água, fogos, calçada, paletas |
 | `src/world-lente.js` | lente HDR: brilho, raios, foco, cor, grão |
 | `src/world-clima.js` | nuvens, chuva, neve, trovoada, bruma, cinza |
 | `src/world-efeitos.js` | ondas, rastos, marcas no chão, raios |
 | `src/world-sinais.js` | o que se vê quando cada coisa acontece |
 | `src/world-terra.js` | terreno, erva, árvores, desenho do mapa |
-| `src/world-cidade.js`, `src/world-lugares.js` | cidade e construções dos 24 lugares |
+| `src/world-cidade.js`, `src/world-lugares.js` | cidade e construções dos lugares |
+| `src/world-terras.js` | construções das terras novas, véus e portais |
+| `src/world-carta.js` | desenho do mapa em pergaminho |
 | `src/world-cripta.js` | planta sorteada e construção da cripta |
 | `src/world-oficina.js` | peças e materiais |
 | `src/player.js` | sentinelas, combate, cavalo, interações, câmara |
 | `src/player-mochila.js`, `src/player-carta.js` | ecrãs da mochila e do mapa |
 | `src/entities.js` | figuras, caravanas, vizinhos, guarnição |
 | `src/entities-bestas.js`, `src/entities-magia.js` | bestas e IA; projéteis, poderes e estados |
+| `src/entities-especies.js`, `src/entities-zonas.js` | a manha de cada espécie; zonas no chão |
+| `src/entities-escultor.js`, `src/entities-corpo.js`, `src/entities-feras.js` | malhas de corpos, cabelos e feras |
+| `src/entities-tropa.js` | soldados, catapultas e aliados da noite |
+| `src/player-oficio.js` | mecânica própria de cada Sentinela e arma |
 | `src/entities-armas.js` | modelos de armas, armaduras, elmos e amuletos |
 | `src/quest.js` | dias e noites, ondas, grade, caravanas, livro, fins |
 | `src/quest-ermo.js` | mundo aberto: guardas, fogueiras, arcas, ofícios, sinos, viagem |
+| `src/quest-terras.js`, `src/quest-obras.js`, `src/quest-cronicas.js` | terras fechadas; obras; histórias |
 | `src/quest-caminho.js` | acontecimentos da estrada e lojas |
 | `src/quest-cripta.js` | a descida à cripta |
 | `src/quest-guia.js` | guia do primeiro dia e estafermo |
@@ -106,20 +123,18 @@ Cair de dia não acaba a partida: acorda-se na última fogueira, com menos tempo
 | `src/audio.js`, `src/audio-musica.js` | som procedural e música que muda com o que se passa |
 | `index.html` | HUD, bússola, conversas, ecrãs, ciclo de quadros |
 
-## Verificado
-Chromium sem GPU, com a mesma versão do Three.js servida localmente. Zero erros e avisos na consola em todas as execuções da Build 4. Os testes estão em `jogo-web-testes/`, nos ficheiros do projeto.
-- **Cinco dias seguidos** até à vitória, com o relógio acelerado, a porta mantida e o número de pessoas posto em 18 pelo teste. Prova que os dias, as noites e o fim se encadeiam; não prova que uma pessoa ganhe.
-- **Estrada:** os sete acontecimentos jogados até ao fim, com loja, bênção, duelo e procissão cumprida e falhada. Nem todas as escolhas das conversas foram experimentadas.
-- **Cripta:** os três andares, o Bispo e a saída, com a página fechada e reaberta a meio dos andares 1 e 2.
-- **Partidas antigas:** quatro momentos salvos na build 3 (dia, noite, livro, campo) abriram e continuaram.
-- **Guia:** os dez passos com os botões do ecrã. **Toque a 772 × 257:** todos os ecrãs, ida e volta, no ciclo verdadeiro do jogo.
-- **Combate:** as 20 criaturas durante 70 s cada. Um jogador automático razoável ganha as lutas dos níveis 1 a 6 quase sempre e tem dificuldade com o Alcaide, o Fundidor e o Rei.
-- **Peso:** 165 a 280 chamadas de desenho e 250 a 480 mil triângulos na qualidade alta; menos de metade na baixa.
-- **Som:** 50 s gravados: volume médio de -15 LUFS e pico de -0,5 dB, sem cortes.
+## Verificado (Build 5)
+Chromium sem GPU, com a mesma versão do Three.js servida localmente. Zero erros e avisos na consola nas execuções abaixo.
+- **Terras:** as nove travam quem chega e os 40 lugares têm caminho a pé quando estão abertas (contas só com o relevo).
+- **Histórias:** as cinco jogadas do princípio ao fim, a da princesa e a do mago com as duas escolhas. O teste salta de sítio em sítio, não anda a distância.
+- **Noites:** 1, 4, 6 e 7 até ao fim, com e sem guarda, com a Sentinela imortal e parada. Queda com enfermaria, derrota, vitória e vigília livre.
+- **Estrada:** os sete acontecimentos.
+- **Partidas antigas:** salvas nas builds 3 e 4, abriram e continuaram.
+- **Ecrãs** a 772 × 257 com toque e a 1280 × 720.
+- **Peso:** 130 a 225 chamadas de desenho e 0,5 a 1,3 milhões de triângulos na qualidade alta; 95 a 125 e 0,2 a 0,7 milhões na baixa.
 
 ## Por verificar
 - Fluidez num telemóvel real. A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.
 - O som ouvido por uma pessoa, e um comando físico.
-- Dificuldade com jogadores humanos. Ajusta-se em `N` (`src/core.js`), em `NOITES` e em `src/quest-itens.js`.
-- Partidas inteiras com jogador automático sem ajudas: feitas na build 3, ainda não na Build 4.
+- Dificuldade com jogadores humanos, e uma partida inteira de sete dias sem ajudas. Ajusta-se em `N` (`src/core.js`), em `NOITES` e em `src/quest-itens.js`.
