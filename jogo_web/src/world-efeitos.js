@@ -5,7 +5,7 @@ import { RUIDO } from './world-oficina.js';
 
 /** `forma` das partículas: 0 bola macia, 1 faísca esticada na direção em que voa, 2 fumo, 3 pedaço sólido. */
 export class Efeitos {
-  constructor(cena) { this.cena = cena; this.#particulas(); this.#rasto(); this.#ondas(); this.#projeteis(); }
+  constructor(cena) { this.cena = cena; this.#particulas(); this.#rasto(); this.#ondas(); this.#projeteis(); this.#linhas(); }
   #particulas() {
     const n = (this.n = 900), g = (this.g = new T.BufferGeometry()); this.P = new Float32Array(n * 3); this.V = new Float32Array(n * 3); this.C = new Float32Array(n * 4); this.L = new Float32Array(n * 4); this.G = new Float32Array(n * 2); this.i = 0; for (const [k, a, t] of [['position', this.P, 3], ['vel', this.V, 3], ['c', this.C, 4], ['l', this.L, 4]]) g.setAttribute(k, new T.BufferAttribute(a, t).setUsage(T.DynamicDrawUsage));
     const m = new T.Points(g, new T.ShaderMaterial({ uniforms: this.cena.uf, transparent: true, depthWrite: false, vertexShader: `attribute vec4 c,l;attribute vec3 vel;varying vec4 v;varying vec3 f;uniform float esc;
@@ -46,11 +46,24 @@ export class Efeitos {
   avisa(p, r, dur, cor = [1.6, 0.35, 0.12]) { return this.#disco(p, r, dur, cor, 1); }
 
   /** Projéteis das bestas e runas: só o aspeto; quem os move é entities-feras.js. */
-  #projeteis() { const b = new T.SphereGeometry(1, 10, 8), h = new T.CylinderGeometry(0.02, 0.02, 0.9, 5).rotateX(Math.PI / 2), c = new T.ConeGeometry(0.09, 0.7, 5).rotateX(Math.PI / 2); this.tiros = { orbe: [b, 0.17], fogo: [b, 0.2], virote: [h, 1], estilhaco: [c, 1] }; this.livres = []; }
+  #projeteis() { const b = new T.SphereGeometry(1, 10, 8), h = new T.CylinderGeometry(0.02, 0.02, 0.9, 5).rotateX(Math.PI / 2), c = new T.ConeGeometry(0.09, 0.7, 5).rotateX(Math.PI / 2); this.tiros = { orbe: [b, 0.17], fogo: [b, 0.2], virote: [h, 1], estilhaco: [c, 1], teia: [new T.IcosahedronGeometry(0.16, 0), 1], pedra: [new T.IcosahedronGeometry(0.34, 1), 1], corte: [new T.TorusGeometry(0.8, 0.05, 4, 18, 2.4).rotateZ(-1.2 + Math.PI / 2 - Math.PI / 2).rotateX(Math.PI / 2), 1] }; this.livres = []; }
   tiro(tipo, cor) { const [g, e] = this.tiros[tipo], m = this.livres.pop() ?? new T.Mesh(g, new T.MeshBasicMaterial({ fog: false })); m.geometry = g; m.scale.setScalar(e); m.material.color.setRGB(...cor); m.visible = true; if (!m.parent) this.cena.s.add(m); return m; }
   poupa(m) { m.visible = false; this.livres.push(m); }
 
+  /** Cordas, teias, miras e correntes: fitas viradas para a câmara entre dois pontos. Quem as quer à vista chama `linha` a cada passo, com a mesma `chave`. */
+  #linhas() {
+    const N = 14, g = new T.BufferGeometry(), u = [], ix = []; for (let i = 0; i <= N; i++) u.push(i / N, -1, 0, i / N, 1, 0); for (let i = 0; i < N; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setAttribute('position', new T.Float32BufferAttribute(u, 3)); g.setIndex(ix); this.gl = g; this.linhas = [];
+  }
+  linha(chave, a, b, { cor = [1, 0.3, 0.2], w = 0.03, cai = 0, luz = false, fio = 0 } = {}) {
+    let l = this.linhas.find((q) => q.chave === chave) ?? this.linhas.find((q) => q.t <= 0); if (!l) { if (this.linhas.length > 23) return; const un = { a: { value: new T.Vector3() }, b: { value: new T.Vector3() }, cor: { value: new T.Vector3() }, o: { value: new T.Vector4() }, t: this.cena.u.t }; l = { u: un, t: 0, m: new T.Mesh(this.gl, new T.ShaderMaterial({ uniforms: un, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: `uniform vec3 a,b;uniform vec4 o;varying vec2 v;void main(){float k=position.x;vec3 p=mix(a,b,k);p.y-=o.y*4.*k*(1.-k);vec3 q=mix(a,b,k+.02);q.y-=o.y*4.*(k+.02)*(.98-k);vec4 x=modelViewMatrix*vec4(p,1.),y=modelViewMatrix*vec4(q,1.);vec2 d=normalize(y.xy/-y.z-x.xy/-x.z+1e-6);x.xy+=vec2(-d.y,d.x)*position.y*o.x;v=vec2(k*length(b-a),position.y);gl_Position=projectionMatrix*x;}`,
+      fragmentShader: `uniform vec3 cor;uniform vec4 o;uniform float t;varying vec2 v;void main(){float s=1.-abs(v.y);vec3 c=cor;float al=1.;if(o.z>.5){al=s*s*(.7+.3*sin(v.x*5.-t*20.));}else if(o.w>.5){float z=fract(v.x*9.+v.y*.35);c*=.55+.6*smoothstep(0.,.5,z)*s;al=smoothstep(0.,.25,s);}else al=smoothstep(0.,.5,s)*.8;gl_FragColor=vec4(c,al);
+      #include <colorspace_fragment>
+      }` })) }; l.m.frustumCulled = false; l.m.renderOrder = 8; this.cena.s.add(l.m); this.linhas.push(l); }
+    l.chave = chave; l.t = 0.06; l.m.visible = true; l.u.a.value.set(a.x, a.y, a.z); l.u.b.value.set(b.x, b.y, b.z); l.u.cor.value.set(...cor); l.u.o.value.set(w, cai, luz ? 1 : 0, fio);
+  }
+
   passo(dt) {
+    for (const l of this.linhas) if (l.t > 0 && (l.t -= dt) <= 0) { l.m.visible = false; l.chave = null; }
     const { P, V, L, G } = this; for (let i = 0; i < this.n; i++) if (L[i * 4] > 0) { const j = i * 3; L[i * 4] -= dt; V[j + 1] -= G[i * 2] * dt; const f = G[i * 2 + 1] ? Math.exp(-G[i * 2 + 1] * dt) : 1; for (let c = 0; c < 3; c++) { V[j + c] *= f; P[j + c] += V[j + c] * dt; } } for (const k of ['position', 'vel', 'c', 'l']) this.g.attributes[k].needsUpdate = true;
     for (const d of this.discos) if (d.t > 0) { d.t -= dt; const q = 1 - Math.max(0, d.t) / d.d; d.u.k.value = d.tipo ? q : 1 - (1 - q) ** 2.4; if (d.t <= 0) d.m.visible = false; }
   }

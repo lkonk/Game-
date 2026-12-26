@@ -66,6 +66,7 @@ export class Figura {
   /** Estados à vista: desfeita, a arder, gelada e envenenada, de 0 a 1. */
   estado(x, y, z, w) { this.mat.userData.est.value.set(x, y, z, w); }
   põe(o) { for (const n in o) { const a = o[n], b = this.alvo[n]; for (let i = 0; i < 3; i++) b[i] = a[i] ?? 0; } }
+  soma(o) { for (const n in o) { const a = o[n], b = this.alvo[n]; for (let i = 0; i < 3; i++) b[i] += a[i] ?? 0; } }
   /** Marcha: amplitude e cadência seguem a velocidade real, para os pés não patinarem. */
   anda(dt, v) {
     const e = this.h / 1.8, vn = v / e, c = vn > 3.4, amp = prende(vn * 0.2, 0, c ? 0.95 : 0.62); this.fase += (dt * vn) / Math.max(0.35, amp * 0.9) * 0.9; const s = Math.sin(this.fase), co = Math.cos(this.fase), r = Math.sin(this.fase * 0 + performance.now() * 0.0016 + this.h * 9) * 0.03, dob = c ? 1.5 : 0.95;
