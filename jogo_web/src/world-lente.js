@@ -18,9 +18,9 @@ export class Lente {
     this.cor = { s: new T.Color(1, 1, 1), l: new T.Color(1, 1, 1), sat: 1, con: 1.05 }; this.tmp = new T.Color(); this.solE = new T.Vector3(); this.VP = new T.Matrix4();
     this.mAO = passe({ z: V(null), Pi: V(new T.Matrix4()), P: V(new T.Matrix4()), px: V(new T.Vector2()), t: V(0) }, `uniform highp sampler2D z;uniform mat4 Pi,P;uniform vec2 px;uniform float t;
       vec3 pos(vec2 u){vec4 q=Pi*vec4(u*2.-1.,texture2D(z,u).r*2.-1.,1.);return q.xyz/q.w;}
-      void main(){float d=texture2D(z,v).r;if(d>.99995){gl_FragColor=vec4(1.);return;}vec3 p=pos(v);vec3 a=pos(v+vec2(px.x,0.))-p,b=p-pos(v-vec2(px.x,0.)),c=pos(v+vec2(0.,px.y))-p,e=p-pos(v-vec2(0.,px.y));
+      void main(){vec2 v0=(floor(v/px+.25)+.5)*px;float d=texture2D(z,v0).r;if(d>.99995){gl_FragColor=vec4(1.);return;}vec3 p=pos(v0);vec3 a=pos(v0+vec2(px.x,0.))-p,b=p-pos(v0-vec2(px.x,0.)),c=pos(v0+vec2(0.,px.y))-p,e=p-pos(v0-vec2(0.,px.y));
       vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(e.z)?c:e));float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832,o=0.,R=.85;
-      for(int i=0;i<10;i++){float k=(float(i)+.5)/10.,h=g+float(i)*2.39996;vec2 u=v+vec2(cos(h),sin(h))*R*k*vec2(P[0][0],P[1][1])*.5/max(-p.z,.4);vec3 q=pos(u)-p;float l=length(q);o+=max(0.,dot(n,q)/max(l,.001)-.12)*smoothstep(R*1.7,R*.3,l);}
+      for(int i=0;i<10;i++){float k=(float(i)+.5)/10.,h=g+float(i)*2.39996;vec2 u=v0+vec2(cos(h),sin(h))*R*k*vec2(P[0][0],P[1][1])*.5/max(-p.z,.4);vec3 q=pos(u)-p;float l=length(q);o+=max(0.,dot(n,q)/max(l,.001)-.12)*smoothstep(R*1.7,R*.3,l);}
       gl_FragColor=vec4(vec3(clamp(1.-o*.2*smoothstep(75.,28.,-p.z),0.,1.)),1.);}`);
     this.mClaro = passe({ a: V(null), px: V(new T.Vector2()) }, `uniform sampler2D a;uniform vec2 px;vec3 q(vec2 o){return min(texture2D(a,v+o*px).rgb,vec3(24.));}
       void main(){vec3 c=(q(vec2(-1.))+q(vec2(1.,-1.))+q(vec2(-1.,1.))+q(vec2(1.)))*.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.62,1.9,l),1.);}`);

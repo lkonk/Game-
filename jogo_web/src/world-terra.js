@@ -58,7 +58,7 @@ export class Terra {
       vec4 Q=texture2D(chao,(vG.xz-vec2(${X0}.,${Z0}.)+(vec2(b,d)-.5)*22.)/${L}.+.5/${NN}.);c=mix(c,Q.rgb*Q.rgb*0.+Q.rgb*(.55+.5*a)*(.72+.56*rd(vG.xz*vec2(.9,.22)+a*3.)),Q.a);
       c=mix(c,vec3(.092,.066,.043)*(.8+.4*b),smoothstep(.12,.5,M.r+(d-.5)*.34));
       vec3 aN=abs(normalize(vNo));aN.xz+=.02;aN.xz/=aN.x+aN.z;float r1=rd(vG.xy*vec2(.13,.3))*aN.z+rd(vG.zy*vec2(.13,.3)+5.)*aN.x,r2=rd(vG.xy*vec2(.5,1.1))*aN.z+rd(vG.zy*vec2(.5,1.1)+3.)*aN.x,r3=rd(vG.xy*vec2(2.1,3.4))*aN.z+rd(vG.zy*vec2(2.1,3.4))*aN.x,rk=(1.-abs(2.*r1-1.))*.5+(1.-abs(2.*r2-1.))*.32+r3*.18;
-      c=mix(c,mix(vec3(.022,.022,.026),vec3(.135,.128,.118),smoothstep(.25,.85,rk))*(.8+.3*a),smoothstep(.13,.3,inc+(b-.5)*.1));
+      c=mix(c,mix(vec3(.082,.077,.071),vec3(.142,.134,.121),smoothstep(.15,.85,rk))*(.8+.3*a),smoothstep(.13,.3,inc+(b-.5)*.1));
       vec4 W=texture2D(reg,(vG.xz-vec2(${X0}.,${Z0}.))/${L}.+.5/${NN}.);float roc=smoothstep(.13,.3,inc+(b-.5)*.1);
       if(W.r>.02){float nv=smoothstep(.3,.62,W.r+(b-.5)*.5+(d-.5)*.12)*(1.-smoothstep(.2,.42,inc+(d-.5)*.1))*(1.-.62*smoothstep(.2,.7,M.r));c=mix(c,vec3(.13,.14,.155)*(.7+.5*b),W.r*roc);c=mix(c,vec3(.56,.62,.7)*(.86+.14*g+.1*a),nv);brasa+=vec3(.5,.6,.7)*nv*nit*step(.995,h2(floor(vG.xz*23.)))*smoothstep(.45,.1,length(fract(vG.xz*23.)-.5))*.9*smoothstep(.3,.1,inc);}
       if(W.g>.02){float q=smoothstep(.25,.6,W.g+(b-.5)*.4),fe=abs(rd(vG.xz*.21+rd(vG.xz*.6)*.7)-.5),f2=abs(rd(vG.xz*.74+7.)-.5),fg=smoothstep(.034,.004,fe)+.55*smoothstep(.022,.002,f2)*smoothstep(.35,.7,rd(vG.xz*.06));c=mix(c,mix(vec3(.028,.024,.023),vec3(.085,.07,.062),b*.7+g*.3),q*.94);c*=1.-.6*q*smoothstep(.1,.02,fe);brasa+=vec3(2.3,.5,.07)*fg*q*(1.-smoothstep(.1,.4,M.r))*(.62+.38*sin(tv*1.1+vG.x*.2+vG.z*.13));}
@@ -149,7 +149,7 @@ export class Terra {
   }
   /** Uma parcela de 64 m nasce quando alguém se aproxima. A semente é a do sítio: volta sempre igual. */
   #semeia(i, k) {
-    const n = k * 64 + i, antes = this.sem.get(n), sols = (this.sols = []), r = semente(n * 7919 + 13), C = 5.2, x0 = X0 + i * PARCELA, z0 = Z0 + k * PARCELA, poe = (t, a, b, e) => this.#planta(t, a, b, e, r); if (antes) this.sem.set(n, Object.fromEntries(Object.entries(antes).map(([t, l]) => [t, [...l]])));
+    const n = k * 64 + i, antes = this.sem.get(n), sols = (this.sols = []), r = semente(n * 7919 + 13), C = 5.2, x0 = X0 + i * PARCELA, z0 = Z0 + k * PARCELA, poe = (t, a, b, e) => { const h = alt(a, b), i = Math.max(Math.abs(alt(a + 1.2, b) - h), Math.abs(alt(a - 1.2, b) - h), Math.abs(alt(a, b + 1.2) - h), Math.abs(alt(a, b - 1.2) - h)) / 1.2; /* Na escarpa não há raiz que segure; na encosta, a raiz entra na terra. */ if (i < (t === 'rocha' ? 1.6 : 1)) this.#planta(t, a, b, e, r, h - Math.min(0.9, i * 0.42 * e)); }; if (antes) this.sem.set(n, Object.fromEntries(Object.entries(antes).map(([t, l]) => [t, [...l]])));
     if (z0 + PARCELA > 60) for (let z = z0; z < z0 + PARCELA - 1; z += C) for (let x = x0; x < x0 + PARCELA - 1; x += C) {
       const a = x + r() * C, b = z + r() * C, q = r(); if (b < 60 || a > x0 + PARCELA || b > z0 + PARCELA) continue; const d = bosque(a, b); if (d <= 0) continue; const zo = zona(a, b), mu = muralha(a, b) > 0.12;
       if (zo) {

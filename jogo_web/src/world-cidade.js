@@ -11,7 +11,7 @@ export class Cidade {
   um(l) { return l[(this.r() * l.length) | 0]; }
   /** Marca uma obra no mapa: corre a planta oca (colisões, tochas) e deixa a malha para quando alguém se aproximar. */
   obra(f, x, z, raio, longe = 300, extra) { const e = { f, x, z, raio, longe, s: this.sr, m: null, dela: [], ...extra }; if (!this.mudo) { this.malhas.push(e); const d = this.dono; this.dono = e; f(new Obra(this.r, true)); this.dono = d; } else f(new Obra(this.r, true)); return e; }
-  #ergue(e) { const g = this.sr, C = this.cena; this.sr = e.s; this.mudo = C.sol.mudo = true; this.dono = e; const o = new Obra(this.r); e.f(o); e.m = o.fim(C); this.dono = null; this.mudo = C.sol.mudo = false; this.sr = g; if (e.pos) { e.m.position.set(...e.pos); e.m.matrixAutoUpdate = true; } for (const m of [e.m, ...e.dela]) C.mundo?.add(m); }
+  #ergue(e) { const g = this.sr, C = this.cena; this.sr = e.s; this.mudo = C.sol.mudo = true; this.dono = e; const o = new Obra(this.r); if (!e.pos) o.chao = alt; e.f(o); e.caiu = o.caiu; e.m = o.fim(C); this.dono = null; this.mudo = C.sol.mudo = false; this.sr = g; if (e.pos) { e.m.position.set(...e.pos); e.m.matrixAutoUpdate = true; } for (const m of [e.m, ...e.dela]) C.mundo?.add(m); }
   #apaga(e) { for (const m of [e.m, ...e.dela]) { m.removeFromParent(); m.geometry.dispose(); this.cena.mundo?.delete(m); } e.m = null; e.dela = []; }
   /** Caixa de colisão no referencial da obra; só serve para rotações de 90°. */
   solido(o, x0, x1, y0, y1, z0, z1, op) { const a = new T.Vector3(x0, y0, z0).applyMatrix4(o.m), b = new T.Vector3(x1, y1, z1).applyMatrix4(o.m); return this.S.por(Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y), Math.min(a.z, b.z), Math.max(a.z, b.z), op); }

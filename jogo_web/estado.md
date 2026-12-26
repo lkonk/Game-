@@ -83,6 +83,7 @@ Ao vencer a sétima noite (`P.livre`) começam as outras cinco cidades, todas no
 | 4 | Altalua | Colinas da Lua | a Matilha | 4 | A Dama do Minguante |
 | 5 | Carvalhosa | Terras do Carvalho-Rei | todas | 5 | O Rei Enxertado |
 
+- **Assentamento (15:38, pedido dele):** nada fica no ar. `Obra.chao` (`world-oficina.js`) faz descer ao terreno a base de tudo o que assenta numa encosta, nas cidades e nos 40 lugares. As muralhas entram na rocha dos dois lados, com torre no canto, e uma serra fecha cada vale a norte (`vale` em `core-mapa.js`). Árvores não nascem na escarpa. A rocha perdeu as manchas pretas, e as linhas escuras no ecrã eram um erro da oclusão ambiente (`world-lente.js`).
 - **Escolas:** o poço de cada cidade desce para a sua escola de lume, com pedra, luz e mestres próprios. Ensinam os feitiços e o "apuro" da casa: mais 16 % de dano e menos 5 % de recarga por arte, para sempre.
 - **Equipamento por terra:** cada peça guarda a terra de onde veio. Numa terra mais avançada perde 12 % por terra de diferença, até 45 % (dano nas armas, vida e defesa nas armaduras). Resolve-se com peças da terra nova ou temperando as antigas na cidade, com ferro e moedas. A Mochila mostra a perda em cada peça.
 - **Ensaio:** Definições, "Ensaiar uma cidade": qualquer das cinco, sem mexer na partida guardada.

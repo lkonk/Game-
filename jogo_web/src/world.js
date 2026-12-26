@@ -19,13 +19,13 @@ const cor = new T.Color(), v3c = new T.Color(), v3 = new T.Vector3();
 
 /** O que cada região junta ao céu: bruma, cor e quanto pesa. */
 const TINTA = { paul: [0.0022, 0x5c6f60, 0.25], breu: [0.011, 0x1f2c26, 0.62], lancas: [0.0035, 0x6a4a38, 0.4], cinza: [0.002, 0x66707a, 0.3], serra: [0.001, 0x7d8288, 0.2], ermo: [0, 0x7d7a6c, 0.1], portagem: [0, 0x7d7a6c, 0.05],
-  neve: [0.0042, 0x5c6c82, 0.6], brasa: [0.0058, 0x3c2018, 0.7], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x6a5e46, 0.4], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1], escola: [0.006, 0x0c2a30, 1], coro: [0.004, 0x0a1622, 1], roxo: [-0.0008, 0x4e4468, 0.45], papoila: [-0.0014, 0x9fc0d8, 0.25], azul: [0.0022, 0x17525a, 0.6], lua: [-0.0004, 0x2c5a86, 0.4], outono: [-0.0006, 0xc89a5c, 0.4] };
+  neve: [0.0042, 0x5c6c82, 0.6], brasa: [0.0058, 0x3c2018, 0.7], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x6a5e46, 0.4], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1], escola: [0.006, 0x0c2a30, 1], coro: [0.004, 0x0a1622, 1], roxo: [-0.0008, 0x4e4468, 0.45], papoila: [-0.0014, 0x9fc0d8, 0.25], azul: [0.0022, 0x17525a, 0.6], lua: [-0.0004, 0x1d3c62, 0.4], outono: [-0.0006, 0xc89a5c, 0.4] };
 /** Céus próprios de algumas terras; `peso` é quanto mandam sobre a hora do dia. Nas Colinas da Lua nunca amanhece. */
 const CEU_DE = {
   roxo: { peso: 0.86, alto: 0x241a4c, baixo: 0x9a7cb4, luz: 0xe0c0e8, nev: 0x625478, forca: 2.3, amb: 1.7, veu: 0.0022, astro: 0.7, lua: 1, cum: 0.45, dir: [0.42, 0.3, 0.86] },
   papoila: { peso: 0.8, alto: 0x0c3a86, baixo: 0x86b4d4, luz: 0xfff0cc, nev: 0x6d8ea6, forca: 3.9, amb: 1.7, veu: 0.0019, astro: 1, lua: 0, cum: 1 },
   azul: { peso: 0.9, alto: 0x06323e, baixo: 0x3faea8, luz: 0xbdf4ea, nev: 0x226a70, forca: 2.4, amb: 1.9, veu: 0.0044, astro: 0.45, lua: 0.7, cum: 0.5, dir: [-0.3, 0.5, 0.8] },
-  lua: { peso: 0.95, alto: 0x050f3c, baixo: 0x2c6ca6, luz: 0xb8d4ff, nev: 0x2a5684, forca: 2.2, amb: 2, veu: 0.0022, astro: 0.6, lua: 1, cum: 0.35, dir: [0.12, 0.44, 0.9] },
+  lua: { peso: 0.95, alto: 0x050f3c, baixo: 0x2c6ca6, luz: 0xb8d4ff, nev: 0x1b3a62, forca: 2.2, amb: 2, veu: 0.0022, astro: 0.6, lua: 1, cum: 0.35, dir: [0.12, 0.44, 0.9] },
   outono: { peso: 0.8, alto: 0x243c78, baixo: 0xe89a54, luz: 0xffcf8c, nev: 0x9a6c4c, forca: 3.4, amb: 1.35, veu: 0.0021, astro: 1, lua: 0, cum: 0.85 },
 };
 

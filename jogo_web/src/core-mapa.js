@@ -134,8 +134,10 @@ export const aLinha = (x, z, l) => { let d = 1e9; for (let i = 1; i < l.length; 
 function vale(x, z, h) {
   const ax = Math.abs(x), n = ruido(z / 17 + (x > 0 ? 3 : 41), x > 0 ? 1.3 : 7.7) - 0.5, larg = mist(31, 46 + n * 8, suave(4, 20, z)), dl = Math.max(0, ax - larg), ds = Math.max(0, -41 - z), dn = Math.max(0, z - 124); if (dl > 96 || ds > 78 || dn > 60) return h;
   let v = -0.5 * suave(4, 16, z) * (1 - suave(18, 36, z)) + 10 * suave(30, 124, z); if (ax < 60 && z > 6 && z < 150) v += ((ruido(x / 13, z / 13) - 0.5) * 3.2 + (ruido(x / 5 + 8, z / 5) - 0.5) * 0.7) * suave(3.4, 12, Math.min(...COLUNAS.map((l) => aLinha(x, z, l)))) * suave(7, 24, z);
-  v = Math.max(v, -0.6); const om = (15 + 13 * ruido(x / 21 + 9, z / 21) + 5 * ruido(x / 8, z / 8 + 3)) * (1 - suave(34, 92, dl)) * suave(-70, -34, z) * (1 - suave(118, 170, z)), w = 1 - (1 - suave(0, 21, dl)) * (1 - suave(0, 76, ds)) * (1 - suave(0, 56, dn));
-  return mist(v, Math.max(h, om), w);
+  v = Math.max(v, -0.6); const om = (15 + 13 * ruido(x / 21 + 9, z / 21) + 5 * ruido(x / 8, z / 8 + 3)) * (1 - suave(34, 92, dl)) * suave(-70, -34, z) * (1 - suave(118, 170, z)), cerca = 1 - suave(5, 24, z), w = 1 - (1 - suave(0, mist(21, 10, cerca * suave(-60, -44, z)), dl)) * (1 - suave(0, 76, ds)) * (1 - suave(0, 56, dn));
+  // Serra que fecha o vale a norte: atrás do campo há sempre rocha, nunca o vazio.
+  const serra = (38 + 14 * ruido(x / 24 + 3, z / 30) + 6 * ruido(x / 7, z / 9 + 5)) * suave(126, 152, z) * (1 - suave(164, 184, z)) * (1 - suave(58, 82, ax));
+  return mist(v, Math.max(h, om, serra), w);
 }
 function comLugares(x, z, serra = true) { let h = bruto(x, z, serra); for (const s of SITIOS) if (Math.abs(x - s.x) < 142 && z > s.z - 120 && z < s.z + 185) h = vale(x - s.x, z - s.z, h); for (const l of LUGARES) { const k = l.sobe > 14 ? 2.5 : l.sobe > 5 ? 2.1 : 1.8; if (Math.abs(x - l.x) > l.r * k || Math.abs(z - l.z) > l.r * k) continue; const d = Math.hypot(x - l.x, z - l.z); if (d < l.r * k) h = mist(h, l.y, 1 - suave(l.r, l.r * k, d)); } return h; }
 

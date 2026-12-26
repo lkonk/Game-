@@ -205,14 +205,20 @@ export class Obra {
     for (let f = 0; f < 6; f++) { const l = LADOS[f], a = f * 6; VN.set(CUBO.n[a * 3], CUBO.n[a * 3 + 1], CUBO.n[a * 3 + 2]); if (gira) VN.applyMatrix4(M3); VN.transformDirection(this.m); for (let i = a; i < a + 6; i++) {
       VV.set(CUBO.p[i * 3] * w, CUBO.p[i * 3 + 1] * h, CUBO.p[i * 3 + 2] * d); if (gira) VV.applyMatrix4(M3); VV.x += x; VV.y += y; VV.z += z; VV.applyMatrix4(this.m);
       let u = CUBO.u[i * 2] * t[l[0]], v = CUBO.u[i * 2 + 1] * t[l[1]]; if (pad === 4 && t[l[0]] > t[l[1]]) [u, v] = [v, u]; this.#ponto(k, u + uo, v, pad);
-    } } return this;
+    } } if (this.chao && !rx && !rz && pad !== 3 && y - h / 2 < 0.35) this.#assenta(36, pad); return this;
+  }
+  /** Alicerce: com `chao` (altura do terreno), o que assenta no chão desce até ao ponto mais fundo por baixo dele. Nada fica no ar em cima de uma encosta. */
+  #assenta(q, pad) {
+    const { P, N, U } = this, a = this.n - q; let y = 1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = a; i < this.n; i++) { y = Math.min(y, P[i * 3 + 1]); x0 = Math.min(x0, P[i * 3]); x1 = Math.max(x1, P[i * 3]); z0 = Math.min(z0, P[i * 3 + 2]); z1 = Math.max(z1, P[i * 3 + 2]); }
+    const nx = Math.min(12, 1 + Math.ceil((x1 - x0) / 2)), nz = Math.min(12, 1 + Math.ceil((z1 - z0) / 2)); let g = 1e9; for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) g = Math.min(g, this.chao(x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * k) / nz));
+    const cai = y - g + 0.3; if (cai < 0.32 || cai > (pad === 1 || pad === 2 || pad === 13 ? 9 : 2.6)) return; this.caiu = Math.max(this.caiu ?? 0, cai); for (let i = a; i < this.n; i++) if (P[i * 3 + 1] < y + 0.002) { P[i * 3 + 1] -= cai; if (Math.abs(N[i * 3 + 1]) < 0.3) U[i * 2 + 1] -= cai; }
   }
   /** Qualquer geometria, com `eu`/`ev` metros por unidade de uv. */
   forma(g, c, pad = 0, eu = 1, ev = 1) {
     if (this.oca) { this.r(); return this; } const X = g.index, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, k = this.#tom(c, 0.03), q = X ? X.count : p.count; this.#cresce(q);
     for (let e = 0; e < q; e++) { const i = X ? X.getX(e) : e; VV.fromBufferAttribute(p, i).applyMatrix4(this.m); VN.fromBufferAttribute(n, i).transformDirection(this.m); this.#ponto(k, (u ? u.getX(i) : 0) * eu, (u ? u.getY(i) : 0) * ev, pad); } return this;
   }
-  tubo(r1, r0, h, x, y, z, c, pad = 0, n = 10) { return this.oca ? this.forma() : this.forma(new T.CylinderGeometry(r1, r0, h, n, 1).translate(x, y, z), c, pad, Math.round((6.28 * Math.max(r0, r1)) / 0.84) * 0.84, h); }
+  tubo(r1, r0, h, x, y, z, c, pad = 0, n = 10) { if (this.oca) return this.forma(); const a = this.n; this.forma(new T.CylinderGeometry(r1, r0, h, n, 1).translate(x, y, z), c, pad, Math.round((6.28 * Math.max(r0, r1)) / 0.84) * 0.84, h); if (this.chao && y - h / 2 < 0.35) this.#assenta(this.n - a, pad); return this; }
   /** Empena: triângulo de base w e altura h, com espessura d, virado para +z. */
   empena(w, h, d, x, y, z, c, pad = 2) { if (this.oca) return this.forma(); const f = new T.Shape([new T.Vector2(-w / 2, 0), new T.Vector2(w / 2, 0), new T.Vector2(0, h)]); return this.forma(new T.ExtrudeGeometry(f, { depth: d, bevelEnabled: false }).translate(x, y, z - d / 2), c, pad); }
   /** Telhado de duas águas com a cumeeira ao longo de z; beiral `b`. */
