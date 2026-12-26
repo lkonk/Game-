@@ -1,5 +1,6 @@
 // entities-tropa.js — quem ajuda a guardar a porta de noite: soldados, catapultas, estacas, azeite e os aliados que se ganham nas histórias.
 import * as T from 'three';
+import { comTraje } from './entities-guarda-roupa.js';
 import { N, FOGOS, longe, prende, sorte } from './core.js';
 import { Figura, alabarda, lanca, cajado } from './entities.js';
 import { Obra } from './world-oficina.js';
@@ -10,10 +11,10 @@ const PI = Math.PI, PAU = 0x6b4a2e, TABUA = 0x7a5a38, FERRO = 0x3a4040, PEDRA = 
 /** Postos na calçada, por ordem de chegada, e o caminho desde o quartel. */
 const POSTOS = [[-2.3, 5], [2.3, 5], [-1.3, 6.6], [1.3, 6.6], [-2.6, 8.4], [2.6, 8.4]], AVANCA = 17, SAIDA = [[-21, -9.5], [-9, -8.5], [-1.2, -5.5], [0, 1.6]], TREINO = [[-23.5, -6], [-20.5, -6], [-17.5, -6], [-23.5, -9], [-20.5, -9], [-17.5, -9]];
 const MURO = N.muro.h, CATAS = [-20.5, 20.5];
-const SOLDADO = (i) => ({ h: 1.78 + (i % 3) * 0.05, ombros: 1.02, pele: [0xd9a27c, 0xb07a55, 0xe0b48f][i % 3], barba: [0x4a3222, null, 0x7a5a38][i % 3], cabelo: ['solto', 0x3a2618], roupa: 0x2f4f63, roupa2: 0x2b2f36, ombro: 0x9aa4a8, saia: 0.4, barra: 0xc9a24a, chapeu: ['elmo', i === 5 ? 0xc9a24a : 0x8c969a], mao: i % 2 ? lanca : alabarda, capa: i === 5 ? 0x8c2f28 : undefined, estilo: 'heroi' });
-const FANTASMA = (i) => ({ h: 1.9, pele: 0xc8d6da, roupa: 0x9a4038, roupa2: 0x5a4a44, ombro: 0xb8a070, saia: 0.42, chapeu: ['elmo', 0xb8a070], mao: lanca, estilo: 'heroi' });
-export const MAGO = () => ({ h: 1.8, pele: 0xd6b59a, barba: 0xe4e2da, barbaL: 2.1, cabelo: ['longo', 0xe4e2da], roupa: 0x2c3f8a, roupa2: 0x1c2550, saia: 0.95, barra: 0x8fd0ff, gola: 0x8fd0ff, mao: cajado, capa: 0x223070 });
-export const PRINCESA = () => ({ mulher: true, h: 1.68, pele: 0xe3b795, cabelo: ['tranca', 0xb0602c], roupa: 0x7a4a92, roupa2: 0x3a2a4a, saia: 0.92, barra: 0xe0c070, gola: 0xe0c070, capa: 0xd8cdb8, labios: 0xa8574a });
+const SOLDADO = (i) => comTraje({ h: 1.78 + (i % 3) * 0.05, ombros: 1.02, pele: [0xc4987a, 0xa06e50, 0xcaa486][i % 3], barba: [0x3a281a, null, 0x5a4028][i % 3], cabelo: ['solto', 0x2e2018], mao: i % 2 ? lanca : alabarda, capa: i === 5 ? 0x4c1816 : undefined, capaBarra: 0x7a6034, estilo: 'heroi' }, i === 5 ? 'capitao' : 'soldado');
+const FANTASMA = (i) => comTraje({ h: 1.9, pele: 0xb0bcc0, mao: lanca, estilo: 'heroi' }, 'setimo');
+export const MAGO = () => comTraje({ h: 1.82, magro: 0.94, pele: 0xc4a68c, barba: 0xb4b2aa, barbaL: 2.1, cabelo: ['longo', 0xb4b2aa], mao: cajado }, 'mago');
+export const PRINCESA = () => comTraje({ mulher: true, h: 1.68, pele: 0xd2a686, cabelo: ['tranca', 0x7a3c1c], labios: 0x9a4f42 }, 'princesa');
 
 export class Tropa {
   constructor(jogo) {

@@ -1,4 +1,5 @@
 // quest-escola.js — a Casa do Fundo em jogo: descer pelo poço, os quatro mestres e as aulas de lume, a defesa do salão e o Coro Submerso. Lá em baixo o relógio para.
+import { comTraje } from './entities-guarda-roupa.js';
 import * as T from 'three';
 import { N, longe, sorte, prende, escolhe, ceuDe } from './core.js';
 import { semente } from './core-mapa.js';
@@ -18,6 +19,7 @@ export const MESTRES = {
   fundo: { nome: 'Lodo, mestre do Fundo', k: ['mare', 'sorve'], forma: () => ({ h: 1.7, largo: 1.12, barriga: 0.26, pele: 0xa89a7a, barba: 0x6a7a5a, barbaL: 2, roupa: 0x1f5248, roupa2: 0x18302c, saia: 0.95, barra: 0x8fb06a, chapeu: ['capuz', 0x1a443c], mao: cajado }), ola: 'Eu dizia-lhes sempre: a maré não empurra, pede licença muito depressa. Ninguém tomava nota.' },
   luar: { nome: 'Alva, mestra do Luar', k: ['veu', 'lua'], forma: () => ({ mulher: true, h: 1.68, pele: 0xb08868, cabelo: ['longo', 0x2a2630], roupa: 0xb8b4d4, roupa2: 0x5a5678, saia: 0.98, barra: 0xf0ecff, gola: 0xf0ecff, capa: 0x6a6690, labios: 0x8a4a4a }), ola: 'Ausenda era minha irmã. Antes de lhe chamares monstro, aprende a proteger-te do que ela sente.' },
 };
+for (const k in MESTRES) { const f = MESTRES[k].forma; MESTRES[k].forma = () => comTraje(f(), k); }
 /** O que cada aula pede: quatro alvos, ou aguentar a mestra. */
 const PROVA = { brasa: { n: 4, t: 'Acende as quatro velas com a Centelha' }, geada: { n: 4, t: 'Gela os quatro repuxos com a Estilha' }, fundo: { n: 4, t: 'Faz tocar os quatro sinos com a Maré' }, luar: { n: 5, t: 'Devolve cinco luas à mestra com o Véu' } };
 const ONDAS = [[['afogado', 3], ['gelado', 1]], [['carpideira', 1], ['escudeiro', 2], ['rastejo', 2]], [['examinador', 1]]];

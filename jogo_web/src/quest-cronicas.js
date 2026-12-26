@@ -1,4 +1,5 @@
 // quest-cronicas.js — as histórias de cada terra: quem as conta, os passos, as escolhas e o que mudam na Portagem.
+import { comTraje } from './entities-guarda-roupa.js';
 import * as T from 'three';
 import { longe, sorte, prende } from './core.js';
 import { LUGAR, LUGARES, zona, alt, naCave, semente } from './core-mapa.js';
@@ -12,7 +13,7 @@ const L = (id, dx = 0, dz = 0) => ({ id, x: LUGAR[id].x + dx, z: LUGAR[id].z + d
 const V = (x, z) => ({ id: null, x, z });
 
 /** Quem conta. `quando` diz se já está à vista; recebe o passo em que a história vai (-1 por começar). */
-const GENTE = {
+export const GENTE = {
   violante: { nome: 'Violante, a ama', p: L('urzes', -5, 3), forma: () => ({ mulher: true, h: 1.6, pele: 0xd6a684, cabelo: ['longo', 0x9a9488], roupa: 0x5a4668, saia: 0.86, chapeu: ['touca', 0xe0d8c4] }) },
   leonor: { nome: 'Leonor de Urzal', p: L('castelo', 6, 10), forma: PRINCESA, quando: (i) => i >= 3 && i < 7 },
   mago: { nome: 'O homem sem nome', p: L('cabana', -4, 5), forma: MAGO },
@@ -20,6 +21,7 @@ const GENTE = {
   brizida: { nome: 'Brízida, moleira da lua', p: L('velas', 5, 4), forma: () => ({ mulher: true, h: 1.7, pele: 0xc99a78, cabelo: ['tranca', 0xd8d4c8], roupa: 0x8f9cc0, roupa2: 0x3a4260, saia: 0.7, chapeu: ['touca', 0xf0ecd8] }) },
   regedor: { nome: 'O regedor das Folhas', p: L('folhas', -3, 4), forma: () => ({ h: 1.75, pele: 0x9a7a52, barba: 0xc8742a, barbaL: 1.4, cabelo: ['longo', 0xd88a2e], roupa: 0x6a5a34, roupa2: 0x3a3020, saia: 0.8 }) },
 };
+for (const k in GENTE) { const f = GENTE[k].forma; GENTE[k].forma = () => comTraje(f(), k === 'leonor' ? 'princesa' : k); }
 /**
  * Passos: `fala` (com quem), `usa` (pontos no chão, com `obj` e `acao`; `limpo` exige o lugar sem bestas; `ordem` obriga a seguir a sequência), `limpa` e `vence` (um lugar), `leva` (alguém segue contigo).
  * `texto` e `o` são a conversa. Cada escolha pode dar `da`, `feito` e `xp`.

@@ -242,7 +242,7 @@ export class Cena {
       vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `varying vec3 w;uniform vec3 nev,olho;uniform vec4 fogos[5];uniform float t,dens,cam;${RUIDO}
       void main(){vec2 p=w.xz*.14+vec2(t*.05,-t*.07)+cam*3.7;float n=rd(p)*.6+rd(p*2.6+t*.05)*.4;float a=smoothstep(.28+cam*.045,.78,n)*dens*.55;vec3 c=nev;
-      for(int i=0;i<5;i++){float d=length(w.xz-fogos[i].xy);float q=fogos[i].z*(1.-smoothstep(5.6,9.5,d+(n-.5)*3.));a*=1.-q;c+=vec3(1.,.42,.14)*fogos[i].z*exp(-pow((d-9.)/3.4,2.))*.32;}
+      for(int i=0;i<5;i++){float d=length(w.xz-fogos[i].xy);float q=fogos[i].z*(1.-smoothstep(5.6,9.5,d+(n-.5)*3.));a*=1.-q;c+=vec3(1.,.42,.14)*fogos[i].z*exp(-((d-9.)/3.4*(d-9.)/3.4))*.32;}
       a*=smoothstep(.9,5.,w.z)*smoothstep(1.2,4.5,distance(olho,w))*(1.-smoothstep(38.,62.,abs(w.x)))*(1.-smoothstep(66.,84.,w.z));if(a<.01)discard;gl_FragColor=vec4(c,a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

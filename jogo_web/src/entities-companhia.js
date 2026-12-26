@@ -1,4 +1,5 @@
 // entities-companhia.js — quem vai contigo: Iria, Bastião e Nuno. Seguem, lutam à sua maneira, caem e levantam-se. Só dois de cada vez.
+import { comTraje } from './entities-guarda-roupa.js';
 import { longe, sorte, prende, vira } from './core.js';
 import { alt, naCave } from './core-mapa.js';
 import { Figura, haste, martelo } from './entities.js';
@@ -15,6 +16,7 @@ export const AMIGOS = {
   bastiao: { nome: 'Bastião', papel: 'coveiro das Valas', hp: 150, r: 2.2, espera: 1.7, dano: 2.1, junto: [-3.7, 1.4], forma: () => ({ h: 1.96, largo: 1.14, ombros: 1.12, barriga: 0.24, pele: 0xa8785a, barba: 0x2a221c, barbaL: 1.1, roupa: 0x4c4538, roupa2: 0x2c2722, ombro: 0x70746c, manguito: 0x5a4632, gola: 0x3a332a, saia: 0.44, chapeu: ['elmo', 0x5f645e], bota: 0x2a2018, estilo: 'heroi', mao: martelo }) },
   nuno: { nome: 'Nuno', papel: 'falcoeiro do Farol Cego', hp: 88, r: 20, espera: 1.5, dano: 1.05, junto: [0.4, 4], forma: () => ({ h: 1.76, magro: 0.92, pele: 0xc79874, cabelo: ['solto', 0x8a5a2c], barba: 0x8a5a2c, barbaL: 0.5, roupa: 0x4c5a34, roupa2: 0x33302a, manguito: 0x5a3e28, gola: 0x3a4428, capa: 0x3a4a30, capaL: 0.95, saia: 0.4, bota: 0x3a281c, mao: arco }) },
 };
+for (const k in AMIGOS) { const f = AMIGOS[k].forma; AMIGOS[k].forma = () => comTraje(f(), k); }
 const VAGA = [[-1.7, -1.9], [1.8, -2.1]];
 
 export class Companhia {

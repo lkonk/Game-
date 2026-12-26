@@ -15,4 +15,5 @@ Regra dele desde 25/12, 21:54: uma build não se gasta com coisas simples. Cada 
 - [x] Otimização e correções da masmorra (26/12, madrugada), pedidas por ele às 02:13, 02:33 e 02:43
 - [x] Correções do teste no iPhone e novo estilo dark fantasy (26/12, madrugada), pedidos por ele às 03:28 e 03:35
 - [x] Build 6 (26/12, manhã), pedida por ele às 04:00: escola de magia, oito feitiços, companheiros, jornada em nove capítulos, chefe final com fases, cenas filmadas
+- [x] Build 7 (26/12, manhã), pedida por ele às 04:53 com 52 imagens de referência: rostos, roupas, armaduras, inimigos e chefes refeitos
 - [ ] Final (16:45): equilíbrio, desempenho no iPhone, ronda de erros, estado.md, resumo

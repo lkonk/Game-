@@ -1,6 +1,6 @@
 # Estado: A Calçada dos Afogados (jogo web)
 
-Atualizado em 2026-12-26, Build 6: escola de magia e jornada principal. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
+Atualizado em 2026-12-26, Build 7: todos os personagens refeitos. Jogável do princípio ao fim. Jogo original: não usa modelos, código, nomes nem história do jogo Godot deste repositório, que ficou intacto (`.gdignore` faz o Godot ignorar esta pasta). Todo o 3D e todo o som são gerados em código.
 
 Esta versão usa dois vídeos indicados pelo William só como referência de nível visual (luz de fim de tarde, figuras detalhadas, cavalo, escolha de personagem). Só foi possível ver o título, a capa e três imagens de cada um: o YouTube exige início de sessão para o resto. Não há cenário, missões, armas nem nomes de faroeste.
 
@@ -53,6 +53,16 @@ Pedido do William de 26/12, 04:00: juntar escola de magia e jornada épica, só 
 - **Cenas filmadas** com legendas e botão Saltar: abertura, descida, coro e final (`src/core-filme.js`).
 - Cair lá dentro é como cair de dia: acorda-se na última fogueira e pode voltar-se.
 - **Testado (Chromium sem GPU, zero erros):** jornada completa, gravar e reabrir dentro da escola, partidas das builds 3 a 5, quatro tamanhos de ecrã, três entradas e saídas sem memória acumulada, luta final com um robô nos níveis 4, 8 e 12. Falta a prova num iPhone real.
+
+## Personagens (Build 7)
+Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do resto do jogo; 52 imagens só como referência, nada copiado.
+- **Cabeça esculpida por medidas** (`src/entities-rostos.js`): crânio, nariz, lábios, orelhas, barba e pescoço contínuo; olhos, sobrancelhas e lábios pintados no shader. Feições diferentes por pessoa, por sexo e por idade.
+- **Alfaiataria e armaria** (`src/entities-trajes.js`): túnicas, saias, tabardos, capelinas, malha, couraças de lâminas, manguitos, grevas, cintos, peles e joias, cortados sobre as medidas de cada corpo. Padrões no shader: malha, bordado, brocado, gravado, losango, escama, pelagem.
+- **Elmos, coroas, chapéus e toucados** (`src/entities-chapeus.js`) e **guarda-roupa** de cada um (`src/entities-guarda-roupa.js`: `TRAJES` para gente e companheiros, `HORDA` para inimigos e chefes).
+- As armaduras e elmos da mochila mudam mesmo o corpo da Sentinela, com quatro qualidades de cada.
+- **Versões ao longe** (`src/entities-molde.js`): cada pano simplifica-se sozinho, por isso uma camada já não fura a de cima.
+- Corrigido: normais nulas e potências de números negativos no shader davam pontos pretos com clarão branco em alguns habitantes.
+- Medido contra a Build 6: memória viva do JavaScript 69 contra 67 MB; pico do navegador 664 contra 612 MB; entre 159 e 283 mil triângulos por cena, contra 134 a 314 mil. Um corpo novo demora em média 15 ms a preparar neste computador.
 
 ## Itens, níveis e encomendas
 - **Movimento:** correr gasta fôlego; saltar passa por cima das raízes, e um golpe a cair bate 2,2 vezes mais. O cavalo galopa e salta.
@@ -137,6 +147,7 @@ Pedido do William de 26/12, 04:00: juntar escola de magia e jornada épica, só 
 | `src/entities.js` | figuras, caravanas, vizinhos, guarnição |
 | `src/entities-bestas.js`, `src/entities-magia.js` | bestas e IA; projéteis, poderes e estados |
 | `src/entities-especies.js`, `src/entities-zonas.js` | a manha de cada espécie; zonas no chão |
+| `src/entities-rostos.js`, `src/entities-trajes.js`, `src/entities-chapeus.js`, `src/entities-guarda-roupa.js` | rostos, roupa, armaduras, elmos e quem veste o quê |
 | `src/entities-escultor.js`, `src/entities-corpo.js`, `src/entities-feras.js` | malhas de corpos, cabelos e feras |
 | `src/entities-acolhidos.js` | vida de quem foi acolhido: tarefas, conversa, recolher à noite |
 | `src/entities-feiticos.js`, `src/entities-companhia.js` | feitiços; companheiros de viagem |

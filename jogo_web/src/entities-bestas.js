@@ -1,10 +1,12 @@
 // entities-bestas.js — as bestas do paul e do ermo: formas, o que perseguem, como atacam, como morrem.
 import * as T from 'three';
+import { galhada, fungo } from './entities-chapeus.js';
+import { HORDA, comTraje } from './entities-guarda-roupa.js';
 import { N, FOGOS, prende, longe, sorte, vira, escolhe } from './core.js';
 import { alt } from './core-mapa.js';
 import { pinta, macio, molda, caixa, tubo, ABRIGO } from './world.js';
 import { Figura, torno, ovo, haste, chapa, aro, lanca, brilhoDe } from './entities.js';
-import { ARMAS } from './entities-armas.js';
+import { ARMAS, escudo } from './entities-armas.js';
 import { Fera } from './entities-feras.js';
 import { Zonas } from './entities-zonas.js';
 import { JEITO, FORMAS, MANHAS } from './entities-especies.js';
@@ -13,9 +15,11 @@ import { Tiros, conjura, pega, sente, dispara, CORES } from './entities-magia.js
 
 const CM = N.calcada.meia, PI = Math.PI;
 const algas = (n, h) => () => Array.from({ length: n }, () => { const a = sorte(0, 6.28); return caixa(0.035, sorte(0.15, h), 0.02, Math.cos(a) * 0.23, sorte(0.1, 0.42) - h / 3, Math.sin(a) * 0.17, escolhe([0x4c5f33, 0x5f7040, 0x37492c]), sorte(-0.3, 0.3)); });
-const FORMA = {
+/** Peças antigas que continuam por cima do traje novo. */
+const SEM = { centuriao: () => ({ escudo: escudo(0x4a1214, 0x7a6438, 0.86, true) }), mae: () => ({ cabeca: () => galhada(0x4a3a28, 1.15) }), examinador: (d) => ({ cabeca: d.cabeca }), ausenda: (d) => ({ cabeca: () => d.cabeca().slice(0, -1) }), semeador: (d) => ({ cabeca: () => fungo(d.roupa & 1 ? 0x4a1c26 : 0x3a2440), tronco: d.tronco }), gargula: (d) => ({ tronco: d.tronco }), ramudo: (d) => ({ cabeca: d.cabeca, tronco: d.tronco }), lenhador: (d) => ({ cabeca: d.cabeca, tronco: d.tronco }), gelado: (d) => ({ tronco: gelos(6, 0.2, 0.34, 0.5, 0.7) }) };
+export const FORMA = {
   afogado: () => ({ h: sorte(1.65, 1.85), pele: escolhe([0x8fa69a, 0x7f988f, 0x9aa893]), roupa: escolhe([0x4b5a50, 0x5b5546, 0x44545c]), roupa2: 0x3b4038, magro: 0.82, saia: 0.36, olhos: 0xd9ffe0, garras: true, estilo: 'morto', tronco: algas(9, 0.45), chapeu: escolhe([null, ['cabelo', 0x2d3a2f], ['touca', 0x5c6357], null]), bota: 0x7f958b }),
-  rastejo: () => ({ h: 1.7, pele: 0x9fb0a0, roupa: 0x87998b, roupa2: 0x5a665a, magro: 0.7, olhos: 0xffe9a0, garras: true, estilo: 'quatro', tronco: () => Array.from({ length: 6 }, (_, i) => pinta(new T.ConeGeometry(0.035, 0.17, 4).rotateX(-1.7).translate(0, 0.08 + i * 0.075, -0.2), 0xd0d6be)), bota: 0x8b9c8e }),
+  rastejo: () => ({ h: 1.7, pele: 0x9fb0a0, roupa: 0x87998b, roupa2: 0x5a665a, magro: 0.7, olhos: 0xffe9a0, garras: true, estilo: 'quatro', cabelo: ['longo', 0x1a201c], tronco: () => Array.from({ length: 6 }, (_, i) => pinta(new T.ConeGeometry(0.035, 0.17, 4).rotateX(-1.7).translate(0, 0.08 + i * 0.075, -0.2), 0x7c8270)), bota: 0x8b9c8e }),
   sineiro: () => ({ h: 2.1, pele: 0x6f857e, roupa: 0x33403f, roupa2: 0x232c2c, saia: 0.9, olhos: 0x9dfff0, chapeu: ['capuz', 0x2b3737], estilo: 'vara', mao: () => [pinta(new T.CylinderGeometry(0.025, 0.03, 2, 5).rotateX(Math.PI / 2).translate(0, 0, 0.45), 0x4a3b2c), caixa(0.05, 0.42, 0.05, 0, -0.18, 1.4, 0x4a3b2c), pinta(new T.CylinderGeometry(0.07, 0.19, 0.32, 8).rotateX(Math.PI / 2).translate(0, -0.36, 1.18), 0x7c6a35)] }),
   casco: () => ({ h: 2.3, largo: 1.35, barriga: 0.34, pele: 0x7d8f84, roupa: 0x53483a, roupa2: 0x3b352b, olhos: 0xffc27a, garras: true, estilo: 'morto', saia: 0.4, tronco: () => [pinta(new T.CylinderGeometry(0.31, 0.33, 0.5, 9).scale(1, 1, 0.85).translate(0, 0.22, -0.02), 0x6b5239, 0.09), pinta(new T.TorusGeometry(0.33, 0.022, 4, 10).rotateX(Math.PI / 2).scale(1, 1, 0.85).translate(0, 0.36, 0), 0x3a4040), pinta(new T.TorusGeometry(0.34, 0.022, 4, 10).rotateX(Math.PI / 2).scale(1, 1, 0.85).translate(0, 0.08, 0), 0x3a4040), ...Array.from({ length: 12 }, () => { const a = sorte(0, 6.28); return pinta(new T.ConeGeometry(0.045, 0.07, 5).translate(Math.cos(a) * 0.3, sorte(0.1, 0.5), Math.sin(a) * 0.26), 0xc5c4a8); })], bota: 0x5c6a60 }),
   enforcado: () => ({ h: sorte(1.85, 2.05), pele: escolhe([0x8a8f80, 0x7c8579]), roupa: escolhe([0x57503f, 0x4a4a40, 0x5c4638]), roupa2: 0x35302a, magro: 0.78, saia: 0.3, olhos: 0xffd9a0, garras: true, estilo: 'morto', tronco: () => [macio(new T.TorusGeometry(0.085, 0.022, 6, 14).rotateX(PI / 2 + 0.25).translate(0, 0.53, 0), 0xa8946a), caixa(0.03, 0.42, 0.03, 0.09, 0.36, 0.17, 0xa8946a, 0.1), ovo(0.03, 0.05, 0.03, 0.1, 0.56, 0.07, 0xa8946a)], chapeu: escolhe([null, ['touca', 0x6b624c], ['cabelo', 0x2a241d]]), bota: 0x7c8579 }),
@@ -27,8 +31,6 @@ const FORMA = {
 };
 
 const besteiro = () => [haste(-0.1, 0.62, 0x3f2c1c, 0.03), caixa(0.05, 0.07, 0.5, 0, -0.02, 0.2, 0x4a3522), ...[-1, 1].map((s) => macio(new T.CylinderGeometry(0.012, 0.02, 0.46, 6).rotateZ(PI / 2 - s * 0.32).translate(s * 0.22, 0, 0.5), 0x6d7779, 0.2)), caixa(0.72, 0.006, 0.006, 0, 0.0, 0.36, 0xc9c2a8), haste(0.1, 0.72, 0xb9a884, 0.012), macio(new T.ConeGeometry(0.022, 0.1, 4).rotateX(PI / 2).translate(0, 0, 0.77), 0x9aa5a6, 0)];
-/** Escudo de amêndoa, na mão esquerda: a face aponta para +z quando o braço está dobrado. */
-const escudo = (c, orla, h = 1) => () => { const f = new T.Shape([[-0.3, 0.42], [0, 0.5], [0.3, 0.42], [0.31, 0.05], [0.18, -0.38], [0, -0.62], [-0.18, -0.38], [-0.31, 0.05]].map(([x, y]) => new T.Vector2(x, y))), g = (e, p, k) => macio(molda(new T.ExtrudeGeometry(f, { depth: e, bevelEnabled: false, steps: 1 }).scale(k, k, 1).translate(0, 0, p), (v) => { v.z -= v.x * v.x * 0.55; }), p ? c : orla, 0.4), l = [g(0.03, 0, h), g(0.02, 0.022, h * 0.9), ovo(0.07, 0.07, 0.05, 0, 0.05, 0.05, orla, 0.2, 9), caixa(0.03, 0.8 * h, 0.012, 0, -0.03, 0.05, orla), caixa(0.46 * h, 0.03, 0.012, 0, 0.12, 0.042, orla)]; return l.map((q) => q.rotateX(PI / 2 + 0.25).translate(0, -0.08, 0.14)); };
 const gelos = (n, r, y0, y1, e = 1) => () => Array.from({ length: n }, () => { const a = sorte(0, 6.28), h = sorte(0.14, 0.34) * e; return macio(new T.ConeGeometry(0.035 * e, h, 5).translate(0, h / 2, 0).rotateX(sorte(0.5, 1.1)).rotateY(a).translate(Math.sin(a) * r, sorte(y0, y1), Math.cos(a) * r * 0.75), escolhe([0xbfe6f5, 0x9fd0e6, 0xdff4fb]), 0.5); });
 const fendas = (n) => () => Array.from({ length: n }, () => { const a = sorte(0, 6.28); return caixa(0.02, sorte(0.08, 0.22), 0.012, Math.sin(a) * 0.205, sorte(0.08, 0.42), Math.cos(a) * 0.15, escolhe([0xff8a2c, 0xffb04a, 0xff6a1c]), sorte(-0.6, 0.6), a); });
 Object.assign(FORMA, {
@@ -44,13 +46,13 @@ Object.assign(FORMA, {
   bispo: () => ({ h: 3, magro: 0.86, pele: 0x9a9280, roupa: 0x3a1f45, roupa2: 0x1f1226, saia: 1, barra: 0xb8953f, gola: 0xb8953f, punho: 0xb8953f, olhos: 0xd8a0ff, capa: 0x2b1636, estilo: 'vara', flutua: 0.1, sombra: true, cabeca: () => [macio(new T.ConeGeometry(0.19, 0.6, 4, 1, true).scale(1, 1, 0.6).translate(0, 0.56, 0), 0x4a2a57, 0.3), caixa(0.02, 0.3, 0.02, 0, 0.52, 0.125, 0xb8953f), caixa(0.15, 0.02, 0.02, 0, 0.56, 0.12, 0xb8953f)], tronco: () => [caixa(0.14, 0.5, 0.02, 0, 0.18, 0.165, 0xb8953f)], mao: () => [haste(-0.9, 1.7, 0x2b1c10, 0.03), macio(new T.IcosahedronGeometry(0.13, 1).translate(0, 0, 1.95), 0xd8a0ff, 0), ...[0, 1, 2, 3].map((i) => macio(new T.ConeGeometry(0.02, 0.4, 5).rotateX(PI / 2).translate(0.13, 0, 1.86).rotateZ((i * PI) / 2), 0xb8953f, 0.2))] }),
 });
 
-for (const t in JEITO) { const f = FORMA[t]; FORMA[t] = () => ({ ...f(), ...JEITO[t] }); } Object.assign(FORMA, FORMAS);
+for (const t in JEITO) { const f = FORMA[t]; FORMA[t] = () => ({ ...f(), ...JEITO[t] }); } Object.assign(FORMA, FORMAS); for (const t in HORDA) { const f = FORMA[t]; FORMA[t] = () => { const d = f(), n = comTraje(d, t, HORDA); return SEM[t] ? { ...n, ...SEM[t](d) } : n; }; }
 /** Quantos moldes diferentes tem cada espécie: o barro de cada um só se faz uma vez. */
 const MOLDES = 2;
 /** Bestas do paul. Preferem o escuro: à luz andam devagar e sofrem mais. */
 export class Bestas {
   constructor(jogo) { this.jogo = jogo; this.l = []; this.livres = {}; this.tiros = new Tiros(jogo); this.zonas = new Zonas(jogo); for (const [t, n] of [['afogado', 6], ['rastejo', 3], ['sineiro', 1], ['casco', 1], ['barqueiro', 1], ['enforcado', 3], ['lanceiro', 3], ['arqueiro', 2], ['escudeiro', 2], ['brasido', 2], ['gelado', 2], ['carpideira', 1]]) this.livres[t] = Array.from({ length: n }, () => this.#faz(t)); }
-  #faz(t) { const n = N.bestas[t].nome ? 0 : (Math.random() * MOLDES) | 0, acaso = Math.random; let f, d; if (t === 'reflexo') { d = this.jogo.heroi.ficha(); d = { ...d, pele: 0x5c7a9a, roupa: 0x1a2a44, roupa2: 0x101a2c, manga: 0x1a2a44, olhos: 0xa8e8ff, barra: 0x7ab8e8, capa: 0x0e1828, sombra: true, chave: null }; f = new Figura(d); }
+  #faz(t) { const n = N.bestas[t].nome ? 0 : (Math.random() * MOLDES) | 0, acaso = Math.random; let f, d; if (t === 'reflexo') { d = this.jogo.heroi.ficha(); d = { ...d, pele: 0x5c7a9a, roupa: 0x1a2a44, roupa2: 0x101a2c, manga: d.manga === d.pele ? 0x5c7a9a : d.manga, tinge: [0x2c5a94, 0.8], olhos: 0xa8e8ff, capa: 0x0e1828, capaBarra: 0x4a7aa8, sombra: true, chave: null }; f = new Figura(d); }
     else { Math.random = semente(t.length * 977 + t.charCodeAt(0) * 31 + t.charCodeAt(1) * 7 + n * 131); try { d = { ...FORMA[t](), chave: `${t}${n}` }; f = d.fera ? new Fera(d) : new Figura(d); } finally { Math.random = acaso; } } f.base = d.base ?? [0, 0, 0, 0]; f.flutua = d.flutua ?? 0; f.no.visible = false; this.jogo.cena.s.add(f.no); return f; }
   /** A figura de uma besta, para quem a queira pôr parada na estrada. */
   forma(t) { return FORMA[t](); }
