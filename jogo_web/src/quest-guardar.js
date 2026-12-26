@@ -20,6 +20,8 @@ export class Cofre {
   /** A última partida, ou nulo. Partidas de builds antigas ganham o que lhes falta. */
   le() { const g = valida(abre(this.texto)); if (!g) return null; g.p = completa(g.p, g.quem); if (g.vivo?.p) g.vivo.p = completa(g.vivo.p, g.quem); return g; }
   poe(g, ja = false) { g.quando = Date.now(); this.#escreve(JSON.stringify(g)); this.#envia(ja); }
+  /** Uma partida vinda de outro aparelho. Com `prova` só diz se serve. */
+  recebe(t, prova = false) { const g = valida(abre(t)); if (!g) return false; if (!prova) { g.quando = Date.now(); this.#escreve(JSON.stringify(g)); this.#envia(true); } return true; }
   /** Partida ganha: fica só a data, para uma cópia antiga da conta não a trazer de volta. */
   apaga() { this.#escreve(JSON.stringify({ apagada: true, quando: Date.now() })); this.#envia(true); }
   get seguro() { return this.local || (!!this.doc && this.falhas < 3); }

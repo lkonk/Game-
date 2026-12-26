@@ -236,6 +236,7 @@ Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do 
 | `src/quest-guardar.js` | salvamento automático |
 | `src/audio.js`, `src/audio-musica.js` | som procedural e música que muda com o que se passa |
 | `src/world-arcano.js`, `src/entities-gestos.js` | motor de efeitos; poses-chave do combate |
+| `src/core-app.js`, `sw.js`, `manifest.json`, `app/` | o jogo como aplicativo |
 | `index.html` | HUD, bússola, conversas, ecrãs, ciclo de quadros |
 
 ## Verificado (Build 5)
@@ -263,6 +264,14 @@ Pedido: efeitos refeitos do zero e animações de combate melhores, com Hogwarts
 - **Esgrima** (`src/entities-gestos.js`): poses-chave com preparação, descarga, seguimento e recomposição. Golpes por família de arma (leve, pesada, de haste, cajado), pulso articulado, golpe carregado, golpe final e esquiva em cambalhota (0,48 s, 0,38 s sem dano, a mesma distância).
 - **Bestas com ferro na mão:** cinco golpes que variam (quatro nos chefes), com a pancada no mesmo instante de antes e rasto da arma.
 - **Verificado** (Chromium sem GPU, zero erros do jogo na consola): os oito feitiços, os onze dons, seis armas, golpe final, esquiva, a escola completa, Ausenda e o Marechal vencidos 4 em 4 pelo robô, uma noite de Rubral simulada até ao fim (o robô cai, com meia vida por tirar ao chefe), partidas antigas, ensaio, HUD a 772 × 257 e 844 × 390. 57 a 148 chamadas de desenho nas cenas medidas.
+
+## Aplicativo (26/12, 16:25)
+Pedido: jogar fora do Claude, em tela cheia, como um aplicativo.
+- **Aplicativo web instalável:** `manifest.json`, ícones em `app/`, `sw.js` (o jogo inteiro guardado no aparelho, abre sem internet) e `src/core-app.js` (botão Instalar com os passos de cada aparelho, tela cheia ao começar onde o navegador deixa, tela que não se apaga, botão "Atualizar o jogo" quando há versão nova). Nada disto corre dentro do artefacto do Claude.
+- **Depois de mudar qualquer peça do jogo:** `python3 app/selar.py`, senão quem instalou fica na versão antiga. `--ver` confirma.
+- **Partida:** a do Claude não passa sozinha. Definições, "Levar a partida para outro aparelho": copiar o código num lado e trazer no outro.
+- **Casa:** GitHub Pages do próprio repositório (tem de ser ligado pelo dono em Settings, Pages). Endereço esperado: https://lkonk.github.io/Game-/jogo_web/
+- **Verificado** (Chromium, toque simulado): guarda 86 peças, abre e joga sem rede, anuncia e aplica versão nova, código de partida entre dois navegadores, 772 × 257, 844 × 390 e 390 × 844, zero erros. **Por verificar:** no iPhone e no endereço verdadeiro.
 
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
