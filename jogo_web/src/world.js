@@ -9,6 +9,7 @@ import { Cidade } from './world-cidade.js';
 import { Efeitos } from './world-efeitos.js';
 import { Clima } from './world-clima.js';
 import { ergue } from './world-lugares.js';
+import { ergueTerras } from './world-terras.js';
 
 const { h: H, z0: Z0, z1: Z1, x: MX, vao: VAO, alto: ALTO } = N.muro, CM = N.calcada.meia, CF = N.calcada.fim;
 export const ABRIGO = { x: 0, y: 0, z: -18 }, TURFEIRA = { x: 8.5, y: 0, z: -9 };
@@ -17,21 +18,29 @@ const cor = new T.Color(), v3c = new T.Color(), v3 = new T.Vector3();
 
 /** O que cada região junta ao céu: bruma, cor e quanto pesa. */
 const TINTA = { paul: [0.0022, 0x5c6f60, 0.25], breu: [0.011, 0x1f2c26, 0.62], lancas: [0.0035, 0x6a4a38, 0.4], cinza: [0.002, 0x66707a, 0.3], serra: [0.001, 0x7d8288, 0.2], ermo: [0, 0x7d7a6c, 0.1], portagem: [0, 0x7d7a6c, 0.05],
-  neve: [0.0042, 0x93a4b4, 0.5], brasa: [0.0058, 0x5e3a28, 0.62], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x8d8468, 0.35], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1] };
+  neve: [0.0042, 0x93a4b4, 0.5], brasa: [0.0058, 0x5e3a28, 0.62], lumes: [0.0085, 0x27404e, 0.66], reis: [0.0026, 0x8d8468, 0.35], lagoa: [0.0052, 0x55666a, 0.4], costa: [0.0004, 0x8a9aa2, 0.2], cripta: [0.004, 0x10151c, 1], roxo: [-0.0008, 0x6a5590, 0.45], papoila: [-0.0014, 0x9fc0d8, 0.25], azul: [0.0022, 0x24507c, 0.6], lua: [-0.0004, 0x2c5a86, 0.4], outono: [-0.0006, 0xc89a5c, 0.4] };
+/** Céus próprios de algumas terras; `peso` é quanto mandam sobre a hora do dia. Nas Colinas da Lua nunca amanhece. */
+const CEU_DE = {
+  roxo: { peso: 0.86, alto: 0x35246e, baixo: 0xd88fa8, luz: 0xf0b6d0, nev: 0x8a72a8, forca: 2.3, amb: 2.2, veu: 0.0022, astro: 0.7, lua: 1, cum: 0.45, dir: [0.42, 0.3, 0.86] },
+  papoila: { peso: 0.8, alto: 0x0b3a9c, baixo: 0xa8d0ec, luz: 0xfff0cc, nev: 0x9cc0dc, forca: 3.9, amb: 2.4, veu: 0.0019, astro: 1, lua: 0, cum: 1 },
+  azul: { peso: 0.9, alto: 0x0b2f72, baixo: 0x5fb0d8, luz: 0xb4dcff, nev: 0x3f7ca8, forca: 2.4, amb: 2.5, veu: 0.0044, astro: 0.45, lua: 0.7, cum: 0.5, dir: [-0.3, 0.5, 0.8] },
+  lua: { peso: 0.95, alto: 0x050f3c, baixo: 0x2c6ca6, luz: 0xb8d4ff, nev: 0x2a5684, forca: 2.2, amb: 2, veu: 0.0022, astro: 0.6, lua: 1, cum: 0.35, dir: [0.12, 0.3, 0.95] },
+  outono: { peso: 0.8, alto: 0x2456a0, baixo: 0xffcf86, luz: 0xffcf8c, nev: 0xd8a870, forca: 3.4, amb: 1.75, veu: 0.0021, astro: 1, lua: 0, cum: 0.85 },
+};
 
 /** Paleta de cada hora: zénite, horizonte, luz, névoa; `astro` e `dir` são o sol ou a lua, `veu` a bruma ao longe. */
 const CEUS = {
-  entardecer: { alto: 0x3f6f96, baixo: 0xffb066, luz: 0xffcb98, nev: 0xc79c7c, forca: 2.3, amb: 1.45, chuva: 0, veu: 0.0035, astro: 1, dir: [-0.42, 0.13, 1], foco: [-15, 12, 9] },
+  entardecer: { alto: 0x23407e, baixo: 0xff9a5c, luz: 0xffcb98, nev: 0xb48478, forca: 2.3, amb: 1.45, chuva: 0, veu: 0.0028, astro: 1, dir: [-0.42, 0.13, 1], foco: [-15, 12, 9] },
   // Um céu por dia: cinza, chuva, bruma, ferrugem e eclipse.
-  dia0: { alto: 0x4b6880, baixo: 0xd8bc94, luz: 0xffdcae, nev: 0x9c9c92, forca: 3.3, amb: 1.95, chuva: 0, veu: 0.0027, astro: 0.95, dir: [-0.62, 0.42, 0.7], foco: [-15, 17, 11] },
-  dia1: { alto: 0x39424c, baixo: 0x7f8a8c, luz: 0xcfdbe0, nev: 0x68747a, forca: 1.7, amb: 1.9, chuva: 1, veu: 0.0062, astro: 0.1, dir: [-0.4, 0.5, 0.7], foco: [-12, 19, 11] },
-  dia2: { alto: 0x72828a, baixo: 0xc0bfae, luz: 0xf0ead6, nev: 0x969a8e, forca: 1.8, amb: 2.05, chuva: 0, veu: 0.0088, astro: 0.35, dir: [0.5, 0.4, 0.7], foco: [13, 17, 11] },
-  dia3: { alto: 0x41322f, baixo: 0xb5764a, luz: 0xffc08a, nev: 0x8a6249, forca: 2.4, amb: 1.6, chuva: 0, veu: 0.0044, astro: 0.9, dir: [0.7, 0.26, 0.6], foco: [16, 12, 10] },
+  dia0: { alto: 0x1c4a94, baixo: 0xb9d2de, luz: 0xffe8c2, nev: 0x8fa6b4, forca: 3.3, amb: 1.95, chuva: 0, veu: 0.0021, astro: 0.95, dir: [-0.62, 0.42, 0.7], foco: [-15, 17, 11] },
+  dia1: { alto: 0x24344c, baixo: 0x7d929e, luz: 0xcfdbe0, nev: 0x5f7280, forca: 1.7, amb: 1.9, chuva: 1, veu: 0.005, astro: 0.1, dir: [-0.4, 0.5, 0.7], foco: [-12, 19, 11] },
+  dia2: { alto: 0x3a5f86, baixo: 0xc8d2cc, luz: 0xf0ead6, nev: 0x93a4a8, forca: 1.8, amb: 2.05, chuva: 0, veu: 0.0068, astro: 0.35, dir: [0.5, 0.4, 0.7], foco: [13, 17, 11] },
+  dia3: { alto: 0x3a2440, baixo: 0xd8804a, luz: 0xffc08a, nev: 0x8a5c56, forca: 2.4, amb: 1.6, chuva: 0, veu: 0.0036, astro: 0.9, dir: [0.7, 0.26, 0.6], foco: [16, 12, 10] },
   dia4: { alto: 0x170c12, baixo: 0x8f3324, luz: 0xff9a72, nev: 0x552a26, forca: 1.9, amb: 1.6, chuva: 0, veu: 0.005, astro: 1, dir: [0.12, 0.42, 0.9], foco: [6, 18, 13] },
-  0: { alto: 0x0b1a26, baixo: 0x35605f, luz: 0xa9d8e8, nev: 0x31555a, forca: 1.2, amb: 0.95, chuva: 0, veu: 0.011, astro: 0.35, dir: [0.35, 0.34, 1], foco: [11, 21, -9] },
+  0: { alto: 0x081a44, baixo: 0x2f6a86, luz: 0xa9d0f4, nev: 0x284e68, forca: 1.2, amb: 0.95, chuva: 0, veu: 0.011, astro: 0.35, dir: [0.35, 0.34, 1], foco: [11, 21, -9] },
   1: { alto: 0x10132a, baixo: 0x42466a, luz: 0xb0b6ee, nev: 0x3d4266, forca: 0.95, amb: 1, chuva: 1, veu: 0.013, astro: 0, dir: [0.35, 0.34, 1], foco: [11, 21, -9] },
   2: { alto: 0x1a2426, baixo: 0x5a6e66, luz: 0xc8e0d0, nev: 0x4b5f58, forca: 0.95, amb: 1.05, chuva: 0, veu: 0.019, astro: 0.2, dir: [-0.3, 0.4, 1], foco: [-11, 21, -9] },
-  3: { alto: 0x071420, baixo: 0x2c4a6e, luz: 0x9ab8f0, nev: 0x223a55, forca: 1.35, amb: 0.95, chuva: 0.5, veu: 0.011, astro: 0.7, dir: [-0.1, 0.3, 1], foco: [-9, 21, -10] },
+  3: { alto: 0x06123c, baixo: 0x2c5a96, luz: 0x9ab8f0, nev: 0x204068, forca: 1.35, amb: 0.95, chuva: 0.5, veu: 0.011, astro: 0.7, dir: [-0.1, 0.3, 1], foco: [-9, 21, -10] },
   4: { alto: 0x1c0d16, baixo: 0x84402b, luz: 0xff9c78, nev: 0x5c3631, forca: 1.1, amb: 1, chuva: 0, veu: 0.011, astro: 0.55, dir: [0.18, 0.26, 1], foco: [11, 21, -9] },
   cripta: { alto: 0x0a0e14, baixo: 0x141a22, luz: 0x8fa6c8, nev: 0x0c1016, forca: 0.0, amb: 3.6, chuva: 0, veu: 0.012, astro: 0, dir: [0.2, 0.9, 0.3], foco: [3, 21, 4] },
   aurora: { alto: 0x6f9fc0, baixo: 0xffdba6, luz: 0xffeccb, nev: 0xe6d6be, forca: 3.2, amb: 2, chuva: 0, veu: 0.004, astro: 0.9, dir: [0.5, 0.16, 1], foco: [15, 13, 8] },
@@ -40,12 +49,12 @@ const CEUS = {
 export class Cena {
   constructor() {
     this.s = new T.Scene(); this.nevoa = new T.Color(0x888888); this.escuro = 0; this.sol = new Solidos(alt); this.brasas = []; this.tinta = { v: 0, k: 0, c: new T.Color(0x777777) }; this.t = 0; this.tremor = 0;
-    this.u = { t: { value: 0 }, fogos: { value: FOGOS.map((f) => new T.Vector4(f.x, f.z, 0, 0)) }, nev: { value: new T.Color() }, alto: { value: new T.Color() }, baixo: { value: new T.Color() }, dens: { value: 0.6 }, olho: { value: new T.Vector3() }, sol: { value: new T.Vector3(0, 0.2, 1) }, luzc: { value: new T.Color() }, astro: { value: 1 }, veu: { value: 0.01 }, noite: { value: 0 }, nub: { value: 0 }, fla: { value: 0 }, altT: { value: null }, chu: AR.molha, antC: { value: null }, antZ: { value: null }, antVP: { value: new T.Matrix4() }, tel: { value: new T.Vector2(1, 1) }, ref: { value: 0 } }; this.uf = { esc: { value: 600 }, t: this.u.t }; this.fechado = false; this.brilho = 1;
+    this.u = { t: { value: 0 }, fogos: { value: FOGOS.map((f) => new T.Vector4(f.x, f.z, 0, 0)) }, nev: { value: new T.Color() }, alto: { value: new T.Color() }, baixo: { value: new T.Color() }, dens: { value: 0.6 }, olho: { value: new T.Vector3() }, sol: { value: new T.Vector3(0, 0.2, 1) }, luzc: { value: new T.Color() }, astro: { value: 1 }, veu: { value: 0.01 }, noite: { value: 0 }, nub: { value: 0 }, fla: { value: 0 }, lua: { value: 0 }, cum: { value: 0.5 }, altT: { value: null }, chu: AR.molha, antC: { value: null }, antZ: { value: null }, antVP: { value: new T.Matrix4() }, tel: { value: new T.Vector2(1, 1) }, ref: { value: 0 } }; this.uf = { esc: { value: 600 }, t: this.u.t }; this.fechado = false; this.brilho = 1;
     this.pal = { alto: new T.Color(), baixo: new T.Color(), luz: new T.Color(), nev: new T.Color(), forca: 1, amb: 1, chuva: 0, veu: 0.01, astro: 1, dir: new T.Vector3(0, 0.2, 1), foco: new T.Vector3(1, 2, 0) }; this.paleta('entardecer', true);
     this.s.fog = new T.FogExp2(0x888888, 0.02);
-    this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.clima = new Clima(this); this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
+    this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); ergueTerras(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.clima = new Clima(this); this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
   }
-  paleta(nome, ja = false) { this.alvoPal = CEUS[nome]; if (ja) { const a = this.alvoPal, p = this.pal; for (const k of ['alto', 'baixo', 'luz', 'nev']) p[k].setHex(a[k]); for (const k of ['forca', 'amb', 'chuva', 'veu', 'astro']) p[k] = a[k]; p.dir.set(...a.dir); p.foco.set(...a.foco); } }
+  paleta(nome, ja = false) { this.alvoPal = CEUS[nome]; this.nomePal = nome; if (ja) { const a = this.alvoPal, p = this.pal; for (const k of ['alto', 'baixo', 'luz', 'nev']) p[k].setHex(a[k]); for (const k of ['forca', 'amb', 'chuva', 'veu', 'astro']) p[k] = a[k]; p.dir.set(...a.dir); p.foco.set(...a.foco); } }
   junta(l, o = {}) { const m = new T.Mesh(funde(l), o.mat ?? MATE); m.castShadow = o.sombra ?? true; m.receiveShadow = true; m.matrixAutoUpdate = false; this.s.add(m); return m; }
   #luzes() {
     this.amb = new T.HemisphereLight(0xffffff, 0x655a4a, 1); this.luz = new T.DirectionalLight(0xffffff, 1); this.luz.castShadow = true; this.luz.shadow.mapSize.set(2048, 2048);
@@ -56,15 +65,23 @@ export class Cena {
   #ceu() {
     this.ceu = new T.Mesh(new T.SphereGeometry(170, 20, 14), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: this.u,
       vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 d;uniform vec3 alto,baixo,nev,sol,luzc;uniform float t,astro,noite,nub,fla;${RUIDO}
+      fragmentShader: `varying vec3 d;uniform vec3 alto,baixo,nev,sol,luzc;uniform float t,astro,noite,nub,fla,lua,cum;${RUIDO}
+      float pufo(vec2 p){vec2 i=floor(p-.5);float m=9.;for(int k=0;k<4;k++){vec2 c=i+vec2(mod(float(k),2.),floor(float(k)*.5));vec2 d=c+.5+(vec2(h2(c),h2(c+7.7))-.5)*.7-p;m=min(m,dot(d,d));}return 1.-min(1.,m*1.35);}
+      float bola(vec2 p){p+=(rd(p*1.3)-.5)*.5;return pufo(p)*.55+pufo(p*2.3+4.)*.29+pufo(p*5.1+9.)*.16;}
       float serra(float a,float e,float s){return (rd(vec2(a*e,s))*.6+rd(vec2(a*e*2.7,s+4.))*.28+rd(vec2(a*e*7.,s+9.))*.12);}
-      void main(){vec3 v=normalize(d),S=normalize(sol);float y=max(v.y,0.),q=max(dot(v,S),0.);vec3 c=mix(baixo,alto,pow(smoothstep(0.,.62,y),.62));
-      c+=luzc*astro*(pow(q,7.)*.3+pow(q,60.)*.5);
+      void main(){vec3 v=normalize(d),S=normalize(sol);float y=max(v.y,0.),q=max(dot(v,S),0.);vec3 c=mix(baixo,alto,pow(smoothstep(0.,.5,y),.5));
+      c*=.94+.12*rd(vec2(atan(v.x,v.z)*5.,v.y*46.+rd(v.xz*4.)*3.));c+=luzc*astro*(pow(q,7.)*.3+pow(q,60.)*.5)*(1.-lua*.6);
       if(noite>.05){vec3 e=v*150.;vec2 g=vec2(atan(v.x,v.z)*62.,v.y*90.);vec2 gi=floor(g);float hs=h2(gi);vec2 of=fract(g)-.5-vec2(h2(gi+3.)-.5,h2(gi+7.)-.5)*.6;c+=vec3(.75,.85,1.)*step(.955,hs)*smoothstep(.16,.0,length(of))*(.45+.55*sin(t*(1.+hs*4.)+hs*90.))*noite*2.2*smoothstep(.04,.3,v.y);float vl=rd(vec2(v.x*2.2+v.z*1.3,v.y*3.+v.x))*rd(v.xz*5.+4.);c+=vec3(.05,.06,.1)*vl*noite;}
       vec2 n=v.xz/(y+.16);float a=rd(n*.8+t*.008)*.5+rd(n*2.1-t*.012)*.28+rd(n*5.2+t*.01)*.15+rd(n*12.)*.07;
-      vec2 n2=n+S.xz*.12;float a2=rd(n2*.8+t*.008)*.5+rd(n2*2.1-t*.012)*.28+rd(n2*5.2+t*.01)*.15;float nu=smoothstep(.47-nub*.2,.72-nub*.16,a)*smoothstep(.015,.14,y);
+      vec2 n2=n+S.xz*.12;float a2=rd(n2*.8+t*.008)*.5+rd(n2*2.1-t*.012)*.28+rd(n2*5.2+t*.01)*.15;float nu=smoothstep(.56-nub*.29,.8-nub*.24,a)*smoothstep(.015,.14,y)*mix(1.,.3,cum*(1.-nub));
       vec3 cn=mix(mix(alto,baixo,.3)*.62,baixo*1.05+luzc*astro*(.25+.6*pow(q,3.)),clamp((a-a2)*3.4+.42,0.,1.));cn=mix(cn,mix(alto,nev,.55)*.6,nub*.6);cn+=vec3(.7,.8,1.1)*fla*(.25+a);c=mix(c,cn,nu*.88);
-      c+=mix(luzc,vec3(1.,.75,.4),.5)*smoothstep(.9991,.9995,q)*astro*9.*(1.-nu*.8);
+      c+=mix(luzc,vec3(1.,.75,.4),.5)*smoothstep(.9991,.9995,q)*astro*9.*(1.-nu*.8)*(1.-lua);
+      if(lua>.02){float an=acos(clamp(q,0.,1.)),R=.135;vec3 X=normalize(cross(vec3(0.,1.,0.),S)),Y=cross(S,X);vec2 m=vec2(dot(v,X),dot(v,Y))/R;float r=length(m);
+        c+=luzc*lua*(.34*exp(-an*5.5)+.5*exp(-an*17.));float d=smoothstep(1.,.965,r);if(d>0.){float cr=rd(m*2.3+4.)*.6+rd(m*5.1)*.4,cx=0.;for(int i=0;i<5;i++){float f=float(i);vec2 o=vec2(sin(f*2.4+1.),cos(f*3.7))*.62;cx+=smoothstep(.06,.0,abs(length(m-o)-(.1+.05*mod(f,3.))))*.5;}
+        vec3 lc=vec3(1.,.97,.86)*(.62+.5*smoothstep(.35,.75,cr)-.12*cx)*(1.-.35*r*r);c=mix(c,lc*1.25,d*lua*(1.-nu*.55));}}
+      if(cum>.02){float ax=atan(v.x,v.z)*3.2;for(int i=0;i<2;i++){float f=float(i),k=1.+f*.55;vec2 p=vec2(ax*k+f*9.+t*.0016*(1.+f),v.y*6.2*k);float H=(.5-.25*f)*smoothstep(.42,.74,rd(vec2(p.x*.42,f*7.+2.)))+.02;float b=bola(p*1.7),M=smoothstep(.0,.014,H*(.3+.85*b)-v.y)*smoothstep(-.03,.03,v.y);
+        if(M>0.){float b2=bola((p+vec2(dot(S.xz,vec2(v.z,-v.x))*-.13,.13))*1.7),l=clamp((b-b2)*1.9+.4+v.y/max(H,.05)*.45,0.,1.);l=mix(l,(floor(l*4.)+smoothstep(.2,.8,fract(l*4.)))/4.,.75);
+        vec3 so=mix(alto,baixo,.42)*.72+luzc*.03,cl=mix(baixo,luzc+.12,.72)*(.62+.72*astro)*mix(1.,.5,lua)+luzc*astro*pow(q,4.)*.3;vec3 cc=mix(so,cl,l);cc=mix(cc,mix(so,nev,.5)*.8,nub*.7);cc=mix(cc,mix(baixo,nev,.4),smoothstep(.13,.0,v.y)*.7+f*.0);c=mix(c,cc,M*cum*(1.-nub*.4)*(.96-.25*(1.-f)*0.));}}}
       float az=atan(v.x,v.z);for(int i=0;i<3;i++){float f=float(i),h=(.15-f*.045)*serra(az+f*2.,2.6+f*1.9,f*3.1)+.012-f*.004;float m=smoothstep(h+.0025,h-.0025,v.y);
         vec3 cs=mix(mix(baixo,alto,.45)*.8,alto*.32,f*.36);cs+=luzc*astro*pow(q,9.)*.2*(1.-f*.3);c=mix(c,mix(cs,nev,smoothstep(h,0.,v.y)*(.75-f*.12)),m);}
       vec3 nv=nev+luzc*astro*(pow(q,5.)*.28+pow(q,40.)*.4);c=mix(nv,c,smoothstep(-.02,.05,v.y));gl_FragColor=vec4(c,1.);
@@ -226,12 +243,13 @@ export class Cena {
 
   /** Desenho de um quadro a partir do estado da partida `p` (só leitura). */
   anima(dt, cam, foco, p) {
-    this.t += dt; const reg = (this.reg = regiao(foco.x, foco.z)), cave = reg === 'cripta'; if (cave !== this.fechado) this.#fecha(cave); if (!cave) { this.terra.anima(cam, foco); this.cidade.anima(cam); } const R = this.tinta, tt = TINTA[reg], kr = 1 - Math.exp(-dt * 0.8), dentro = 1 - suave(95, 150, foco.z); R.v += (tt[0] - R.v) * kr; R.k += (tt[2] - R.k) * kr; R.c.lerp(cor.setHex(tt[1]), kr); const t = (this.u.t.value = this.t), k = 1 - Math.exp(-dt * 0.55), P = this.pal, A = cave ? CEUS.cripta : this.alvoPal;
-    for (const c of ['alto', 'baixo', 'luz', 'nev']) P[c].lerp(cor.setHex(A[c]), k); for (const c of ['forca', 'amb', 'chuva', 'veu', 'astro']) P[c] += (A[c] - P[c]) * k; P.dir.lerp(v3.set(...A.dir), k); P.foco.lerp(v3.set(...A.foco), k); this.clima.passo(dt, cam, foco, p, P, reg); TEMPO.value = t; this.u.sol.value.copy(P.dir); this.u.luzc.value.copy(P.luz); this.u.astro.value = P.astro; this.u.veu.value = P.veu; CONTRALUZ.value.copy(P.baixo).multiplyScalar(0.35 + 0.35 * P.astro);
+    this.t += dt; const reg = (this.reg = regiao(foco.x, foco.z)), cave = reg === 'cripta'; if (cave !== this.fechado) this.#fecha(cave); if (!cave) { this.terra.anima(cam, foco); this.cidade.anima(cam, dt); } this.veus.anima(dt, !cave); const R = this.tinta, tt = TINTA[reg], QR = CEU_DE[reg], kr = 1 - Math.exp(-dt * 0.8), dentro = 1 - suave(95, 150, foco.z); R.v += (tt[0] - R.v) * kr; R.k += (tt[2] - R.k) * kr; R.c.lerp(cor.setHex(tt[1]), kr); const t = (this.u.t.value = this.t), k = 1 - Math.exp(-dt * 0.55), P = this.pal, H = cave ? CEUS.cripta : this.alvoPal, noturno = p.fase === 'noite', w = QR ? QR.peso * (noturno ? 0.55 : 1) : 0, luaH = noturno ? 0.75 : p.fase === 'preparo' ? 0.15 : 0, U = this.u;
+    U.lua.value += ((QR ? luaH + (QR.lua - luaH) * w : cave ? 0 : luaH) - U.lua.value) * k; U.cum.value += ((QR?.cum ?? (cave ? 0 : 0.6)) - U.cum.value) * k; const kc = w ? 1 - Math.exp(-dt * 0.9) : k, A = H;
+    for (const c of ['alto', 'baixo', 'luz', 'nev']) { cor.setHex(A[c]); if (w) cor.lerp(v3c.setHex(QR[c]), w); P[c].lerp(cor, kc); } for (const c of ['forca', 'amb', 'chuva', 'veu', 'astro']) { const a = w && QR[c] !== undefined ? A[c] + (QR[c] - A[c]) * w : A[c]; P[c] += (a - P[c]) * kc; } P.dir.lerp(v3.set(...A.dir), k); P.foco.lerp(v3.set(...A.foco), k); this.clima.passo(dt, cam, foco, p, P, reg); if (QR?.dir && !cave) { (this.rumoR ??= new T.Vector3()).copy(P.dir); this.kR = Math.min(1, (this.kR ?? 0) + dt * 0.7); P.dir.lerp(v3.set(...QR.dir).normalize(), this.kR).normalize(); P.foco.copy(P.dir).multiplyScalar(21); } else this.kR = 0; TEMPO.value = t; this.u.sol.value.copy(P.dir); this.u.luzc.value.copy(P.luz); this.u.astro.value = P.astro; this.u.veu.value = P.veu; CONTRALUZ.value.copy(P.baixo).multiplyScalar(0.35 + 0.35 * P.astro);
     this.u.alto.value.copy(P.alto); this.u.baixo.value.copy(P.baixo); this.nevoa.copy(P.nev).lerp(v3c.copy(R.c).multiplyScalar(0.25 + 0.75 * Math.min(1, P.amb * P.forca / 3.2)), R.k); this.u.nev.value.copy(this.nevoa); this.escuro = cave ? 1 : prende(1.55 - P.amb * 0.35 - P.forca * 0.42 + 0.45, 0, 1); JANELA.value = 0.12 + 1.5 * this.escuro; this.u.olho.value.copy(cam.position); this.ceu.position.copy(cam.position);
-    this.u.dens.value += ((p.densidade ?? 0.6) - this.u.dens.value) * k; this.s.fog.color.copy(this.nevoa); this.s.fog.density = P.veu + R.v + this.u.dens.value * 0.011 * dentro; this.camadas[0].parent.visible = !cave && foco.z < 170; this.agua.position.x = foco.x; this.agua.position.z = foco.z;
+    this.u.dens.value += ((p.densidade ?? 0.6) - this.u.dens.value) * k; this.s.fog.color.copy(this.nevoa); this.s.fog.density = Math.max(0.0009, P.veu + R.v) + this.u.dens.value * 0.011 * dentro; this.camadas[0].parent.visible = !cave && foco.z < 170; this.agua.position.x = foco.x; this.agua.position.z = foco.z;
     const C = this.clima, cob = Math.max(C.nuvens, C.chuva * 0.9), dia = p.fase === 'dia'; this.amb.intensity = P.amb * this.brilho * (1 - cob * 0.12) + C.fla * 2.2; this.amb.color.copy(this.nevoa).lerp(cor.set(0xffffff), 0.45); this.luz.color.copy(P.luz); if (dia) this.luz.color.lerp(C.quente, (1 - C.s) ** 1.5 * 0.55); this.u.luzc.value.copy(this.luz.color).multiplyScalar(1 - cob * 0.75); this.luz.intensity = P.forca * (1 - cob * 0.6) * (dia ? 0.72 + 0.4 * C.s : 1);
-    this.u.noite.value += (((p.fase === 'noite' || p.fase === 'preparo') ? 1 - cob : 0) - this.u.noite.value) * k; this.u.nub.value = cob; this.u.fla.value = C.fla; const D = this.densa ??= new T.Vector2(foco.y, 0.004); D.x += (foco.y - D.x) * Math.min(1, dt * 0.8); D.y += ((cave ? 0.02 : (reg === 'paul' || reg === 'lagoa' ? 0.012 : reg === 'lumes' ? 0.016 : 0.0045) + C.bruma * 0.03 + (dia ? (1 - C.s) * 0.006 : 0.004)) - D.y) * Math.min(1, dt * 0.4); AR.arN.value.set(D.x - 0.6, 0.15, D.y, 1); AR.arS.value.copy(P.dir).normalize(); AR.arL.value.copy(this.u.luzc.value).multiplyScalar(P.astro * 0.62); AR.ceuC.value.copy(P.baixo).lerp(P.alto, 0.45).multiplyScalar(0.9).addScalar(C.fla * 0.5); this.luz.target.position.set(foco.x, foco.y, foco.z); this.luz.position.set(foco.x + P.foco.x, foco.y + P.foco.y, foco.z + P.foco.z);
+    this.u.noite.value += (((p.fase === 'noite' || p.fase === 'preparo') ? 1 - cob : QR?.lua ? QR.lua * 0.9 : 0) - this.u.noite.value) * k; this.u.nub.value = cob; this.u.fla.value = C.fla; const D = this.densa ??= new T.Vector2(foco.y, 0.004); D.x += (foco.y - D.x) * Math.min(1, dt * 0.8); D.y += ((cave ? 0.02 : (reg === 'paul' || reg === 'lagoa' ? 0.012 : reg === 'lumes' ? 0.016 : 0.0045) + C.bruma * 0.03 + (dia ? (1 - C.s) * 0.006 : 0.004)) - D.y) * Math.min(1, dt * 0.4); AR.arN.value.set(D.x - 0.6, 0.15, D.y, 1); AR.arS.value.copy(P.dir).normalize(); AR.arL.value.copy(this.u.luzc.value).multiplyScalar(P.astro * 0.62); AR.ceuC.value.copy(P.baixo).lerp(P.alto, 0.45).multiplyScalar(0.9).addScalar(C.fla * 0.5); this.luz.target.position.set(foco.x, foco.y, foco.z); this.luz.position.set(foco.x + P.foco.x, foco.y + P.foco.y, foco.z + P.foco.z);
     const chama = (f, alvo) => { f.k += (alvo - f.k) * Math.min(1, dt * 5); f.u.k.value = f.k; const longe = Math.hypot(f.x - cam.position.x, f.z - cam.position.z); f.m.visible = longe < 160; f.ch.visible = f.k > 0.02 && longe < 300; f.ch.rotation.y = Math.atan2(cam.position.x - f.x, cam.position.z - f.z); if (f.k > 0.1 && longe < 60 && Math.random() < dt * 7 * f.k) this.solta(f.x + sorte(-0.2, 0.2), f.y + 1.85, f.z, 1, [1, 0.42, 0.1], { f: 0.8, tam: 0.035, vida: 1.6, sobe: 3, g: -0.6, forma: 1, luz: 6 }); if (f.k > 0.1 && longe < 90 && Math.random() < dt * 3.2 * f.k) this.solta(f.x, f.y + 2.7, f.z, 1, [0.11, 0.1, 0.1], { f: 0.5, tam: 0.8, vida: 3.6, sobe: 2.6, g: -0.35, forma: 2, a: 0.3 }); };
     this.fogos.forEach((f, i) => { chama(f, p.fogos[i] > 0 ? 0.45 + 0.55 * prende(p.fogos[i] / 55, 0, 1) : 0); this.u.fogos.value[i].z = f.k * (i ? 1 : 0.6); }); for (const f of this.ermos) chama(f, p.ermo?.acesos[f.id] ? 0.95 : 0); this.#reparte(dt, foco);
     SINOS.value = p.ermo?.sinos.length ?? 0; this.agua.position.y += ((p.fase === 'noite' && p.noite === 3 ? -0.24 : -0.75) - this.agua.position.y) * Math.min(1, dt * 0.2);

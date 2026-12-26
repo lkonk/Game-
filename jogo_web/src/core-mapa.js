@@ -48,7 +48,7 @@ export const LUGARES = [
   { id: 'arco', nome: 'Arco-Mãe', x: -808, z: 420, r: 48, sobe: 6, fogo: [30, -26] },
   { id: 'cerco', nome: 'Trincheiras do Cerco', x: -716, z: 622, r: 40, fogo: [20, 20] },
   { id: 'cabana', nome: 'Casa do Mago', x: -548, z: 1098, r: 24, sobe: 2, fogo: [-14, -10] },
-  { id: 'espelho', nome: 'Espelho sem Fundo', x: -786, z: 1262, r: 36, fogo: [26, -18] },
+  { id: 'espelho', nome: 'Espelho sem Fundo', x: -786, z: 1262, r: 36, y: -1.15, fogo: [26, -18], fy: 1 },
   { id: 'nome', nome: 'Pedra do Nome', x: -620, z: 1470, r: 30, sobe: 8, fogo: [14, -20] },
   { id: 'velas', nome: 'Moinhos da Lua', x: -70, z: 1130, r: 28, sobe: 5, fogo: [-16, -14] },
   { id: 'estrela', nome: 'Castelo da Estrela', x: 84, z: 1390, r: 38, sobe: 20, fogo: [-8, -31] },
@@ -140,6 +140,8 @@ export const FECHAVEIS = ['neve', 'brasa', 'lumes', 'reis', 'roxo', 'papoila', '
 for (let k = 0; k < NN; k++) for (let i = 0; i < NN; i++) { const x = X0 + i * PS, z = ZZ + k * PS; let b = 0.5; for (let q = 0; q < 9; q++) { const w = PESO[FECHAVEIS[q]](x, z); if (w > b) { b = w; ZONA[k * NN + i] = q + 1; } } }
 /** Nome da terra fechável em que o ponto cai, ou nulo. */
 export const zona = (x, z) => { if (x > CAVE.x) return null; const i = Math.round((x - X0) / PS), k = Math.round((z - ZZ) / PS); return i < 0 || k < 0 || i >= NN || k >= NN ? null : FECHAVEIS[ZONA[k * NN + i] - 1] ?? null; };
+/** Onde cada estrada entra numa terra fechada: ponto, rumo de quem entra e as duas terras. */
+export const PASSOS = ESTRADAS.flatMap((e) => { const l = []; let a = zona(e[0][0], e[0][1]); for (let i = 1; i < e.length; i++) { const b = zona(e[i][0], e[i][1]); if (b !== a) { const u = e[Math.max(0, i - 2)], v = e[Math.min(e.length - 1, i + 1)]; l.push({ x: (e[i][0] + e[i - 1][0]) / 2, z: (e[i][1] + e[i - 1][1]) / 2, ry: Math.atan2(v[0] - u[0], v[1] - u[1]), de: a, para: b }); a = b; } } return l; });
 export const AGUA = -0.75, FUNDO = -1.75;
 
 const breu = (x, z) => 1 - suave(0.8, 1.12, Math.hypot((x - 172) / 88, (z - 262) / 108) + (ruido(x / 22, z / 22) - 0.5) * 0.35);
