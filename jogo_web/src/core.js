@@ -97,7 +97,7 @@ export class Solidos {
   }
   /** Trava quem tenta subir encostas a pique, entrar no mar fundo ou sair do mapa. Devolve verdadeiro se travou. */
   limita(p, ax, az, fundo = -1.75) {
-    const mau = (x, z) => { const h = this.alt(x, z), d = Math.hypot(x - ax, z - az); return (x < 1400 && (Math.abs(x) > 503 || z > 865)) || (h < fundo && h < this.alt(ax, az)) || (d > 1e-4 && p.y - h < 1.5 && (h - this.alt(ax, az)) / d > 1.15); };
+    const mau = (x, z) => { const h = this.alt(x, z), d = Math.hypot(x - ax, z - az); return (x < 1400 && (Math.abs(x) > 992 || z > 1864)) || this.veda?.(x, z, ax, az) || (h < fundo && h < this.alt(ax, az)) || (d > 1e-4 && p.y - h < 1.5 && (h - this.alt(ax, az)) / d > 1.15); };
     if (!mau(p.x, p.z)) return false; if (!mau(p.x, az)) p.z = az; else if (!mau(ax, p.z)) p.x = ax; else { p.x = ax; p.z = az; } return true;
   }
   chao(p) { let h = this.alt(p.x, p.z); for (const c of this.perto(p.x, p.x, p.z, p.z)) if (c.on && c.y1 > h && c.y1 <= p.y + 0.7 && p.x >= c.x0 && p.x <= c.x1 && p.z >= c.z0 && p.z <= c.z1) h = c.y1; return h; }
