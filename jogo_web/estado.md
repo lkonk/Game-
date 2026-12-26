@@ -304,6 +304,18 @@ Pedido do William: "Especificação Mestre Completa", numa só entrega. As 33 im
 
 Verificado, sem erros na consola: teletransporte 10 em 10 no toque, no rato e no comando; os dez gatilhos na história; ensaio com os 29 poderes e a partida guardada igual (só muda a hora); travessia de 4,8 km a cavalo e viagens nos perfis baixa, média e alta; 5 minutos simulados com lâmina, muralha e singularidade, a pé e a cavalo, sem ninguém preso; partidas antigas abertas no mundo, na cripta, na masmorra e na escola; as cinco cidades; uma noite inteira; ecrãs 772×257, 844×390, 390×844 e 360×800 sem botões sobrepostos. Tudo num navegador sem placa gráfica: a fluidez no telemóvel verdadeiro falta ver.
 
+## Mundo e gráficos novos (26/12, 19:26)
+Pedido: usar "Forsaken Realms: Vahrin's Call" como base para a construção do mundo e os gráficos, sem cópia exata. Nada de nomes, símbolos, criaturas ou lugares desse jogo.
+
+- **Luz (`world.js`, `world-clima.js`):** sol dourado mais alto e sombra azulada (`cena.solar`, 0 a 1). O primeiro dia nasce limpo. Nuvens altas e novelos refeitos, sem riscos.
+- **Chão:** `CALCETA` em `world-oficina.js` dá pedra irregular com corpo, musgo e poças; usa-se na cidade, em troços das estradas e, pelo material 19, na calçada de fora.
+- **Casas (`world-casas.js`):** andares em balanço, taipa ocre, madeira grossa, telhado cedido, floreiras, tabuletas, lanternas, hera e tralha à porta. Materiais 17 (hera) e 18 (reboco).
+- **Mato (`world-terra.js`):** tapetes de fetos e folhas largas, mais flores e árvores de copa. As plantas encolhem quando ficam coladas à câmara.
+- **Recantos (`core-recantos.js` contas, `world-recantos.js` peças):** 420 postos ao longo das estradas, dezasseis peças (aqueduto, arcada, carvalho oco, torre, casa, campas, queda de água, fogo verde...). 60 têm arca. As arcas ficam no fim da lista, para as partidas antigas não trocarem de arca.
+- **Regra:** cada peça gasta os mesmos sorteios quando é só casca (`o.oca`) e quando é verdadeira.
+
+Verificado, sem erros na consola: as 60 arcas ao alcance a pé; saída pela porta ou frente de 94 recantos; travessia de 4,8 km a cavalo na qualidade baixa; duas cidades; uma noite; 772×257, 844×390, 390×844 e 360×800; partidas da versão anterior a abrir. Peso na qualidade baixa: mais 15 a 40 % de triângulos no campo e na praça, e mais nas ruas com muita gente à vista; o carregamento ficou igual (12,8 s contra 12,5 s, sem placa gráfica).
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.

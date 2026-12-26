@@ -9,7 +9,7 @@ const PI = Math.PI, PEDRA = 0x8b887b, PEDRA2 = 0x6f6d64, ESCURA = 0x46464a, VERM
 
 const estatua = (o, x, y, z, ry, e, c, op) => talha(o, x, y, z, ry, e, c, { pad: 16, ...op });
 /** Jogo de peças de um marco: `o` é a obra, tudo o resto em metros a partir do centro do lugar. */
-class Kit {
+export class Kit {
   constructor(C, o, l) { this.C = C; this.o = o; this.l = l; this.r = semente(l.x * 7 + l.z); }
   em(x = 0, y = 0, z = 0, ry = 0) { this.o.em(this.l.x + x, this.l.y + y, this.l.z + z, ry); return this.o; }
   /** Caixa de colisão. */
