@@ -1,4 +1,5 @@
 // quest-livro.js — o Livro Afogado, vinte e quatro folhas espalhadas pelo mundo, e os ecos: a memória que ficou presa em cada terra. Só texto.
+import { CORO } from './quest-cantos.js';
 
 /** Quatro cadernos de seis folhas. Lêem-se pela ordem em que Brásia, a arquivista da Casa do Fundo, as escreveu. */
 export const CADERNOS = ['A portagem', 'A casa', 'As dez fontes', 'A ferrugem'];
@@ -76,4 +77,5 @@ export const CODICE = [
     { t: 'Da transmutação', v: (P) => ['calice', 'leviata'].some((k) => P.artes?.sabe[k]), como: 'Desperta o Cálice ou o Leviatã', x: 'Osso em abrigo, água em fôlego. "Nada se cria", escreveu um aluno na margem, "mas quase tudo aceita ser outra coisa se lhe pedirem com jeito."' },
     { t: 'O que o céu vê', v: viu('milolhos'), como: 'Chega à Torre dos Mil Olhos', x: 'O último caderno está em branco, exceto uma linha: "Não foi o céu que abriu os olhos. Fomos nós que deixámos de fechar os nossos."' },
   ] },
+  { nome: 'O Coro dos Afogados', sub: 'Oito pedras, oito notas e o que as marés vêm buscar.', cor: '#54e0b0', p: CORO.map(([t, a, b], i) => ({ t, v: (P) => (P.artes?.canto?.length ?? 0) > i, como: i ? 'Escuta mais uma Pedra Cantora' : 'Escuta uma Pedra Cantora: estão no mapa', x: `${a} ${b}` })) },
 ];

@@ -48,12 +48,17 @@ export class Arcano {
     this.l = []; this.livres = Array.from({ length: NQ }, () => ({})); g.instanceCount = 0; this.qg = g; const m = (this.qm = new T.Mesh(g, new T.ShaderMaterial({ ...PRE, uniforms: { t: this.cena.u.t, ruT: RUT }, fragmentShader: FRAG, vertexShader: `attribute vec4 iP,iS,iD,iC,iK;varying vec2 v;varying vec4 K,C;varying float Tp;
       void main(){v=uv2();K=iK;C=iC;Tp=iS.w;vec3 X=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),Y=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vec2 q=position.xy;float c=cos(iP.w),s=sin(iP.w);
       if(iS.z>1.5){vec3 n=normalize(iD.xyz);X=normalize(abs(n.y)>.98?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),n));Y=cross(n,X);}else if(iS.z>.5){Y=normalize(iD.xyz);X=normalize(cross(Y,cameraPosition-iP.xyz)+vec3(1e-4));if(abs(Tp-1.)>.5)q.y+=.5;c=1.;s=0.;}
-      vec2 e=vec2(q.x*c-q.y*s,q.x*s+q.y*c);if(iS.z>.5&&iS.z<1.5)e=q;vec3 w=iP.xyz+X*e.x*iS.x+Y*e.y*iS.y;if(abs(Tp-2.)<.5)w.y-=q.y*q.y*iK.x*iK.x*iS.y*.75;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`.replace('uv2()', 'position.xy+.5') }))); m.frustumCulled = false; m.renderOrder = 8; m.visible = false; this.cena.s.add(m);
+      vec2 e=vec2(q.x*c-q.y*s,q.x*s+q.y*c);if(iS.z>.5&&iS.z<1.5)e=q;vec3 w=iP.xyz+X*e.x*iS.x+Y*e.y*iS.y;if(abs(Tp-2.)<.5)w.y-=q.y*q.y*iK.x*iK.x*iS.y*.75;vec4 V=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*V;if(iS.z>1.5&&iD.y>.7){V.z=min(-.2,V.z+min(.9,iS.x*.09));vec4 B=projectionMatrix*V;gl_Position.z=B.z/B.w*gl_Position.w;}}`.replace('uv2()', 'position.xy+.5') }))); m.frustumCulled = false; m.renderOrder = 8; m.visible = false; this.cena.s.add(m);
   }
   /** Põe um quadro. `g0` é o tamanho com que nasce, `x` afina cada desenho, `segue` leva-o atrás de um ponto, `at` atrasa-o. */
   q(tipo, p, o = {}) {
     if (o.at > 0) { const { at, ...r } = o; this.depois(at, () => this.q(tipo, p, r)); return null; } let e = this.livres.pop(); if (!e) e = this.l.shift(); const w = o.w ?? 1, d = o.dir ?? [0, 1, 0];
-    e.T = Q[tipo]; e.m = o.modo ?? MODO[e.T]; e.x = p.x; e.y = p.y; e.z = p.z; e.w = w; e.h = o.h ?? w; e.dx = d[0]; e.dy = d[1]; e.dz = d[2]; e.c = o.cor ?? [2, 1.6, 1]; e.a = o.a ?? 1; e.d = o.dur ?? DUR[e.T]; e.t = 0; e.g0 = o.g0 ?? 0.35; e.e = o.x ?? 0; e.s = Math.random(); e.r = o.r ?? 0; e.vr = o.vr ?? 0; e.vy = o.vy ?? 0; e.v = o.v ?? null; e.segue = o.segue ?? null; this.l.push(e); return e;
+    e.T = Q[tipo]; e.m = o.modo ?? MODO[e.T]; e.x = p.x; e.y = p.y; e.z = p.z; e.w = w; e.h = o.h ?? w; e.dx = d[0]; e.dy = d[1]; e.dz = d[2]; e.c = o.cor ?? [2, 1.6, 1]; e.a = o.a ?? 1; e.d = o.dur ?? DUR[e.T]; e.t = 0; e.g0 = o.g0 ?? 0.35; e.e = o.x ?? 0; e.s = Math.random(); e.r = o.r ?? 0; e.vr = o.vr ?? 0; e.vy = o.vy ?? 0; e.v = o.v ?? null; e.segue = o.segue ?? null; if (e.m === 2 && d[1] > 0.99 && w > 1.2) this.#assenta(e); this.l.push(e); return e;
+  }
+  /** O que se desenha no chão deita-se pela encosta, para o relevo não o cortar ao meio. */
+  #assenta(e) {
+    const A = this.cena.sol?.alt; if (!A) return; const S = this.cena.sol, y = S.alt(e.x, e.z); if (Math.abs(e.y - y) > 0.7) return; const r = e.w * 0.36, k = 0.45, a = S.alt(e.x + r, e.z), b = S.alt(e.x - r, e.z), c = S.alt(e.x, e.z + r), d = S.alt(e.x, e.z - r);
+    const sx = Math.max(-k, Math.min(k, (a - b) / (2 * r))), sz = Math.max(-k, Math.min(k, (c - d) / (2 * r))); e.dx = -sx; e.dz = -sz; e.y += Math.max(0, Math.min(0.35, (a + b + c + d) / 4 - y));
   }
   /** Marca uma camada para daqui a `t` segundos. */
   depois(t, f) { this.em.push({ t, f }); }

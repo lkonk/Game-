@@ -1,6 +1,6 @@
 // quest-ares.js — o tempo que faz pesa na luta: a chuva molha, o raio procura quem está de pé, o vento desvia tiros, a neve cansa, a cinza atiça.
 import { longe, prende, sorte } from './core.js';
-import { alt } from './core-mapa.js';
+import { CAVE, alt } from './core-mapa.js';
 
 /** Nome, conselho dado uma vez, força de cada elemento, fôlego, alcance da vista das bestas e ganho de Fulgor. */
 export const ARES = {
@@ -27,7 +27,7 @@ export class Ares {
   passo(dt) {
     const j = this.j, C = j.cena.clima, n = this.nome, h = j.heroi, dica = j.p.rpg?.dicas; if (n !== this.ultimo) { this.ultimo = n; if (this.a.d && dica) { j.diz('ar', { n, t: this.a.t }); if (!dica[`ar-${n}`] && !j.filme?.corre) { dica[`ar-${n}`] = 1; j.vigilia.avisa(this.a.d); } } }
     // Rajadas: curtas, com sentido certo; quem estiver a disparar que conte com elas.
-    const forte = n === 'vendaval' || n === 'nevao'; if ((this.rT -= dt) <= 0) { this.rT = forte ? sorte(4, 8) : sorte(12, 24); this.rajada = 1; if (forte) j.diz('rajada', { p: h.p }); } this.rajada = Math.max(0, this.rajada - dt * 0.45); const s = this.rajada * (forte ? 1 : 0.35); C.sopro = Math.sin(Math.PI * prende(1 - this.rajada, 0, 1)) * (this.rajada > 0 ? 1 : 0) * (forte ? 1 : 0.35);
+    const forte = n === 'vendaval' || n === 'nevao'; if ((this.rT -= dt) <= 0) { this.rT = forte ? sorte(4, 8) : sorte(8, 17); this.rajada = 1; if (h.p.x < CAVE.x) j.diz('rajada', { p: h.p, k: forte ? 1 : 0.25 }); } this.rajada = Math.max(0, this.rajada - dt * 0.45); const s = this.rajada * (forte ? 1 : 0.35); C.sopro = Math.sin(Math.PI * prende(1 - this.rajada, 0, 1)) * (this.rajada > 0 ? 1 : 0) * (forte ? 1 : 0.6);
     if (n === 'vendaval') for (const t of j.bestas.tiros.l) if (!t.guia) { t.vx += (5 + s * 11) * dt; t.vz += (2 + s * 4) * dt; }
     if (n === 'trovoada') this.#raios(dt, h); else this.raio = null;
   }

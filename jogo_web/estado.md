@@ -324,6 +324,20 @@ Pedido, com gravação do iPhone: a chuva no chão seguia o personagem, "tipo um
 - Com chuva, o sol não faz brilho branco nas poças e o cavalo levanta água em vez de pó.
 - Verificado: com o herói 1,3 m ao lado e o tempo parado, 97 % dos pontos da chuva ficam no mesmo sítio (o resto é a orla).
 
+## Cavalo, vento e Pedras Cantoras (26/12, 20:31)
+Pedido: cavalo com a física e o movimento de Shadow of the Colossus misturados com as mecânicas de Elden Ring (só referência), modelo novo, atmosfera, vento com coisas no ar, desfoque leve a alta velocidade, mais história, feitiços e efeitos.
+
+- **Modelo (`entities-cavalo.js`):** esculpido de raiz; quatro andamentos com os cascos presos ao chão, crina, cauda e rédeas com mola.
+- **Vontade (`player-cavalo.js`):** quem monta dá rumo e esporas; o cavalo tem inércia, inclina-se nas curvas, derrapa ao travar, segue a estrada sozinho, desvia-se das árvores e recusa precipícios. Passo 1,9 m/s, trote 4,6, cânter 6,8, galope 12 a 14,5. Salto duplo no ar, corte para cada lado e, mantendo Golpe, a arma arrastada.
+- **Vento (`world-vento.js`):** folhas, pétalas, cinza ou neve conforme a terra, fitas nas rajadas, névoa só pelos tornozelos, bandos que levantam voo, borboletas, morcegos e lebres. `brisa.forca` também mexe a câmara.
+- **Desfoque (`world-lente.js`):** radial, só nas beiras, a partir de 8,5 m/s; desliga com "Menos movimento".
+- **Pedras Cantoras (`quest-cantos.js`):** oito harpas de pedra, sítios em `PEDRAS_CANTORAS` (`core-mapa.js`, que também lhes abre a clareira). Cada uma ensina um canto; os capítulos de "O Coro dos Afogados" correm pela ordem em que se ouvem (`p.artes.canto`). Com os oito, os cantos voltam 25 % mais depressa e os mortos param 1,5 s a ouvir.
+- **Cantos:** são artes com `canto: true` e `via: 'pedra'`. As peças estão em `PECAS_CANTO` e usam a mesma `Reserva`.
+- **Círculos no chão (`world-arcano.js`, `#assenta`):** deitam-se pela encosta e ficam um nada à frente do terreno, para o relevo não os cortar.
+- **Corrigido:** a arma desaparecia a cavalo (juntas com dois valores em falta davam NaN: usar sempre `f.põe`); o tempo parava para leste de x = 1400.
+
+Verificado, sem erros na consola: os oito cantos contra bestas; as oito pedras ao alcance, com cena, mapa, roda e códice; travessia de 4,8 km a cavalo; um minuto a cavalo com barreiras sem ninguém preso; uma noite; duas cidades; partidas da versão anterior abertas no mundo, na cripta e na escola; ecrãs 772×257, 844×390 e 390×844. Peso na qualidade baixa: 155 a 230 mil triângulos (antes 153 a 284 mil).
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.

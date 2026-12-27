@@ -24,7 +24,7 @@ export const N = {
     mecia: { hp: 100, vel: 6.5, dano: 0, bolsa: 0, recupera: 1, calor: 1, ervas: 0, luz: 0 },
     gaspar: { hp: 112, vel: 5.6, dano: 0, bolsa: 2, recupera: 1, calor: 1.8, ervas: 1, luz: 4.5 },
   },
-  cavalo: { vel: 11.5, galope: 1.28, custoGalope: 5, salto: 8.2, carga: 15, acelera: 7, trava: 13, custoCarga: 34, tempoCarga: 0.9, pisa: 5.2, raio: 0.62, casa: { x: -4.7, z: -8.4, r: 0.5 } },
+  cavalo: { vel: 10.6, galope: 1.45, custoGalope: 5, salto: 8.6, salto2: 7.4, carga: 17.5, acelera: 7, trava: 13, custoCarga: 34, tempoCarga: 0.9, pisa: 5.2, raio: 0.62, casa: { x: -4.7, z: -8.4, r: 0.5 } },
   bestas: {
     afogado: { h: 1.75, hp: 3, vel: 2.1, dano: 8, ritmo: 2, alcance: 1.5, aviso: 0.5, grade: 3, raio: 0.42, recuo: 1 },
     rastejo: { h: 1.0, hp: 2, vel: 4.1, dano: 7, ritmo: 1.7, alcance: 1.6, aviso: 0.38, grade: 1, raio: 0.45, recuo: 1.25 },

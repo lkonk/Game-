@@ -1,7 +1,7 @@
 // world-clima.js — o tempo que faz: caminho do sol, chuva, trovoada, bruma, neve, cinza, estrelas e o que anda no ar em cada região.
 import * as T from 'three';
 import { N, ceuDe, prende, sorte } from './core.js';
-import { MAPA } from './core-mapa.js';
+import { CAVE, MAPA } from './core-mapa.js';
 import { AR, RUIDO } from './world-oficina.js';
 
 const { x0: X0, z0: Z0, passo: PS, n: NN } = MAPA;
@@ -62,7 +62,7 @@ export class Clima {
 
   /** Junta o sol da hora e o tempo à paleta já misturada `P`. */
   passo(dt, cam, foco, p, P, reg) {
-    const dia = p.fase === 'dia', dentro = foco.x > 1400, k = 1 - Math.exp(-dt * 0.35), E = EFEITO[dia ? this.nome : 'limpo']; if (dia && !dentro && reg !== this.reg) { this.reg = reg; if (!((TEMPOS[reg] ?? COMUM)[this.nome])) this.t = Math.min(this.t, 5); } if (dia && (this.t -= dt) <= 0) this.muda(); if (this.fase !== p.fase + p.noite) { this.fase = p.fase + p.noite; if (dia) { this.muda(p.noite ? null : 'limpo'); } }
+    const dia = p.fase === 'dia', dentro = foco.x > CAVE.x, k = 1 - Math.exp(-dt * 0.35), E = EFEITO[dia ? this.nome : 'limpo']; if (dia && !dentro && reg !== this.reg) { this.reg = reg; if (!((TEMPOS[reg] ?? COMUM)[this.nome])) this.t = Math.min(this.t, 5); } if (dia && (this.t -= dt) <= 0) this.muda(); if (this.fase !== p.fase + p.noite) { this.fase = p.fase + p.noite; if (dia) { this.muda(p.noite ? null : 'limpo'); } }
     const frio = reg === 'neve', seco = reg === 'brasa', ch = dentro ? 0 : Math.max(E[0], P.chuva); this.chuva += ((frio || seco ? 0 : ch) - this.chuva) * k; this.neve += ((frio ? 0.55 + ch * 0.45 : 0) - this.neve) * k; this.bruma += ((dentro ? 0 : E[1]) - this.bruma) * k; this.nuvens += ((dentro ? 0 : E[2]) - this.nuvens) * k; this.vento += ((dentro ? 0 : 0.35 + ch * 0.6 + (E[3] ?? 0) + (frio ? 0.35 : 0) + (this.sopro ?? 0) * 0.8) - this.vento) * k;
     // Caminho do sol: nasce a leste (-x), passa a norte e põe-se a oeste. No quinto dia o eclipse fica onde está.
     if (dia && ceuDe(p.noite) !== 4) { const q = prende(1 - p.resta / N.dia, 0, 1), s = Math.sin(Math.PI * (0.08 + q * 0.86)); this.v.set(-1 + 2 * q, 0.32 + 0.52 * s, 0.75); P.dir.copy(this.v).normalize(); P.foco.copy(P.dir).multiplyScalar(21); this.s = s; } else this.s = 1;

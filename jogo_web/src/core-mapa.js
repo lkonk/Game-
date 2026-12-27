@@ -194,9 +194,11 @@ export function regiao(x, z) {
   if (d('lancas') < 72 || d('valas') < 46) return 'lancas'; if (d('abadia') < 66) return 'cinza'; if (d('torre') < 60 || d('dentes') < 52) return 'serra'; return 'ermo';
 }
 const MATA = { roxo: (x, z) => 0.05 + 0.3 * suave(0.58, 0.76, ruido(x / 50, z / 50)), papoila: (x, z) => 0.012 + 0.34 * suave(0.7, 0.8, ruido(x / 46 + 3, z / 46)), azul: (x, z) => 0.26 + 0.5 * suave(0.35, 0.65, ruido(x / 40, z / 40)), lua: (x, z) => 0.02 + 0.3 * suave(0.66, 0.78, ruido(x / 44, z / 44 + 6)), outono: (x, z) => 0.2 + 0.4 * suave(0.4, 0.66, ruido(x / 48 + 8, z / 48)) };
+/** Chão das Pedras Cantoras: cada uma abre a sua clareira. */
+export const PEDRAS_CANTORAS = { vendaval: [21, 231], coro: [35, 62], corvos: [162, 270], lancas: [-231, 321], mare: [448, 69], sino: [-27, 389], cometa: [-96, 446], aurora: [-28, 566] };
 /** Densidade de árvores, 0 a 1. */
 export function bosque(x, z) {
-  if (!noMiolo(x, z)) return x > CAVE.x ? 0 : FORA.bosque(x, z); if (alt(x, z) < 0.35 || aEstrada(x, z) < 5.5 || naCidade(x, z) || sitio(x, z, 2)) return 0; for (const l of LUGARES) if (Math.hypot(x - l.x, z - l.z) < l.r * 1.05) return 0; for (const k in BOCAS) if (Math.abs(x - BOCAS[k].x) < 7 && Math.abs(z - BOCAS[k].z) < 7) return 0;
+  if (!noMiolo(x, z)) return x > CAVE.x ? 0 : FORA.bosque(x, z); if (alt(x, z) < 0.35 || aEstrada(x, z) < 5.5 || naCidade(x, z) || sitio(x, z, 2)) return 0; for (const k in PEDRAS_CANTORAS) if (Math.hypot(x - PEDRAS_CANTORAS[k][0], z - PEDRAS_CANTORAS[k][1]) < 10) return 0; for (const l of LUGARES) if (Math.hypot(x - l.x, z - l.z) < l.r * 1.05) return 0; for (const k in BOCAS) if (Math.abs(x - BOCAS[k].x) < 7 && Math.abs(z - BOCAS[k].z) < 7) return 0;
   const zo = zona(x, z); if (zo && MATA[zo]) return MATA[zo](x, z) * (muralha(x, z) > 0.12 ? 0.3 : 1);
   const b = breu(x, z), m = muralha(x, z) > 0.12 ? 0.2 : 1, n = PESO.neve(x, z), f = PESO.brasa(x, z), l = PESO.lumes(x, z), r = PESO.reis(x, z), w = Math.max(n, f, l, r); if (w > 0.4) return (f === w ? 0.13 + 0.2 * ruido(x / 26, z / 26) : l === w ? 0.42 : r === w ? 0.1 : 0.12 + 0.5 * suave(0.45, 0.7, ruido(x / 44 + 5, z / 44))) * m; return prende(b * 0.95 + suave(0.52, 0.74, ruido(x / 42 + 20, z / 42)) * 0.5 + 0.045, 0, 1) * m;
 }
