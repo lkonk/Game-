@@ -18,5 +18,6 @@ Os números 1 a 4 do pacote ainda não estão no repositório.
 | [threejs-aaa-graphics-builder](threejs-aaa-graphics-builder/SKILL.md) | Materiais, luz e composição dos lugares |
 | [threejs-aaa-vfx-builder](threejs-aaa-vfx-builder/SKILL.md) | Forma, tempo e camadas dos poderes |
 | [threejs-debug-profiler](threejs-debug-profiler/SKILL.md) | Procurar erros e medir o que pesa |
+| [find-skills](find-skills/SKILL.md) | Procurar novas skills (instalar só com o “sim” do William) |
 
 Origem e versão de cada uma: `skills-lock.json`. O jogo não tem passo de compilação: ignorar nelas o que pedir Vite, npm ou TypeScript. Os guiões e modelos de projeto dessas skills ficaram de fora de propósito.

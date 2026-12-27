@@ -1,5 +1,12 @@
 {
   "skills": {
+    "find-skills": {
+      "commit": "cf40f6eb937e8ec9212250622e95d59b276f6802",
+      "computedHash": "f9b871b279ed2af6400435f7f1ed4168e8e2db9f86b94c4baba0a50a235c09a6",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
     "game-vfx": {
       "commit": "3d64af1a97872cceaec6016eed1efb4cd1474a7c",
       "computedHash": "04d7ce9846c78d323a8e0533e07eb295deac8886d64556ca1857d3be3d1d6f74",
