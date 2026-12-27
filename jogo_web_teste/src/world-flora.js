@@ -1,0 +1,59 @@
+// world-flora.js — as árvores próprias de cada terra: palmeira do oásis, manso e acácia das terras secas, bétula, chorão das margens, cipreste-dos-pântanos, dragoeiro, espinheiro e caniço.
+// Cada uma é uma função `(sorteio, versão leve) => geometria`, com a origem no pé da árvore. As comuns (pinheiro, bordo, cipreste…) estão em world-terra.js.
+import * as T from 'three';
+import { macio, coseFolhas } from './world-oficina.js';
+
+const CIMA = new T.Vector3(0, 1, 0), { sin, cos, PI } = Math;
+/** Que plantas crescem em cada terra: principal, segunda, rasteira, parte da principal e, à beira de água, a da margem. */
+export const PLANTAS = {
+  neve: ['nevado', 'betula', 'rocha', 0.8, 'nevado'], brasa: ['ardida', 'espinheiro', 'rocha', 0.7, 'ardida'], lumes: ['cogumelo', 'cogumelo', 'rocha', 1, 'cogumelo'], reis: ['cipreste', 'cipreste', 'rocha', 1, 'chorao'], roxo: ['urze', 'lilas', 'urze', 0.55, 'chorao'], papoila: ['verde', 'cipreste', 'silva', 0.6, 'chorao'], azul: ['gigante', 'azulada', 'silva', 0.55, 'gigante'], lua: ['betula', 'verde', 'silva', 0.74, 'chorao'], outono: ['bordo', 'outono', 'silva', 0.8, 'betula'],
+  arcos: ['manso', 'palma', 'silva', 0.86, 'chorao'], ossario: ['espinheiro', 'seca', 'rocha', 0.6, 'palma'], olhos: ['espinheiro', 'ardida', 'rocha', 0.8, 'espinheiro'], penedia: ['acacia', 'seca', 'rocha', 0.82, 'acacia'], sorvedouro: ['dragoeiro', 'ardida', 'rocha', 0.72, 'dragoeiro'], laminas: ['betula', 'pinheiro', 'silva', 0.5, 'betula'], cascatas: ['chorao', 'verde', 'silva', 0.45, 'chorao'], fontes: ['lilas', 'cipreste', 'urze', 0.62, 'chorao'], pontes: ['agulha', 'betula', 'rocha', 0.6, 'agulha'], prumo: ['agulha', 'dragoeiro', 'rocha', 0.55, 'agulha'], geada: ['nevado', 'seca', 'rocha', 0.88, 'nevado'], ilhas: ['dragoeiro', 'palma', 'silva', 0.5, 'palma'], bruma: ['pinheiro', 'gigante', 'silva', 0.85, 'chorao'],
+};
+
+const pau = (l, a, b, r1, r0, n, c) => { const d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), h = d.length(); l.push(macio(new T.CylinderGeometry(r1, r0, h, n, 1, true).applyQuaternion(new T.Quaternion().setFromUnitVectors(CIMA, d.divideScalar(h))).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), c, 0.3)); };
+/** Cartões de folha: `f` recebe uma função que põe quadros `(quatro cantos, cor em baixo, cor em cima, agulhas, normal)`. */
+function cartoes(l, f) {
+  const p = [], N = [], C = [], U = [], a = new T.Color(), b = new T.Color(); f((P, c0, c1, ag, n) => { a.set(c0); b.set(c1); const V = ag ? [[0.5, 0], [1, 0], [1, 1], [0.5, 1]] : [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], E = ag ? [0, 1, 1, 0] : [0, 0, 1, 1]; for (const i of [0, 1, 2, 0, 2, 3]) { p.push(...P[i]); U.push(...V[i]); N.push(...n); const e = E[i]; C.push(a.r + (b.r - a.r) * e, a.g + (b.g - a.g) * e, a.b + (b.b - a.b) * e); } });
+  const g = new T.BufferGeometry(); for (const [k, v, m] of [['position', p, 3], ['normal', N, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(v, m)); l.push(g);
+}
+/** Folha comprida que sai, sobe e cai em arco, feita de `n` cartões de agulhas seguidos. */
+const fronde = (poe, x, y, z, a, L, sobe, cai, w, n, c0, c1) => { const cs = cos(a), sn = sin(a), em = (t) => [x + cs * L * t * (1 - 0.18 * t), y + sobe * L * t - cai * L * t * t, z + sn * L * t * (1 - 0.18 * t)]; for (let i = 0; i < n; i++) { const A = em(i / n), B = em((i + 1.15) / n), W = w * (1 - 0.45 * i / n); poe([[A[0] - sn * W, A[1] - W * 0.25, A[2] + cs * W], [B[0] - sn * W, B[1] - W * 0.25, B[2] + cs * W], [B[0] + sn * W, B[1] - W * 0.25, B[2] - cs * W], [A[0] + sn * W, A[1] - W * 0.25, A[2] - cs * W]], c0, c1, true, [cs * 0.4, 0.85, sn * 0.4]); } };
+
+export const flora = (copa) => ({
+  palma(r, fim) {
+    const l = [], g = r() * 6.28, H = 6.2, P = [0, 1, 2, 3, 4].map((i) => { const t = i / 4; return [cos(g) * 1.5 * t * t, H * t - 0.4 * (1 - t), sin(g) * 1.5 * t * t]; }); for (let i = 0; i < 4; i++) pau(l, P[i], P[i + 1], 0.2 - i * 0.015, 0.27 - i * 0.02, fim ? 4 : 8, i % 2 ? 0x6e5a40 : 0x5c4a34); if (!fim) for (let i = 1; i < 12; i++) { const t = i / 12; l.push(macio(new T.CylinderGeometry(0.27 - t * 0.05, 0.2, 0.16, 7).translate(cos(g) * 1.5 * t * t, H * t, sin(g) * 1.5 * t * t), 0x4c3c2a, 0.4)); }
+    cartoes(l, (poe) => { const n = fim ? 8 : 15; for (let i = 0; i < n; i++) { const v = i % 3; fronde(poe, P[4][0], P[4][1] - 0.05, P[4][2], i * 2.4 + r() * 0.4, 2.9 + r() * 0.7, [0.35, 0.62, 0.05][v], [0.85, 0.8, 0.62][v], fim ? 0.75 : 0.52, fim ? 2 : 4, v === 2 ? 0x4a4222 : 0x1c2a12, v === 2 ? 0x8a7a3a : 0x6a8a3a); } }); if (!fim) for (let i = 0; i < 5; i++) l.push(macio(new T.SphereGeometry(0.14, 6, 4).translate(P[4][0] + cos(i * 1.3) * 0.26, P[4][1] - 0.22, P[4][2] + sin(i * 1.3) * 0.26), 0x6a4420, 0.3)); return coseFolhas(l);
+  },
+  /** Copa em guarda-sol: tronco que se abre em braços e uma placa larga de folha por cima. */
+  acacia: (r, fim) => sombrinha(r, fim, copa, 4.6, 2.9, 0.24, [0x20260e, 0x76803a], 0x4c3a2a),
+  manso: (r, fim) => sombrinha(r, fim, copa, 6.4, 2.3, 0.42, [0x0e1c10, 0x3e5e30], 0x6a4c38),
+  betula(r, fim) {
+    const l = [], n = fim ? 1 : 2; for (let k = 0; k < n; k++) { const x = k * (0.5 + r() * 0.5), z = k * (r() - 0.5), dx = (r() - 0.5) * 0.9 + k * 0.5, H = 7.4 - k * 1.4; pau(l, [x, -0.5, z], [x + dx * 0.4, H * 0.5, z], 0.11, 0.17, fim ? 4 : 7, 0xb9b6aa); pau(l, [x + dx * 0.4, H * 0.5, z], [x + dx, H, z + 0.2], 0.05, 0.11, fim ? 3 : 6, 0xa8a598); if (!fim) for (let i = 0; i < 9; i++) { const t = r(), y = H * 0.5 * t; l.push(macio(new T.CylinderGeometry(0.155 - t * 0.04, 0.155 - t * 0.04, 0.05 + r() * 0.07, 7, 1, true).translate(x + dx * 0.4 * t, y, z), 0x26241f, 0)); }
+      const m = fim ? 4 : 6; for (let i = 0; i < m; i++) { const a = i * 2.4 + r(), t = i / m, d = 0.35 + (1 - t) * 0.75; copa(l, r, true, x + dx * (0.4 + 0.6 * t) + cos(a) * d, H * (0.5 + 0.55 * t), z + sin(a) * d, fim ? 0.95 : 0.72, 1.15, 0x2c3012, r() < 0.4 ? 0xa89a42 : 0x7f8a3c); } } return coseFolhas(l);
+  },
+  chorao(r, fim) {
+    const l = [], H = 4.2, c = 0x4a3f30; pau(l, [0, -0.5, 0], [0.35, H * 0.55, 0.1], 0.3, 0.46, fim ? 5 : 8, c); for (let i = 0; i < 4; i++) { const a = i * 1.57 + r(); pau(l, [0.35, H * 0.5, 0.1], [cos(a) * 1.5, H + 0.6 + r() * 0.5, sin(a) * 1.5], 0.08, 0.2, 5, c); }
+    copa(l, r, true, 0.1, H + 0.9, 0, 1.9, 0.62, 0x1c2a12, 0x5c7634); cartoes(l, (poe) => { const n = fim ? 13 : 34; for (let i = 0; i < n; i++) { const a = i * 2.4 + r() * 0.5, R = 1 + 1.7 * Math.sqrt((i + 0.5) / n), y = H + 1.5 - R * 0.35 + r() * 0.3, h = 2.4 + r() * 1.7 + (R > 2 ? 0.7 : 0), w = fim ? 0.75 : 0.42, x = cos(a) * R, z = sin(a) * R, u = -sin(a) * w, v = cos(a) * w, b = 0.35; poe([[x - u, y, z - v], [x + cos(a) * b - u * 0.6, y - h, z + sin(a) * b - v * 0.6], [x + cos(a) * b + u * 0.6, y - h, z + sin(a) * b + v * 0.6], [x + u, y, z + v]], 0x2c3c18, r() < 0.3 ? 0x96a04a : 0x6f8a3e, true, [cos(a) * 0.8, 0.5, sin(a) * 0.8]); } }); return coseFolhas(l);
+  },
+  /** Cipreste-dos-pântanos: base em contrafortes, fuste alto, copa rala e barbas de musgo. */
+  gigante(r, fim) {
+    const l = [], H = 13, c = 0x4a4238; pau(l, [0, 0.8, 0], [0.3, H, 0.1], 0.24, 0.62, fim ? 5 : 9, c); const k = fim ? 4 : 7; for (let i = 0; i < k; i++) { const a = (i / k) * 6.28 + r() * 0.4, d = 1.15 + r() * 0.5; pau(l, [cos(a) * d, -0.9, sin(a) * d], [cos(a) * 0.28, 2.3 + r(), sin(a) * 0.28], 0.12, 0.3, fim ? 3 : 5, c); } if (!fim) for (let i = 0; i < 4; i++) { const a = r() * 6.28, d = 1.9 + r() * 1.1; l.push(macio(new T.ConeGeometry(0.15, 0.7 + r() * 0.6, 5).translate(cos(a) * d, 0.1, sin(a) * d), c, 0.4)); }
+    const n = fim ? 6 : 9; for (let i = 0; i < n; i++) { const t = i / n, a = i * 2.4 + r(), d = (1 - t * 0.55) * (1.7 + r() * 0.7), y = H * (0.56 + 0.44 * t); if (!fim) pau(l, [0.15, y - 0.5, 0], [cos(a) * d, y, sin(a) * d], 0.05, 0.12, 4, c); copa(l, r, true, cos(a) * d, y + 0.2, sin(a) * d, 1.35 - t * 0.35, 0.5, 0x0a1a1c, 0x2c5c58); }
+    if (!fim) cartoes(l, (poe) => { for (let i = 0; i < 14; i++) { const a = i * 2.4, d = 1.1 + r() * 1.2, y = H * (0.55 + 0.35 * r()), h = 1.2 + r() * 1.7, x = cos(a) * d, z = sin(a) * d, u = -sin(a) * 0.22, v = cos(a) * 0.22; poe([[x - u, y, z - v], [x - u * 0.4, y - h, z - v * 0.4], [x + u * 0.4, y - h, z + v * 0.4], [x + u, y, z + v]], 0x3c4a40, 0x5c6e5a, true, [cos(a), 0.3, sin(a)]); } }); return coseFolhas(l);
+  },
+  /** Dragoeiro: braços grossos que se dividem sempre em dois e acabam em rosetas de lâminas, todas à mesma altura. */
+  dragoeiro(r, fim) {
+    const l = [], pontas = [], c = 0x6a5c50, ramo = (p, a, inc, L, w, n) => { const q = [p[0] + cos(a) * sin(inc) * L, p[1] + cos(inc) * L, p[2] + sin(a) * sin(inc) * L]; pau(l, p, q, w * 0.72, w, fim ? 4 : 6, c); if (!n) { pontas.push(q); return; } for (const s of [-1, 1]) ramo(q, a + s * (0.75 + r() * 0.5), Math.min(1.15, inc + 0.12 + r() * 0.12), L * 0.74, w * 0.66, n - 1); };
+    pau(l, [0, -0.5, 0], [0, 1.7, 0], 0.36, 0.5, fim ? 5 : 9, c); const n = fim ? 3 : 4; for (let i = 0; i < n; i++) ramo([0, 1.6, 0], (i / n) * 6.28 + r() * 0.4, 0.5 + r() * 0.12, 1.5, 0.24, fim ? 1 : 2);
+    const topo = Math.max(...pontas.map((p) => p[1])); cartoes(l, (poe) => { for (const p of pontas) { const y = p[1] + (topo - p[1]) * 0.6, m = fim ? 5 : 7; for (let i = 0; i < m; i++) fronde(poe, p[0], y, p[2], (i / m) * 6.28 + r(), fim ? 1.7 : 1.15, 0.62, 0.5, fim ? 0.5 : 0.3, fim ? 1 : 2, 0x16241e, 0x4e7a68); } }); return coseFolhas(l);
+  },
+  /** Espinheiro: arcos lenhosos que saem do chão e voltam a ele, com espinhos do tamanho de um palmo. */
+  espinheiro(r, fim) {
+    const l = [], c = 0x3c2a24, n = fim ? 4 : 7; for (let i = 0; i < n; i++) { const a = i * 2.4 + r(), L = 1.7 + r() * 2.1, h = 1.3 + r() * 1.9, x0 = (r() - 0.5) * 0.8, z0 = (r() - 0.5) * 0.8, m = fim ? 3 : 6, em = (t) => [x0 + cos(a + t * 0.7) * L * t, h * sin(Math.min(1, t * 1.06) * PI * 0.86) - 0.2 * (1 - t), z0 + sin(a + t * 0.7) * L * t]; for (let k = 0; k < m; k++) { const A = em(k / m), B = em((k + 1) / m), w = 0.13 * (1 - k / m) + 0.03; pau(l, A, B, w * 0.8, w, fim ? 3 : 5, c); if (!fim) for (let e = 0; e < 3; e++) { const b = r() * 6.28, d = 0.22 + r() * 0.26, u = [A[0] + (B[0] - A[0]) * e / 3, A[1] + (B[1] - A[1]) * e / 3, A[2] + (B[2] - A[2]) * e / 3]; pau(l, u, [u[0] + cos(b) * d, u[1] + d * (r() - 0.2), u[2] + sin(b) * d], 0.003, 0.03, 3, 0x7a5a48); } } } return coseFolhas(l);
+  },
+  /** Caniçal da margem: hastes altas com espiga. */
+  canico(r, fim) { const l = []; cartoes(l, (poe) => { const n = fim ? 5 : 15; for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 0.9, x = cos(a) * d, z = sin(a) * d, b = r() * 6.28, h = 1.5 + r() * 1.1, i0 = (r() - 0.5) * 0.7, w = fim ? 0.34 : 0.19; poe([[x, -0.2, z], [x + cos(b) * i0, h, z + sin(b) * i0], [x + cos(b) * i0 - sin(b) * w, h, z + sin(b) * i0 + cos(b) * w], [x - sin(b) * w, -0.2, z + cos(b) * w]], 0x2c3318, 0x8c8a4c, true, [0, 1, 0]); } }); if (!fim) for (let i = 0; i < 7; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 0.8, h = 1.7 + r() * 0.7; pau(l, [cos(a) * d, -0.2, sin(a) * d], [cos(a) * d * 1.1, h, sin(a) * d * 1.1], 0.008, 0.012, 3, 0x6a6a38); l.push(macio(new T.CylinderGeometry(0.03, 0.03, 0.24, 5).translate(cos(a) * d * 1.1, h + 0.1, sin(a) * d * 1.1), 0x4a2e1a, 0)); } return coseFolhas(l); },
+});
+function sombrinha(r, fim, copa, H, R, k, [c0, c1], casca) {
+  const l = [], d = (r() - 0.5) * 0.9, n = fim ? 3 : 5; pau(l, [0, -0.5, 0], [d, H * 0.5, d * 0.4], 0.2, 0.32, fim ? 5 : 8, casca); for (let i = 0; i < n; i++) { const a = (i / n) * 6.28 + r() * 0.6, q = R * (0.5 + r() * 0.22), y = H + (r() - 0.5) * 0.5; pau(l, [d, H * 0.48, d * 0.4], [d + cos(a) * q, y, d * 0.4 + sin(a) * q], 0.07, 0.17, fim ? 3 : 5, casca); copa(l, r, fim, d + cos(a) * q, y + 0.35, d * 0.4 + sin(a) * q, R * (fim ? 0.62 : 0.5), k, c0, c1); } copa(l, r, fim, d, H + 0.75, d * 0.4, R * 0.62, k, c0, c1); return coseFolhas(l);
+}
