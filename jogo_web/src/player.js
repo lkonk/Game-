@@ -66,7 +66,7 @@ export class Sentinela {
   get molhado() { return this.p.y < AGUA - 0.12; }
   get cabeBolsa() { return N.bolsa + this.s.bolsa + (this.jogo.p.melhorias.has('cesto') ? 3 : 0); }
   passo(dt, e, yaw) {
-    const p = this.p, j = this.jogo; for (const k of ['imune', 'serieT', 'espera', 'habT', 'aparaT', 'aparaC', 'contra', 'partida', 'bate', 'frio', 'arde', 'veneno', 'danca', 'ultima', 'teia', 'desliza', 'brioT', 'semArma', 'troco', 'enlaceT', 'festim', 'fimEsq']) this[k] = Math.max(0, this[k] - dt); this.v = 0;
+    const p = this.p, j = this.jogo; for (const k of ['imune', 'serieT', 'espera', 'habT', 'aparaT', 'aparaC', 'contra', 'partida', 'bate', 'frio', 'arde', 'veneno', 'danca', 'ultima', 'teia', 'desliza', 'brioT', 'semArma', 'troco', 'enlaceT', 'festim', 'fimEsq']) this[k] = Math.max(0, (this[k] ?? 0) - dt); this.v = 0;
     if (this.hp <= 0) { this.k += dt / 1.2; this.defende = false; this.alvo = null; this.#cai(dt); return; } this.#padece(dt); if (this.hp <= 0) return;
     // A cruz do comando responde à caravana quando há uma à espera; senão é dos feitiços.
     if (e.pediu('cruzE')) e.pedidos.add(j.caravana.chamavel ? 'recusar' : 'feitico'); if (e.pediu('cruzD')) { if (j.caravana.chamavel) e.pedidos.add('chamar'); };

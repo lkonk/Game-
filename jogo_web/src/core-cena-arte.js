@@ -38,7 +38,7 @@ const ENTRA = 0.16, VOLTA = 0.42;
 
 export class CenaArte {
   constructor(jogo, calmo) {
-    this.j = jogo; this.calmo = calmo; this.modo = 'sempre'; this.forca = false; this.l = null; this.w = 0; this.a = new T.Vector3(); this.b = new T.Vector3(); this.q = new T.Quaternion(); this.m = new T.Matrix4(); this.cima = new T.Vector3(0, 1, 0);
+    this.j = jogo; this.calmo = calmo; this.modo = 'sempre'; this.forca = false; this.l = null; this.w = 0; this.sai = 0; this.a = new T.Vector3(); this.b = new T.Vector3(); this.q = new T.Quaternion(); this.m = new T.Matrix4(); this.cima = new T.Vector3(0, 1, 0);
     const s = (this.dom = el('section', 'cearte')); s.hidden = true; s.setAttribute('aria-hidden', 'true'); this.nome = el('b'); s.append(el('i'), el('i'), this.nome); document.body.append(s); s.addEventListener('pointerdown', (e) => { e.preventDefault(); this.salta(); });
   }
   get corre() { return !!this.l; }
