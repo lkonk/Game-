@@ -67,7 +67,7 @@ export class Acasos {
   }
   _fenda(e, dt, d, h, j) {
     this.uF.k.value = Math.min(1, e.t * 0.9); if (e.st === 1) { e.fecha -= dt; this.uF.k.value = Math.max(0, e.fecha); if (e.fecha <= 0) this.#fim(true, 'A fenda fechou-se.'); return; } if (d > 34) return; if (this.#vivas) return; if ((e.esp -= dt) > 0) return;
-    if (e.vaga >= 3) { e.st = 1; e.fecha = 1; j.diz('fendaFecha', { p: e.p }); j.duelo.f += 1.5; j.ermo.ganha({ ouro: 26 + j.p.noite * 6 }); j.saque.runa(escolhe(['fogo', 'gelo', 'veneno'])); j.saque.larga({ x: e.p.x, y: e.p.y + 1, z: e.p.z }, gera(j.p.rpg, this.nv + 1, { min: 2, sorte: h.a.sorte + 0.3 })); if (Math.random() < 0.6) this.pagina(); return; }
+    if (e.vaga >= 3) { e.st = 1; e.fecha = 1; j.diz('fendaFecha', { p: e.p }); j.duelo.f += 1.5; j.ermo.ganha({ ouro: 26 + j.p.noite * 6 }); j.saque.runa(escolhe(['fogo', 'gelo', 'veneno', 'sangue'])); j.saque.larga({ x: e.p.x, y: e.p.y + 1, z: e.p.z }, gera(j.p.rpg, this.nv + 1, { min: 2, sorte: h.a.sorte + 0.3 })); if (Math.random() < 0.6) this.pagina(); return; }
     e.vaga++; e.esp = 1.2; const g = mistura([...this.#gente(e.reg), 'vulto', 'gelado']); j.diz('fendaCospe', { p: e.p, n: e.vaga }); for (let i = 0; i < 1 + e.vaga; i++) this.#nasce(g[i % g.length], e.p, { perto: 1.4, mais: e.vaga * 0.3, elite: e.vaga === 3 && !i ? { nome: 'O Primeiro a Passar' } : null }); if (e.vaga > 1) j.vigilia.avisa(e.vaga === 3 ? 'É a última vaga.' : 'Vêm mais.', true);
   }
   _invasor(e, dt, d, h, j) {

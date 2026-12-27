@@ -4,7 +4,7 @@ import { N, prende, longe, sorte } from './core.js';
 import { alt } from './core-mapa.js';
 
 /** Cor linear de cada elemento, para partículas, anéis e gumes. */
-export const CORES = { mar: [0.35, 1.9, 1.5], luar: [1.7, 1.8, 2.6], fogo: [2.4, 0.9, 0.22], gelo: [0.6, 1.4, 2.3], veneno: [0.7, 1.9, 0.4], sombra: [1.1, 0.45, 2.3], ferro: [1.5, 1.25, 0.9] };
+export const CORES = { mar: [0.35, 1.9, 1.5], luar: [1.7, 1.8, 2.6], fogo: [2.4, 0.9, 0.22], gelo: [0.6, 1.4, 2.3], veneno: [0.7, 1.9, 0.4], sangue: [1.9, 0.16, 0.12], sombra: [1.1, 0.45, 2.3], ferro: [1.5, 1.25, 0.9] };
 const TIPOS = {
   virote: { vel: 23, raio: 0.32, vida: 1.6, cor: CORES.ferro, fio: 0 }, orbe: { vel: 7.5, raio: 0.42, vida: 5.5, cor: CORES.sombra, fio: 2, guia: 1.6 }, espinho: { vel: 15, raio: 0.36, vida: 1.7, cor: CORES.veneno, efe: 'veneno', fio: 1, malha: 'estilhaco' },
   estilhaco: { vel: 16, raio: 0.36, vida: 1.7, cor: CORES.gelo, efe: 'gelo', fio: 1 }, teia: { vel: 15, raio: 0.5, vida: 1.6, cor: [1.1, 1.1, 1.2], efe: 'teia', fio: 0, malha: 'teia', chao: ['teia', 1.5, 8] }, esporo: { vel: 9, raio: 0.4, vida: 4, cor: [1.5, 0.7, 1.7], efe: 'sono', fio: 1, estoura: 0.8, arco: 14, malha: 'orbe', chao: ['polen', 2.4, 7] }, corte: { vel: 15, raio: 0.8, vida: 1.1, cor: CORES.gelo, fio: 1, malha: 'corte' }, pedra: { vel: 21, raio: 0.6, vida: 6, cor: [0.4, 0.38, 0.35], fio: 1, estoura: 3.6, arco: 15, malha: 'pedra', amigo: true, chao: ['fogo', 2.2, 5] },
@@ -106,7 +106,12 @@ export function conjura(B, b, dt, j) {
 
 /** Enche a medida de um elemento; cheia, o estado pega. Os senhores não gelam por inteiro. */
 export function pega(B, b, e, k = N.estados[e].enche) {
-  if (b.hp <= 0 || b.c.toque === e) return; const m = (b.medida ??= {}); m[e] = (m[e] ?? 0) + k * (B.jogo.ares?.elemento(e) ?? 1) * (b.molha > 0 ? (e === 'gelo' ? 1.6 : e === 'fogo' ? 0.55 : 1) : 1) * (b.c.nome ? 0.45 : b.elite ? 0.7 : 1); if (m[e] < 1) return; m[e] = 0; if (B.jogo.duelo?.reage(b, e) || b.hp <= 0) return; const E = N.estados[e], s = (b.estado ??= {}); s[e] = E.t; if (e === 'gelo' && !b.c.nome) { b.est = 'tonta'; b.k = E.preso; b.preso = E.preso; } if (e === 'fogo') s.gelo = 0; if (e === 'gelo') s.fogo = 0; B.jogo.diz('pegou', { p: b.p, b, e });
+  if (b.hp <= 0 || b.c.toque === e) return; const m = (b.medida ??= {}); m[e] = (m[e] ?? 0) + k * (B.jogo.ares?.elemento(e) ?? 1) * (1 + (B.jogo.heroi?.a.mal ?? 0)) * (b.molha > 0 ? (e === 'gelo' ? 1.6 : e === 'fogo' ? 0.55 : 1) : 1) * (b.c.nome ? 0.45 : b.elite ? 0.7 : 1); if (m[e] < 1) return; m[e] = 0; if (e === 'sangue') return hemorragia(B, b); if (B.jogo.duelo?.reage(b, e) || b.hp <= 0) return; const E = N.estados[e], s = (b.estado ??= {}); s[e] = E.t; if (e === 'gelo' && !b.c.nome) { b.est = 'tonta'; b.k = E.preso; b.preso = E.preso; } if (e === 'fogo') s.gelo = 0; if (e === 'gelo') s.fogo = 0; B.jogo.diz('pegou', { p: b.p, b, e });
+}
+/** A medida de sangue encheu: a besta perde de uma vez parte da vida toda. */
+function hemorragia(B, b) {
+  const j = B.jogo, h = j.heroi, A = h.a, S = N.estados.sangue, n = Math.min(46, b.c.hp * (b.c.nome ? S.senhor : b.elite ? S.elite : S.parte)) + 0.8 + A.dano * 0.45; b.veia = 6; b.sangra = 3; j.diz('hemorragia', { p: { ...b.p }, b }); if (A.festim) h.festim = 8; if (A.bebeSangue) { h.hp = Math.min(h.max, h.hp + h.max * 0.05); h.folego = Math.min(A.folego, h.folego + A.folego * 0.5); }
+  if (A.contagio) for (const x of B.vivas) if (x !== b && longe(x.p, b.p) < 4.5) (x.medida ??= {}).sangue = Math.min(0.95, (x.medida.sangue ?? 0) + 0.4); B.sangra(b, n, 'sangue'); if (b.hp > 0) j.duelo.abala(b, 'pesado', 0.8);
 }
 /** Dano contínuo e travões. Devolve o fator de velocidade. */
 export function sente(B, b, dt) {

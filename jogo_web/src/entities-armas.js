@@ -2,13 +2,13 @@
 import * as T from 'three';
 import * as V from './entities-trajes.js';
 import { macio, molda, caixa, tubo } from './world.js';
+import { forma, lamina } from './entities-linhagens.js';
 import { alabarda, martelo, lanca, cajado, haste, chapa, aro, torno, ovo, brilhoDe } from './entities.js';
 
 const PI = Math.PI, LAM = [0x6a706e, 0x868e8c, 0x9ea6a4, 0x98bccc], GUARDA = [0x3a322c, 0x5c4a2e, 0x7a5c2c, 0x94722f], PUNHO = [0x4d3120, 0x5a2a20, 0x2b2f45, 0x3a1626];
 /** Cor do brilho das relíquias, por arma. */
 export const LUME = 0x8fdcff;
 
-const lamina = (l, larg, z0, c, esp = 0.016, ponta = 0.22) => macio(molda(new T.BoxGeometry(esp, larg, l, 1, 2, 9).translate(0, 0, l / 2), (v) => { const q = Math.max(0, (v.z - (l - ponta)) / ponta); v.y *= (1 - q * 0.96) * (1 - 0.22 * (v.z / l)); v.x *= Math.abs(v.y) > larg * 0.3 ? 0.35 : 1; }).translate(0, 0, z0), c, 0.1);
 /** Guarda de cruz: dois braços que afilam e tombam para a lâmina, com botão no meio. */
 const guarda = (z, w, r) => [...[-1, 1].flatMap((s) => [macio(molda(new T.CylinderGeometry(0.009, 0.017, w, 8, 4).translate(0, w / 2, 0), (v) => { v.z += (v.y / w) ** 2 * 0.045; }).scale(1, s, 1).translate(0, 0, z), GUARDA[r], 0.1), ovo(0.014, 0.017, 0.014, 0, s * w, z + 0.045, GUARDA[r], 0, 8)]), ovo(0.026, 0.034, 0.024, 0, 0, z, GUARDA[r], 0, 10)];
 const punho = (z0, z1, r) => [haste(z0, z1, PUNHO[r], 0.017), ovo(0.03, 0.034, 0.024, 0, 0, z0 - 0.02, GUARDA[r], 0, 10), ...[0.25, 0.5, 0.75].map((q) => aro(z0 + (z1 - z0) * q, 0x8a7448, 0.0185, 0.006))];
@@ -47,9 +47,11 @@ export const ELMOS = {
   capuz: (r) => ({ chapeu: ['capuz', NOBRE[r]] }), ferro: (r) => ({ chapeu: ['elmo', ESCURO[r]] }),
   bacinete: (r) => ({ chapeu: ['bacinete', ESCURO[r]] }), celada: (r) => ({ chapeu: ['celada', ESCURO[r]], elmo: r > 1 ? [V.penacho([0, 0, 0x5a1a18, 0x24406a][r], { n: 14, h: 0.3 })] : null }), coroa: () => ({ chapeu: ['coroa', 0x9a7a3a] }), chifres: (r) => ({ chapeu: ['chifres', V.tom(ESCURO[r], 0.75)] }),
 };
+/** A arma como ela é: tipo, linhagem e raridade. As quatro dos ofícios têm formas próprias; as outras são de quem as larga. */
+export const forjada = (i) => forma(i.t, i.l, i.r) ?? ARMAS[i.t](i.r);
 /** Junta à figura de base o que está equipado. */
 export function comEquipamento(base, eq) {
-  let d = { ...base }; if (eq.peito) { const p = PEITOS[eq.peito.t](eq.peito.r, base); d = { ...d, ...p, manga: undefined, fato: { ...base.fato, ...p.fato } }; } if (eq.elmo) { const { elmo, ...e } = ELMOS[eq.elmo.t](eq.elmo.r); d = { ...d, ...e, cabelo: 'cabelo' in e ? e.cabelo : d.cabelo, fato: { ...d.fato, elmo } }; } if (eq.arma) d.mao = () => ARMAS[eq.arma.t](eq.arma.r); return d;
+  let d = { ...base }; if (eq.peito) { const p = PEITOS[eq.peito.t](eq.peito.r, base); d = { ...d, ...p, manga: undefined, fato: { ...base.fato, ...p.fato } }; } if (eq.elmo) { const { elmo, ...e } = ELMOS[eq.elmo.t](eq.elmo.r); d = { ...d, ...e, cabelo: 'cabelo' in e ? e.cabelo : d.cabelo, fato: { ...d.fato, elmo } }; } if (eq.arma) d.mao = () => forjada(eq.arma); return d;
 }
 /** Brilho das relíquias, agarrado à mão da figura. */
 export function acende(f, arma) { if (arma?.r !== 3) return; for (const z of PONTA[arma.t]) { const h = brilhoDe(LUME, 0.5); h.material.opacity = 0.45; h.position.set(0, 0, z); f.arma.add(h); } }

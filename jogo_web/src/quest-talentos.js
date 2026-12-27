@@ -1,6 +1,6 @@
 // quest-talentos.js — três ramos de talentos e as runas dos elementos. Só dados e contas; o efeito em combate lê-se dos atributos.
 
-export const RAMOS = { lamina: ['Lâmina', 'Para quem ataca.'], muralha: ['Muralha', 'Para quem aguenta.'], chama: ['Chama', 'Para quem traz o fogo.'] };
+export const RAMOS = { lamina: ['Lâmina', 'Para quem ataca.'], muralha: ['Muralha', 'Para quem aguenta.'], chama: ['Chama', 'Para quem traz o fogo.'], sangue: ['Sangue', 'Para quem faz sangrar.'], verbo: ['Verbo', 'Para quem emenda ferro e feitiço.'] };
 /** Cada ramo aprende-se de cima para baixo. `faz` mexe nos atributos da Sentinela. */
 export const TALENTOS = {
   l1: { ramo: 'lamina', nome: 'Braço solto', diz: 'O golpe carregado enche 40 % mais depressa.', faz: (a) => { a.carrega *= 0.6; } },
@@ -18,9 +18,19 @@ export const TALENTOS = {
   c3: { ramo: 'chama', nome: 'Fôlego de fole', diz: 'A habilidade recarrega 30 % mais depressa.', faz: (a) => { a.recarga *= 0.7; } },
   c4: { ramo: 'chama', nome: 'Onda de lume', diz: 'O golpe carregado cheio lança fogo para a frente.', faz: (a) => { a.onda = true; } },
   c5: { ramo: 'chama', nome: 'Santa Cinza', diz: 'A habilidade põe a arder tudo o que atinge.', faz: (a) => { a.habFogo = true; } },
+  g1: { ramo: 'sangue', nome: 'Dente de serra', diz: 'Fogo, gelo, veneno e sangue enchem 35 % mais depressa.', faz: (a) => { a.mal += 0.35; } },
+  g2: { ramo: 'sangue', nome: 'Cheiro a ferro', diz: 'Cada hemorragia devolve-te 5 % da vida e metade do fôlego.', faz: (a) => { a.bebeSangue = true; } },
+  g3: { ramo: 'sangue', nome: 'Veia aberta', diz: 'Quem teve uma hemorragia sofre mais 20 % durante 6 segundos.', faz: (a) => { a.veia = true; } },
+  g4: { ramo: 'sangue', nome: 'Contágio', diz: 'A hemorragia salpica: enche a medida de quem estiver perto.', faz: (a) => { a.contagio = true; } },
+  g5: { ramo: 'sangue', nome: 'Festim', diz: 'Depois de uma hemorragia bates 25 % mais forte durante 8 segundos.', faz: (a) => { a.festim = true; } },
+  v1: { ramo: 'verbo', nome: 'Palavra pronta', diz: 'Os feitiços recarregam 20 % mais depressa.', faz: (a) => { a.recargaF *= 0.8; } },
+  v2: { ramo: 'verbo', nome: 'Laço firme', diz: 'O laço entre arma e feitiço dura mais e vai até oito.', faz: (a) => { a.cola = 1; } },
+  v3: { ramo: 'verbo', nome: 'Ferro que canta', diz: 'Cada pancada que acerta adianta os feitiços meio segundo.', faz: (a) => { a.ferve = 0.5; } },
+  v4: { ramo: 'verbo', nome: 'Trovão preso', diz: 'Com o laço em quatro ou mais, o golpe seguinte descarrega um raio.', faz: (a) => { a.trovao = true; } },
+  v5: { ramo: 'verbo', nome: 'Boca do abismo', diz: 'As artes recarregam 25 % mais depressa.', faz: (a) => { a.recargaA *= 0.75; } },
 };
 export const doRamo = (r) => Object.keys(TALENTOS).filter((k) => TALENTOS[k].ramo === r);
 /** Só se aprende se houver ponto e se o de cima já estiver aprendido. */
 export function podeAprender(R, id) { if (R.tal[id] || R.lume <= 0) return false; const l = doRamo(TALENTOS[id].ramo), i = l.indexOf(id); return i === 0 || !!R.tal[l[i - 1]]; }
 
-export const RUNAS = { fogo: ['Runa de fogo', 'Põe as bestas a arder.', '#ff9a4e'], gelo: ['Runa de gelo', 'Atrasa e depois prende em gelo.', '#9fe0ff'], veneno: ['Runa de veneno', 'Tira vida durante muito tempo.', '#a8e07a'] };
+export const RUNAS = { fogo: ['Runa de fogo', 'Põe as bestas a arder.', '#ff9a4e'], gelo: ['Runa de gelo', 'Atrasa e depois prende em gelo.', '#9fe0ff'], veneno: ['Runa de veneno', 'Tira vida durante muito tempo.', '#a8e07a'], sangue: ['Runa de sangue', 'Enche uma medida; cheia, tira parte da vida toda.', '#ff6a5c'] };

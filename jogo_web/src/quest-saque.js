@@ -5,6 +5,7 @@ import { alt } from './core-mapa.js';
 import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, TESOUROS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO, RUNA_DE, valor, paraMao } from './quest-itens.js';
 import { funde, macio } from './world.js';
 import { podeAprender, RUNAS } from './quest-talentos.js';
+import { LINHAGENS, CUSTO_LINHAGEM } from './quest-linhagens.js';
 
 /** Probabilidade de cada besta deixar uma peça. */
 const CAI = { afogado: 0.035, rastejo: 0.04, enforcado: 0.1, lanceiro: 0.2, sineiro: 0.4, casco: 0.5, arqueiro: 0.14, escudeiro: 0.24, brasido: 0.08, carpideira: 0.18, gelado: 0.18, lobo: 0.06, tecedeira: 0.16, vulto: 0.18, semeador: 0.18, gargula: 0.24, ramudo: 0.24, draco: 0.2, alferes: 0.4, ferrugento: 0.2, escalador: 0.12, sapador: 0.22, tambor: 0.4, carneiro: 0.4, trabuco: 0.45, arpoeiro: 0.22 };
@@ -31,6 +32,8 @@ export class Saque {
   runa(e) { this.R.runas[e]++; this.j.diz('runa', { e }); this.j.diz('ganho', { texto: `+1 ${RUNAS[e][0].toLowerCase()}` }); }
   /** Grava uma runa na arma que se traz; a antiga perde-se. */
   grava(e) { const R = this.R; if (!R.runas[e] || !R.eq.arma || R.eq.arma.e === e) return false; R.runas[e]--; R.eq.arma.e = e; this.j.heroi.recalcula(); this.j.diz('forja', { p: this.j.heroi.p }); return true; }
+  /** Reforja a arma que se traz numa linhagem conhecida. Na área de ensaio não custa nada. */
+  reforja(l) { const R = this.R, E = this.j.p.ermo, a = R.eq.arma, livre = this.j.isTrainingArea; if (!a || a.l === l || (!livre && (!R.lin[l] || E.ferro < CUSTO_LINHAGEM[0] || E.ouro < CUSTO_LINHAGEM[1]))) return false; if (!livre) { E.ferro -= CUSTO_LINHAGEM[0]; E.ouro -= CUSTO_LINHAGEM[1]; } R.eq.arma = { ...a, l }; this.j.heroi.recalcula(); this.j.diz('forja', { p: this.j.heroi.p }); return true; }
   aprende(id) { const R = this.R; if (!podeAprender(R, id)) return false; R.lume--; R.tal[id] = 1; this.j.heroi.recalcula(); this.j.diz('talento', { id }); return true; }
   vende(id) { const R = this.R, k = R.saco.findIndex((i) => i.id === id); if (k < 0) return 0; const [i] = R.saco.splice(k, 1), v = valor(i); this.j.p.ermo.ouro += v; this.j.diz('moedas', {}); return v; }
   larga(p, item) {
@@ -48,7 +51,7 @@ export class Saque {
 
   // ---------- Mochila ----------
   guarda(i, calado = false) {
-    const R = this.R; i = paraMao(this.j.heroi.quem, i); if (R.saco.length >= SACO) { const pior = R.saco.reduce((a, b) => (b.r < a.r || (b.r === a.r && b.nv < a.nv) ? b : a)); if (pior.r > i.r) { this.j.diz('ganho', { texto: `Mochila cheia: +${this.#funde(i)} ferro` }); return; } this.j.diz('ganho', { texto: `Mochila cheia: +${this.desmancha(pior.id)} ferro` }); }
+    const R = this.R; i = paraMao(this.j.heroi.quem, i); if (i.l && !R.lin[i.l]) { R.lin[i.l] = 1; this.j.vigilia.avisa(`Linhagem nova: ${LINHAGENS[i.l].nome}. Já a podes reforjar na mochila.`); } if (R.saco.length >= SACO) { const pior = R.saco.reduce((a, b) => (b.r < a.r || (b.r === a.r && b.nv < a.nv) ? b : a)); if (pior.r > i.r) { this.j.diz('ganho', { texto: `Mochila cheia: +${this.#funde(i)} ferro` }); return; } this.j.diz('ganho', { texto: `Mochila cheia: +${this.desmancha(pior.id)} ferro` }); }
     R.saco.push(i); this.j.diz('item', { item: i, melhor: melhor(this.j.heroi.quem, R, this.j.p.melhorias, i), calado });
   }
   #funde(i) { const f = RARIDADES[i.r].ferro + i.m; this.j.p.ermo.ferro += f; return f; }
@@ -68,7 +71,7 @@ export class Saque {
   xp(n) {
     const R = this.R, h = this.j.heroi; if (!R || !n) return; n = Math.round(n * N.dificuldades[this.j.p.dif ?? 1].xp); R.xp += n; let subiu = false; while (R.xp >= falta(R.nivel)) { R.xp -= falta(R.nivel); R.nivel++; R.pontos++; R.lume++; subiu = true; } this.j.diz('xp', { n }); if (!subiu) return; h.recalcula(); if (h.hp > 0) h.hp = Math.min(h.max, h.hp + h.max * 0.5); this.j.diz('nivel', { n: R.nivel, p: h.p });
   }
-  gasta(k) { const R = this.R; if (R.pontos <= 0 || !(k in { forca: 1, vigor: 1, folego: 1 })) return; R.pontos--; R[k]++; this.j.heroi.recalcula(); this.j.diz('equipa', {}); }
+  gasta(k) { const R = this.R; if (R.pontos <= 0 || !(k in { forca: 1, vigor: 1, folego: 1, destreza: 1, fe: 1 })) return; R.pontos--; R[k]++; this.j.heroi.recalcula(); this.j.diz('equipa', {}); }
 
   // ---------- Encomendas ----------
   medida(k) { const P = this.j.p, E = P.ermo; return k === 'vistos' || k === 'acesos' || k === 'salvos' ? Object.keys(E[k]).length : P.rpg.conta[k] ?? 0; }

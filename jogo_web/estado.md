@@ -361,6 +361,15 @@ Seis poderes a partir dos vídeos de referência dele (só o ritmo e a escala, n
 - Testar depressa: Definições, ensaio de poderes, botão Poderes.
 - Verificado em Chromium sem GPU, ensaio: os seis lançam, 0 erros; roda com 24 artes cabe em 772×257. Por medir: fluidez no iPhone durante o rebentamento.
 
+## Salto: movimento, combate e armas (27/12, 00:00)
+- **Passada** (`player-passada.js`): arranque, travagem, meia-volta e inclinação com inércia; o comando responde no mesmo quadro. Constantes em `P`.
+- **Golpes**: preparo, impacto e recomposição por peso da arma (`ritmo`), janela em que não se desiste do golpe (`preso`), avanço que fecha a distância (`avanca`), esquiva com impulso.
+- **Contra-golpe**: bater logo depois de defender ou aparar. **Laço**: alternar arma e feitiço soma 7 % por elo.
+- **Seis linhagens** (`quest-linhagens.js`): Farpada (sangramento), Colossal, Vendaval, Eco, Baluarte, Sede. Cada uma muda a mecânica e a escala. Cabeças de arma em `entities-linhagens.js` (28). Descobrem-se nas peças que caem; reforja-se na mochila (5 ferro, 40 moedas; de graça no ensaio).
+- **Sangramento**: medida por baixo da barra da besta; cheia, hemorragia. Senhores resistem (`N.estados.sangue`).
+- **Atributos novos** Destreza e Fé; ramos de talento Sangue e Verbo. Partidas antigas abrem com zero nos dois e nada perdem.
+- Verificado (Chromium sem GPU): as seis linhagens em Brites e Fernão, partida da versão anterior abre e continua, lutas de nível 1, 3 e 5, 0 erros. Por fazer: tato com pessoas.
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.

@@ -62,7 +62,7 @@ export function gesto(f, l, k) {
 const parado = (f, p) => gesto(f, [[0, p], [1, p]], 1);
 /** Gestos da Sentinela. Devolve falso se a ação não é daqui. */
 export function gestoDoHeroi(f, h, nome, k) {
-  const pes = NOVO.has(h.arma) ? 'pesada' : 'leve'; if (nome.startsWith('golpe')) gesto(f, h.picado ? PESADA[2] : (GOLPES[h.arma] ?? LEVE)[+nome[5]], h.picado ? 0.34 + k * 0.66 : k); else if (nome === 'forte') gesto(f, h.quem === 'mecia' && !h.sela ? ARREMESSA : FORTE[pes], k); else if (nome === 'carrega') { gesto(f, [[0, B], [1, CARREGA[pes]]], CURVA.d(prende(k * 1.6, 0, 1))); const t = Math.sin(performance.now() * 0.06) * 0.022 * k; f.alvo.tr[0] += t; f.alvo.bD[0] -= t; } else if (nome === 'feitico') gesto(f, FEITICO[h.jogo.feiticos.arte ?? 0], k); else if (nome === 'final') gesto(f, FINAL, k); else if (nome === 'apara') gesto(f, APARA, k); else if (nome === 'roda') parado(f, RODA); else if (nome === 'estocada') parado(f, FURA);
+  const pes = NOVO.has(h.arma) ? 'pesada' : 'leve'; if (nome.startsWith('golpe')) gesto(f, h.picado ? PESADA[2] : (GOLPES[h.arma] ?? LEVE)[+nome[5]], h.picado ? 0.34 + k * 0.66 : k); else if (nome === 'troco') gesto(f, FORTE[pes], k); else if (nome === 'forte') gesto(f, h.quem === 'mecia' && !h.sela ? ARREMESSA : FORTE[pes], k); else if (nome === 'carrega') { gesto(f, [[0, B], [1, CARREGA[pes]]], CURVA.d(prende(k * 1.6, 0, 1))); const t = Math.sin(performance.now() * 0.06) * 0.022 * k; f.alvo.tr[0] += t; f.alvo.bD[0] -= t; } else if (nome === 'feitico') gesto(f, FEITICO[h.jogo.feiticos.arte ?? 0], k); else if (nome === 'final') gesto(f, FINAL, k); else if (nome === 'apara') gesto(f, APARA, k); else if (nome === 'roda') parado(f, RODA); else if (nome === 'estocada') parado(f, FURA);
   else if (nome === 'esquiva' && h.quem === 'fernao') { gesto(f, [[0, OMBRO], [0.7, OMBRO], [1, B, 's']], k); f.cambalhota = 0; } else if (nome === 'esquiva') { gesto(f, [[0, MERGULHA], [0.14, MERGULHA], [0.3, ROLA, 'd'], [0.72, ROLA], [1, P({ y: 0.78, tr: [0.5, -0.2] }), 's']], k); const q = prende((k - 0.08) / 0.8, 0, 1); f.cambalhota = (1 - (1 - q) ** 1.6) * V; } else return false; return true;
 }
 /** Golpes das bestas com ferro na mão: preparam devagar, seguram no alto e descarregam de uma vez. O ferro entra a 0,59. */
@@ -70,3 +70,12 @@ const LENTO = (k) => (k < 0.3 ? (k / 0.3) * 0.26 : k < 0.5 ? 0.26 + ((k - 0.3) /
 export function gestoDaBesta(f, n, k, chefe) { const l = chefe ? [PESADA[2], PESADA[0], HASTE[0], PESADA[1]] : [LEVE[0], HASTE[0], PESADA[0], LEVE[1], LEVE[2]]; gesto(f, l[n % l.length], LENTO(k)); }
 /** Quando o ferro da besta corta o ar. */
 export const cortaAgora = (k) => k > 0.49 && k < 0.7;
+
+/** A passada por cima da marcha: fincar o pé para travar, cruzar o corpo na meia-volta, deitar-se para a frente ao arrancar. */
+const FINCA = { q: [-0.06, 0, 0], tr: [-0.16, -0.45, 0], cab: [0.06, 0.38, 0], bD: [-0.45, 0, -0.75], aD: [-0.75, 0, 0], bE: [-0.75, 0, 0.95], aE: [-0.55, 0, 0], pD: [0.42, 0, -0.12], cD: [1.12, 0, 0], pE: [-0.92, 0, 0.1], cE: [0.26, 0, 0], y: 0.77 };
+const CRUZA = { q: [0.08, 0, 0], tr: [0.3, 0.75, 0.12], cab: [-0.15, 0.4, 0], bD: [-0.3, 0, -0.85], aD: [-0.8, 0, 0], bE: [-0.55, 0, 0.8], aE: [-0.8, 0, 0], pD: [-0.62, 0, -0.42], cD: [0.75, 0, 0], pE: [0.34, 0, 0.45], cE: [0.95, 0, 0], y: 0.73 };
+function mistura(f, o, w, l = 1) { const A = f.alvo; for (const n in o) if (n !== 'y') { const a = A[n], b = o[n]; a[0] += (b[0] - a[0]) * w; a[1] += (b[1] * l - a[1]) * w; a[2] += (b[2] * (n === 'tr' ? l : 1) - a[2]) * w; } f.qy += (o.y - f.qy) * w; }
+export function pousaPassada(f, p) {
+  if (p.pivo > 0) return mistura(f, CRUZA, 0.95, p.lado); if (p.freia > 0) return mistura(f, FINCA, prende(p.freia / 0.34, 0, 1) ** 0.6 * 0.95);
+  const A = f.alvo; if (p.arranca > 0) { const w = prende(p.arranca / 0.24, 0, 1); A.tr[0] += 0.34 * w; A.cab[0] -= 0.24 * w; A.q[0] += 0.1 * w; f.qy -= 0.06 * w; } if (p.corta) { A.tr[1] += p.corta * 0.3; A.cab[1] += p.corta * 0.35; }
+}

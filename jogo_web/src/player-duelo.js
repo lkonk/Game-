@@ -21,7 +21,7 @@ export class Duelo {
   resiste(b) { return b.c.nome ? 3.4 * (1 + 0.35 * (b.vergou ?? 0)) : b.elite ? 1.9 : 0.75 + Math.min(1.1, (b.c.h - 1.6) * 0.9 + (b.c.escudo ? 0.3 : 0)); }
   /** Uma pancada passou. Cheio o aprumo, a besta verga e fica à mercê. */
   abala(b, tipo, k = 1) {
-    if (b.hp <= 0 || b.verg > 0 || b.inv > 0 || b.some || b.m?.canta || b.est === 'sobe') return; b.apr = (b.apr ?? 0) + ((ABALA[tipo] ?? 0.08) * k * (1 + (this.j.heroi.a.recuo ?? 0) * 0.25)) / this.resiste(b); b.aprT = b.c.nome ? 4 : 2.6; if (b.apr < 1) return;
+    if (b.hp <= 0 || b.verg > 0 || b.inv > 0 || b.some || b.m?.canta || b.est === 'sobe') return; b.apr = (b.apr ?? 0) + ((ABALA[tipo] ?? 0.08) * k * (1 + (this.j.heroi.a.recuo ?? 0) * 0.25 + (this.j.heroi.a.verga ?? 0))) / this.resiste(b); b.aprT = b.c.nome ? 4 : 2.6; if (b.apr < 1) return;
     b.apr = 1; b.vergou = (b.vergou ?? 0) + 1; b.verg = b.c.nome ? 3.8 : 3.6; const t = b.verg; this.j.bestas.atordoa(b, t); b.zanga = 14; this.j.diz('verga', { p: b.p, b }); if (!this.j.p.rpg.dicas.verga) { this.j.p.rpg.dicas.verga = 1; this.j.vigilia.avisa('Perdeu o aprumo. Golpeia de perto para o golpe de misericórdia.'); }
   }
   /** Atira a besta ao ar. As pesadas e as que voam não saem do chão. */
@@ -30,7 +30,7 @@ export class Duelo {
   malha(b, forte) { if (!b.sus) return; if (forte) { b.sv = -13; b.crava = true; } else b.sv = Math.max(b.sv, 2.7); }
   /** Besta que não manda no próprio corpo: no ar ou vergada. Devolve verdadeiro se o passo dela acaba aqui. */
   segura(b, dt) {
-    if (b.aprT > 0) b.aprT -= dt; else if (b.apr > 0 && !(b.verg > 0)) b.apr = Math.max(0, b.apr - dt * 0.22); if (b.molha > 0) b.molha -= dt;
+    if (b.aprT > 0) b.aprT -= dt; else if (b.apr > 0 && !(b.verg > 0)) b.apr = Math.max(0, b.apr - dt * 0.22); if (b.molha > 0) b.molha -= dt; if (b.veia > 0) b.veia -= dt; if (b.eco > 0 && (b.ecoT -= dt) <= 0) b.eco = 0; if (b.medida?.sangue > 0) b.medida.sangue = Math.max(0, b.medida.sangue - dt * 0.035);
     if (b.sus) { b.sv -= 15 * dt; b.voa += b.sv * dt; b.v = 0; b.k = 0.7; b.est = 'tonta'; if (b.voa <= 0) { b.voa = 0; b.sus = false; const f = b.crava; b.crava = false; b.sv = 0; this.j.diz('tomba', { p: b.p, b, forte: f }); if (f) { this.j.cena.rastos.poe(b.p, 1.7, 'fenda', 9, [0.5, 0.4, 0.3]); for (const x of this.j.bestas.vivas) if (x !== b && longe(x.p, b.p) < 2.6) this.j.bestas.fere(x, 1, b.p, 8, 'empurrao'); this.j.bestas.fere(b, 1.6 + this.j.heroi.a.dano * 0.7, this.j.heroi.p, 0, 'pesado'); } } return true; }
     if (b.verg > 0) { b.verg -= dt; b.v = 0; b.est = 'tonta'; b.k = Math.max(b.k, 0.12); b.aberta = Math.max(b.aberta ?? 0, 0.1); if (b.voa > 0) b.voa = Math.max(0, b.voa - dt * 7); if (b.verg <= 0) { b.apr = 0; b.esp = Math.max(b.esp, 0.7); } return true; }
     return false;

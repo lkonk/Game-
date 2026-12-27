@@ -16,7 +16,7 @@ export const N = {
   /** Dificuldades: vida e dano das bestas e experiência ganha. */
   dificuldades: [{ nome: 'Peregrino', diz: 'Para conhecer a terra. As bestas são mais fracas.', hp: 0.75, dano: 0.55, xp: 1 }, { nome: 'Sentinela', diz: 'A vigia como foi pensada.', hp: 1, dano: 1, xp: 1 }, { nome: 'Mártir', diz: 'Mais vida e mais dano nas bestas, e mais experiência.', hp: 1.35, dano: 1.5, xp: 1.3 }],
   /** Fogo, gelo e veneno: segundos, dano por meio segundo e quanto cada golpe enche a medida. */
-  estados: { fogo: { t: 4, dano: 0.3, enche: 0.4 }, gelo: { t: 3.5, dano: 0, enche: 0.36, preso: 1.5 }, veneno: { t: 7, dano: 0.2, enche: 0.34 } },
+  estados: { fogo: { t: 4, dano: 0.3, enche: 0.4 }, gelo: { t: 3.5, dano: 0, enche: 0.36, preso: 1.5 }, veneno: { t: 7, dano: 0.2, enche: 0.34 }, /** O sangue não fica: enche e rebenta. As partes são da vida toda da besta. */ sangue: { t: 0, dano: 0, enche: 0.24, parte: 0.2, elite: 0.1, senhor: 0.055 } },
   gravidade: 22,
   /** Quem guarda a porta. `bolsa` e `dano` somam ao normal, `luz` é o raio que trava os afogados. Alcance e cadência vêm da arma (quest-itens.js). */
   sentinelas: {
