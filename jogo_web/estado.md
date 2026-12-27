@@ -370,6 +370,17 @@ Seis poderes a partir dos vídeos de referência dele (só o ritmo e a escala, n
 - **Atributos novos** Destreza e Fé; ramos de talento Sangue e Verbo. Partidas antigas abrem com zero nos dois e nada perdem.
 - Verificado (Chromium sem GPU): as seis linhagens em Brites e Fernão, partida da versão anterior abre e continua, lutas de nível 1, 3 e 5, 0 erros. Por fazer: tato com pessoas.
 
+## Salto: poderes no mundo, cenas e história (27/12, 01:20)
+- **Poderes mexem no mundo**: queimam, abrem fenda, gelam, molham e puxam o que está à volta (`cena.campo.marca`). A singularidade distorce a imagem.
+- **Cenas dos poderes** (`core-cena-arte.js`): um a três segundos, salta-se com um toque; em Definições: Completas, Curtas ou Desligadas. Todas as artes maiores vistas em Chromium, 0 erros.
+- **O Nome que Falta** (`quest-fio.js`, `core-cenas-fio.js`): Ausenda e a filha, Lia, são o fio do jogo. Uma lembrança por cidade salva, a verdade de Brásia (três escolhas), a corrida na calçada e três finais (`volta`, `lista`, `sino`). O final muda o fecho da partida e o que corre na calçada à noite.
+- **Passado de cada herói**: A Hora do Fecho (Brites), o irmão no molde (Fernão), os doze do paul (Mécia), a cova sem nome (Gaspar). Só aparece a do herói escolhido.
+- **Missões da cidade**: Quem Abriu a Porta (investigação, pode-se acusar a pessoa errada) e O Comboio do Sal (escolta e cerco).
+- **Passos novos** (`quest-lances.js`): escolta, cerco, seguir uma luz, senhor com história, corrida. Quem se escolta pode cair; a história continua com quem sobrou.
+- O estado vive em `p.cron` (`i`, `n`, `feito`, `segue`); partidas antigas não precisam de conversão.
+- **Corrigido**: a câmara ficava sem posição (tela preta) ao começar uma partida sem passar pelo ensaio, na versão das 00:40. Causa: `CenaArte.sai` sem valor inicial. Testar sempre também pelo botão Começar, e não só pelo ensaio.
+- Verificado (Chromium sem GPU): as sete histórias do primeiro ao último passo, partida da versão anterior abre e continua, 0 erros. Por fazer: dificuldade das escoltas com pessoas.
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.
