@@ -1,0 +1,13 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://mundo_vfx/vfx/vfx_lancador.gd" id="1"]
+[ext_resource type="PackedScene" path="res://mundo_vfx/vfx/poderes/selo_de_brasa.tscn" id="p0"]
+[ext_resource type="PackedScene" path="res://mundo_vfx/vfx/poderes/muralha_de_gelo.tscn" id="p1"]
+[ext_resource type="PackedScene" path="res://mundo_vfx/vfx/poderes/singularidade.tscn" id="p2"]
+[ext_resource type="PackedScene" path="res://mundo_vfx/vfx/poderes/tempestade_do_sineiro.tscn" id="p3"]
+[ext_resource type="PackedScene" path="res://mundo_vfx/vfx/poderes/ceifa_da_lua.tscn" id="p4"]
+[ext_resource type="PackedScene" path="res://mundo_vfx/vfx/poderes/mare_dos_afogados.tscn" id="p5"]
+
+[node name="Vfx" type="Node3D"]
+script = ExtResource("1")
+poderes = Array[PackedScene]([ExtResource("p0"), ExtResource("p1"), ExtResource("p2"), ExtResource("p3"), ExtResource("p4"), ExtResource("p5")])

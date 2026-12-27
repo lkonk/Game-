@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AmbienteHora" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://mundo_vfx/mundo/ambiente_hora.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = "Lua de Sangue"
+direcao_graus = Vector2(-20, -160)
+luz = Color(1, 0.42, 0.33, 1)
+energia_luz = 0.85
+cor_astro = Color(1, 0.2, 0.12, 1)
+brilho_astro = 1.7
+raio_astro = 0.1
+topo = Color(0.08, 0.02, 0.045, 1)
+horizonte = Color(0.3, 0.09, 0.1, 1)
+nuvem = Color(0.09, 0.04, 0.07, 1)
+nuvem_luz = Color(0.62, 0.22, 0.18, 1)
+nuvens = 0.68
+estrelas = 0.4
+ambiente = Color(0.3, 0.27, 0.42, 1)
+energia_ambiente = 0.6
+nevoa = Color(0.17, 0.07, 0.09, 1)
+densidade_nevoa = 0.0055
+nevoa_baixa = 0.2
+vento = 1.9
+fogos = 1.3

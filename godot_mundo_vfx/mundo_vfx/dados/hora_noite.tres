@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AmbienteHora" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://mundo_vfx/mundo/ambiente_hora.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = "Noite"
+direcao_graus = Vector2(-27, -158)
+luz = Color(0.55, 0.68, 1, 1)
+energia_luz = 1.0
+cor_astro = Color(0.9, 0.94, 1, 1)
+brilho_astro = 1.5
+raio_astro = 0.055
+topo = Color(0.03, 0.05, 0.12, 1)
+horizonte = Color(0.13, 0.2, 0.32, 1)
+nuvem = Color(0.07, 0.1, 0.17, 1)
+nuvem_luz = Color(0.42, 0.5, 0.66, 1)
+nuvens = 0.56
+estrelas = 0.9
+ambiente = Color(0.25, 0.33, 0.52, 1)
+energia_ambiente = 0.72
+nevoa = Color(0.12, 0.18, 0.28, 1)
+densidade_nevoa = 0.0065
+nevoa_baixa = 0.3
+vento = 1.1
+fogos = 1.25
