@@ -34,7 +34,7 @@ export const CORO = [
 // ---------- Peças dos efeitos ----------
 const FIM = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n', TOPO = 'varying vec2 v;varying vec3 w;varying float b;varying float n0;uniform float t,k,q;uniform vec3 c;';
 /** Malha de luz: `vert` mexe em `p` (posição) antes de a câmara a ver; `n0` é o número da peça num grupo. */
-function luzida(cena, geo, vert, frag, { n = 0, add = true, lado = T.DoubleSide, solido = false } = {}) {
+export function luzida(cena, geo, vert, frag, { n = 0, add = true, lado = T.DoubleSide, solido = false } = {}) {
   const m = new T.ShaderMaterial({ uniforms: { t: cena.u.t, k: { value: 1 }, q: { value: 0 }, c: { value: new T.Vector3(1, 1, 1) } }, vertexShader: `${TOPO}attribute float z;${RUIDO}void main(){v=uv;vec3 p=position,N=normal;n0=0.;
     #ifdef USE_INSTANCING
     n0=float(gl_InstanceID);
@@ -46,15 +46,15 @@ function luzida(cena, geo, vert, frag, { n = 0, add = true, lado = T.DoubleSide,
     P=modelViewMatrix*P;b=abs(dot(normalize(normalMatrix*N),normalize(-P.xyz)));gl_Position=projectionMatrix*P;}`.replace('attribute float z;', geo.attributes.z ? 'attribute float z;' : ''), fragmentShader: `${TOPO}${RUIDO}void main(){${frag}${FIM}}`, transparent: !solido, depthWrite: solido, side: lado, blending: solido || !add ? T.NormalBlending : T.AdditiveBlending });
   const o = n ? new T.InstancedMesh(geo, m, n) : new T.Mesh(geo, m); o.renderOrder = solido ? 0 : 7; return o;
 }
-const comZ = (g, f) => { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = f(p.getX(i), p.getY(i), p.getZ(i)); g.setAttribute('z', new T.BufferAttribute(a, 1)); return g; };
-const comUv = (g) => { if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
+export const comZ = (g, f) => { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = f(p.getX(i), p.getY(i), p.getZ(i)); g.setAttribute('z', new T.BufferAttribute(a, 1)); return g; };
+export const comUv = (g) => { if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
 /** Tubo que segue `pontos` [x, y, z, raio]: dedos, chifres de pedra, cabos. */
-function cano(pontos, lados = 7) {
+export function cano(pontos, lados = 7) {
   const P = [], I = [], a = new T.Vector3(), d = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(); pontos.forEach((p, i) => { const q = pontos[Math.min(i + 1, pontos.length - 1)], r = pontos[Math.max(0, i - 1)]; d.set(q[0] - r[0], q[1] - r[1], q[2] - r[2]).normalize(); X.set(0, 0, 1).cross(d); if (X.lengthSq() < 0.01) X.set(1, 0, 0); X.normalize(); Y.copy(d).cross(X); for (let k = 0; k < lados; k++) { const g = (k / lados) * 6.2832; a.set(p[0], p[1], p[2]).addScaledVector(X, Math.cos(g) * p[3]).addScaledVector(Y, Math.sin(g) * p[3] * (p[4] ?? 1)); P.push(a.x, a.y, a.z); } });
   for (let i = 0; i < pontos.length - 1; i++) for (let k = 0; k < lados; k++) { const u = i * lados + k, w = i * lados + ((k + 1) % lados); I.push(u, w, u + lados, w, w + lados, u + lados); } const e = P.length / 3, f = pontos.at(-1); P.push(f[0], f[1], f[2]); for (let k = 0; k < lados; k++) I.push(e - lados + k, e - lados + ((k + 1) % lados), e);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
-const branco = [1, 1, 1], junta = (l) => comUv(juntaCor(l.map((g) => [g, branco])));
+export const branco = [1, 1, 1], junta = (l) => comUv(juntaCor(l.map((g) => [g, branco])));
 /** O que a reserva das artes sabe fazer a mais. */
 export const PECAS_CANTO = {
   estrela: [1, (C) => { const g = comUv(new T.IcosahedronGeometry(1, 3)), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), s = 1 + 0.16 * Math.sin(x * 4.1 + y * 2.3) + 0.13 * Math.sin(y * 5.7 - z * 3.9) + 0.09 * Math.sin(z * 9.1 + x * 7.7); P.setXYZ(i, x * s, y * s, z * s); } g.computeVertexNormals(); return luzida(C, g, '', 'float a=rd(w.xy*2.6+n0*7.),d=rd(w.yz*2.9+vec2(n0*3.,4.)),r=smoothstep(.13,.0,abs(a-d));vec3 h=vec3(.035,.022,.018)*(.5+b)+vec3(3.2,.95,.18)*r*(1.+.5*sin(t*9.+n0))+vec3(1.5,.35,.05)*pow(1.-b,2.4);gl_FragColor=vec4(h,1.);', { n: 7, solido: true, lado: T.FrontSide }); }],

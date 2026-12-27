@@ -353,6 +353,14 @@ Só o que faltava; mapa, teleporte, cidades, heróis, poderes e saves ficaram co
 
 QA (Chromium sem placa gráfica): 60 s simulados a pé e a cavalo sem ficar preso; 4,8 km a cavalo sem cair do mundo; uma noite inteira; cidade em ensaio; partida antiga abre; ensaio não toca na partida; 844×390, 772×257 e 390×844 sem botões tapados; comando simulado; 0 erros na consola. Triângulos: até 257 mil na baixa. Por medir em aparelho verdadeiro: imagens por segundo, memória e um GameSir de verdade.
 
+## Artes Maiores (26/12, 23:31)
+Seis poderes a partir dos vídeos de referência dele (só o ritmo e a escala, nada copiado): `src/quest-apices.js`.
+- Engrenagens do Afogado (nível 2), Selo de Brasa (3), Asas da Maré (4), Sol Enterrado (5), Serpes do Breu (6), O Olho do Fundo (8). Partidas antigas recebem-nos ao abrir, um aviso de cada vez, sem trocar o poder escolhido.
+- Véu e clarão dos poderes: `cena.veu` (lente), apaga-se sozinho. Com movimento reduzido não há clarão nem tremor.
+- Peças novas entram na reserva das artes (uma de cada). Sem a lente (aparelho muito fraco) não há véu.
+- Testar depressa: Definições, ensaio de poderes, botão Poderes.
+- Verificado em Chromium sem GPU, ensaio: os seis lançam, 0 erros; roda com 24 artes cabe em 772×257. Por medir: fluidez no iPhone durante o rebentamento.
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.

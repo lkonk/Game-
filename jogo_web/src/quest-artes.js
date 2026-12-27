@@ -9,6 +9,9 @@ import { CORES } from './entities-magia.js';
 import { RUIDO } from './world-oficina.js';
 import { XP } from './quest-itens.js';
 import { CANTOS, PECAS_CANTO, PedrasCantoras, canta } from './quest-cantos.js';
+import { APICES, ORDEM_APICES, PECAS_APICE, apice } from './quest-apices.js';
+
+const PECAS = { ...PECAS_CANTO, ...PECAS_APICE };
 
 export const artesNovas = () => ({ sabe: {}, prog: {}, avisado: {}, canto: [] });
 const VAZIO = [1.1, 0.35, 2.2], OLHO = [2.4, 0.25, 0.18], PRUMO = [0.7, 1.3, 2.4], FERRO = [1.7, 1.75, 2.1], OSSO = [1.7, 1.35, 0.8], OURO = [2.2, 1.6, 0.55], VINHO = [0.5, 1.9, 1.35], AGUA = [0.5, 1.3, 1.9], NEVE = [1.1, 1.6, 2.1], VENTO = [1.5, 1.7, 1.9];
@@ -25,7 +28,7 @@ export const ARTES = {
   inverno: { nome: 'Muralha de Inverno', curto: 'Inverno', reg: 'geada', cor: 0xc8ecff, luz: NEVE, espera: 16, dur: 0.6, quando: 0.45, pose: 'habil', via: 'ciclo', diz: 'Três parapeitos de pedra gelada seguram bestas e tiros e abrandam quem se chega.' },
   galope: { nome: 'Salto do Arquipélago', icone: 'arquipelago', curto: 'Arquip.', reg: 'ilhas', cor: 0xe6f2ff, luz: VENTO, espera: 7, dur: 0.45, quando: 0.06, pose: 'salto', via: 'reliquia', montado: true, diz: 'Um impulso no ar, sem dano de queda. A cavalo é o Galope Fantasma: atravessas e derrubas as bestas leves.' },
 };
-Object.assign(ARTES, CANTOS);
+Object.assign(ARTES, CANTOS, APICES);
 for (const k in ARTES) { ARTES[k].arte = true; ARTES[k].custo = 0; DONS[k] = ARTES[k]; }
 export const ORDEM_ARTES = Object.keys(ARTES);
 const CASA = Object.fromEntries(LONGES.filter((l) => l.poder).map((l) => [l.poder, l.id]));
@@ -42,7 +45,7 @@ class Reserva {
   #brilho(geo, frag, add = true, lado = T.DoubleSide) { const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: { t: this.c.u.t, k: { value: 1 }, q: { value: 0 }, c: { value: new T.Vector3(1, 1, 1) } }, vertexShader: VX, fragmentShader: `varying vec2 v;varying vec3 w;varying float b;uniform float t,k,q;uniform vec3 c;${RUIDO}void main(){${frag}${FIM}}`, transparent: true, depthWrite: false, side: lado, blending: add ? T.AdditiveBlending : T.NormalBlending })); m.renderOrder = 7; return m; }
   #pedra(l, cor, emite, n, rude = 0.05) { const g = juntaCor(l), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), s = (Math.sin(x * 9.1 + y * 5.3 + z * 7.7) + Math.sin(x * 3.3 - y * 11.7 + z * 2.1) * 0.7) * rude; P.setXYZ(i, x + s * 0.8, y + s * 0.6, z - s); const C = g.attributes.color, e = 0.82 + 0.36 * Math.abs(Math.sin(x * 5.1 + y * 7.9)); C.setXYZ(i, C.getX(i) * e, C.getY(i) * e, C.getZ(i) * e); } g.computeVertexNormals(); const m = new T.MeshLambertMaterial({ vertexColors: true, color: cor, emissive: emite }), q = n ? new T.InstancedMesh(g, m, n) : new T.Mesh(g, m); q.castShadow = true; q.receiveShadow = true; return q; }
   #faz(k) {
-    if (PECAS_CANTO[k]) return PECAS_CANTO[k][1](this.c);
+    if (PECAS[k]) return PECAS[k][1](this.c);
     if (k === 'nucleo') return this.#brilho(new T.SphereGeometry(1, 28, 18), 'float e=pow(1.-b,2.2);gl_FragColor=vec4(vec3(.004,.0,.012)+vec3(1.5,.5,2.8)*e*e*1.6,k*smoothstep(0.,.05,k));', false, T.FrontSide);
     if (k === 'disco') return this.#brilho(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), 'vec2 p=v*2.-1.;float r=length(p),a=atan(p.y,p.x);float n=rd(vec2(a*2.6+log(r+.04)*7.+t*4.,r*7.-t*.8)),m=rd(vec2(a*6.+log(r+.04)*11.+t*7.,r*15.));float o=smoothstep(.13,.2,r)*smoothstep(1.,.3,r);vec3 h=mix(vec3(1.9,1.15,1.5),vec3(.42,.07,1.),smoothstep(.2,.62,r));gl_FragColor=vec4(h*o*pow(n*.8+m*.45,1.7)*1.25*k,1.);');
     if (k === 'zona') return this.#brilho(new T.CylinderGeometry(1, 1, 1, 48, 1, true).translate(0, 0.5, 0), 'float n=rd(vec2(v.x*22.,v.y*3.-t*(.4+q))),l=smoothstep(.06,.0,abs(fract(v.x*30.+rd(vec2(floor(v.x*30.),2.)))-.5)-.02)*rd(vec2(floor(v.x*30.)*3.1,v.y*2.-t*1.4));float s=pow(1.-v.y,1.7);gl_FragColor=vec4(c*(s*s*(.05+.26*n)*(1.-.75*b)+l*.3*s+smoothstep(.035,.0,v.y)*.7)*k,1.);');
@@ -54,7 +57,7 @@ class Reserva {
     const o = [0.72, 0.64, 0.5], r = [0.3, 0.27, 0.23]; return this.#pedra([[new T.TorusGeometry(1.5, 0.2, 6, 12, 2).scale(1, 1.25, 1).translate(-1.2, -0.1, 0), o], [new T.ConeGeometry(0.21, 0.7, 6).rotateZ(1.1).translate(-1.95, 1.62, 0), o], [new T.IcosahedronGeometry(0.62, 0).scale(1.2, 0.8, 1), r], [new T.IcosahedronGeometry(0.4, 0).translate(-0.6, 0.1, 0.5), r]], 0xffffff, 0x0c0906, 14);
   }
   /** Uma peça livre da espécie `k`. */
-  pega(k, dono) { const l = (this.g[k] ??= []); let q = l.find((x) => !x.dono); if (!q && l.length < (Reserva.MAX[k] ?? PECAS_CANTO[k][0])) { const m = this.#faz(k); m.frustumCulled = false; m.visible = false; this.c.s.add(m); this.feitas++; l.push((q = { m, dono: null, n: 0 })); } if (!q) { q = l.reduce((a, b) => (a.n < b.n ? a : b)); this.tirou?.(q.dono); } q.dono = dono; q.n = ++this.vez; q.m.visible = true; q.m.scale.setScalar(1); q.m.rotation.set(0, 0, 0); const u = q.m.material.uniforms; if (u) { u.k.value = 0; u.q.value = 0; } return q; }
+  pega(k, dono) { const l = (this.g[k] ??= []); let q = l.find((x) => !x.dono); if (!q && l.length < (Reserva.MAX[k] ?? PECAS[k][0])) { const m = this.#faz(k); m.frustumCulled = false; m.visible = false; this.c.s.add(m); this.feitas++; l.push((q = { m, dono: null, n: 0 })); } if (!q) { q = l.reduce((a, b) => (a.n < b.n ? a : b)); this.tirou?.(q.dono); } q.dono = dono; q.n = ++this.vez; q.m.visible = true; q.m.scale.setScalar(1); q.m.rotation.set(0, 0, 0); const u = q.m.material.uniforms; if (u) { u.k.value = 0; u.q.value = 0; } return q; }
   vez = 0;
   larga(q, dono) { if (q.dono !== dono) return; q.dono = null; q.m.visible = false; }
 }
@@ -92,7 +95,7 @@ export class Artes {
   tem(r) { return !!this.S?.prog[r.arte]?.[r.i]; }
   #apanha(r) { const S = this.S, G = (S.prog[r.arte] ??= {}); G[r.i] = 1; const n = Object.keys(G).length; r.m.visible = false; this.j.diz('fundoFonte', { p: r.p }); this.j.cena.efe.solta(r.p.x, r.p.y + 1, r.p.z, 26, ARTES[r.arte].luz, { f: 3, tam: 0.1, forma: 1, vida: 0.9, g: 2 }); if (n >= 3) this.aprende(r.arte); else this.j.vigilia.avisa(`${PECA[r.arte]}: ${n} de 3. ${ARTES[r.arte].nome} ainda dorme.`); }
   /** O que falta a cada arte, em palavras. */
-  requisito(k) { const A = ARTES[k]; if (A.canto) return `Escuta a Pedra Cantora de ${REGIOES[A.reg]}`; const l = this.#casaDe(k), G = Object.keys(this.S?.prog[k] ?? {}).length; return A.via === 'guarda' ? `Vence quem guarda ${l.nome}` : A.via === 'altar' ? `Purifica o altar de ${l.nome}` : A.via === 'reliquia' ? `Junta as relíquias de ${REGIOES[A.reg]}: ${G} de 3` : `Acende e limpa toda a ${REGIOES[A.reg]}: ${G} de ${CICLO.length * 2}`; }
+  requisito(k) { const A = ARTES[k]; if (A.canto) return `Escuta a Pedra Cantora de ${REGIOES[A.reg]}`; if (A.apice) return `Chega ao nível ${A.nivel}`; const l = this.#casaDe(k), G = Object.keys(this.S?.prog[k] ?? {}).length; return A.via === 'guarda' ? `Vence quem guarda ${l.nome}` : A.via === 'altar' ? `Purifica o altar de ${l.nome}` : A.via === 'reliquia' ? `Junta as relíquias de ${REGIOES[A.reg]}: ${G} de 3` : `Acende e limpa toda a ${REGIOES[A.reg]}: ${G} de ${CICLO.length * 2}`; }
   /** Em que pé está um lugar de fora, para o mapa. */
   estado(l) { if (!l.fora) return null; const k = l.poder ?? RELIQUIAS.find((r) => r.id === l.id)?.arte ?? ORDEM_ARTES.find((q) => ARTES[q].reg === l.bioma); if (!k) return null; return this.S?.sabe[k] ? ['ativa', `Ressonância ativa: ${ARTES[k].nome}.`] : ['falta', `${ARTES[k].nome} pendente. ${this.requisito(k)}.`]; }
   /** Lugares com altar, guardião ou relíquia por resolver. */
@@ -129,7 +132,8 @@ export class Artes {
   solta(h, k = this.j.dons.uso) {
     const A = ARTES[k], j = this.j; if (!A || !this.pronta(k)) return false; const efe = j.cena.efe, ra = j.cena.rastos, sol = j.cena.sol, B = j.bestas, D = j.duelo, p = h.p, dx = Math.sin(h.rumo), dz = Math.cos(h.rumo), res = this.ressoa(k), R = res ? 1.3 : 1, f = (1 + h.a.dano * 0.55 + (j.p.rpg.nivel - 1) * 0.08) * R; if (!j.livreDeCusto) this.cheia[k] = this.volta[k] = A.espera * (res ? 0.7 : 1) * (A.canto && this.pedras.nota ? 0.75 : 1); j.diz('dom', { p, k }); if (A.canto) this.pedras.aoCantar(p); this.#brilha(p, A.cor); if (res) efe.onda(p, 2.6, A.luz, 0.35);
     const eu = {}, pega = (n) => this.res.pega(n, eu), larga = (...l) => l.forEach((q) => this.res.larga(q, eu)), acende = (q, t, dur, sai = 2) => { q.m.material.uniforms.k.value = Math.min(1, t * 4, (dur - t) * sai); };
-    if (A.canto) canta(k, { h, j, efe, ra, sol, B, D, p, dx, dz, R, f, A, pega, larga, perto: (...a) => this.#perto(...a), frente: (...a) => this.#frente(...a), brilha: (...a) => this.#brilha(...a), trava: (...a) => this.#trava(...a), poe: (q) => this.#poe({ ...q, eu }) });
+    if (A.apice) apice(k, { h, j, efe, ra, sol, B, D, p, dx, dz, R, f, A, pega, larga, perto: (...a) => this.#perto(...a), frente: (...a) => this.#frente(...a), brilha: (...a) => this.#brilha(...a), trava: (...a) => this.#trava(...a), poe: (q) => this.#poe({ ...q, eu }) });
+    else if (A.canto) canta(k, { h, j, efe, ra, sol, B, D, p, dx, dz, R, f, A, pega, larga, perto: (...a) => this.#perto(...a), frente: (...a) => this.#frente(...a), brilha: (...a) => this.#brilha(...a), trava: (...a) => this.#trava(...a), poe: (q) => this.#poe({ ...q, eu }) });
     else if (k === 'singular') {
       const c = this.#frente(h, 7), dur = 3.4, r = 8 * Math.sqrt(R), n = pega('nucleo'), d = pega('disco'), y = c.y + 2.2; d.m.renderOrder = 6; n.m.position.set(c.x, y, c.z); d.m.position.set(c.x, y, c.z); d.m.rotation.set(0.28, 0, 0.16); ra.poe(c, r * 0.6, 'runa', dur, VAZIO); let bate = 0;
       this.#poe({ k, dur, passo: (dt, t) => { const e = Math.min(1, t * 3) * (t > dur - 0.3 ? Math.max(0.05, (dur - t) / 0.3) : 1); n.m.scale.setScalar(1.05 * e + Math.sin(t * 21) * 0.02); d.m.scale.setScalar(3.6 * e); d.m.rotation.y += dt * 1.6; acende(n, t, dur, 9); acende(d, t, dur, 6); this.#brilha(c, A.cor, 1.1); bate -= dt;
@@ -186,9 +190,11 @@ export class Artes {
     for (let i = this.l.length - 1; i >= 0; i--) { const q = this.l[i]; q.t += dt; q.passo(dt, q.t); if (q.t >= q.dur || h.hp <= 0) { this.l.splice(i, 1); this.#fecha(q, h.hp <= 0); } }
     if (this.barras.length) { for (const b of B.vivas) for (const q of this.barras) { const X = b.p.x - q.x, Z = b.p.z - q.z, d = Math.hypot(X, Z), r = q.r + b.c.raio; if (d >= r || b.voa > q.h || Math.abs(b.p.y - q.y) > q.h) continue; const n = d > 0.01 ? 1 / d : 1; b.p.x += X * n * (r - d); b.p.z += Z * n * (r - d); if (q.bate && b.ato && !(b.bateuT > j.cena.t)) { b.bateuT = j.cena.t + 0.8; q.bate(); } }
       for (const t of B.tiros.l) if (!t.amigo) for (const q of this.barras) if (Math.hypot(t.x - q.x, t.z - q.z) < q.r + 0.25 && t.y < q.y + q.h && t.y > q.y - 1) { t.t = 99; j.diz('escudo', { p: t }); q.bate?.(); break; } }
-    this.#rito(dt); this.pedras.passo(dt); if ((this.vez = (this.vez ?? 0) - dt) > 0) return; this.vez = 0.4; const S = this.S, fora = !j.dentro && !j.marca.dentro; this.reg = fora ? regiao(h.p.x, h.p.z) : null;
+    this.#rito(dt); this.pedras.passo(dt); this.#desperta(dt); if ((this.vez = (this.vez ?? 0) - dt) > 0) return; this.vez = 0.4; const S = this.S, fora = !j.dentro && !j.marca.dentro; this.reg = fora ? regiao(h.p.x, h.p.z) : null;
     for (const r of this.pecas) { const l = LUGAR[r.id], ve = fora && !j.isTrainingArea && !S.sabe[r.arte] && !this.tem(r) && longe(l, h.p) < 150; if (ve && (!r.p || longe(l, h.p) < 60 && !r.certo)) { r.p = this.#sitioDe(r); r.certo = longe(l, h.p) < 60; } r.m.visible = ve; }
     if (fora && !this.rito) for (const l of LONGES) { const k = l.poder; if (!k || S.sabe[k] || S.avisado[l.id] || Math.hypot(l.x - h.p.x, l.z - h.p.z) > l.r * 0.95) continue; S.avisado[l.id] = 1; j.vigilia.avisa(`${ARTES[k].nome} dorme aqui. ${this.requisito(k)}.`); }
   }
+  /** As Artes Maiores acordam com o nível, uma de cada vez para o aviso se ler. */
+  #desperta(dt) { if ((this.sono = (this.sono ?? 4) - dt) > 0 || this.j.isTrainingArea || this.j.heroi.hp <= 0) return; this.sono = 1; const nv = this.j.p.rpg?.nivel ?? 1, k = ORDEM_APICES.find((q) => !this.S.sabe[q] && nv >= APICES[q].nivel); if (!k) return; const uso = this.j.p.dons.uso; this.aprende(k); if (uso) this.j.p.dons.uso = uso; this.sono = 7; }
   anima(dt) { this.pedras.anima(dt); this.luzT = Math.max(0, this.luzT - dt * 1.9); const t = this.j.cena.t; for (const r of this.pecas) if (r.m.visible) { r.m.position.set(r.p.x, r.p.y + 1.15 + Math.sin(t * 1.6 + r.i) * 0.12, r.p.z); r.m.rotation.y = t * 0.9 + r.i; if (Math.random() < dt * 5) this.j.cena.efe.solta(r.p.x + sorte(-0.4, 0.4), r.p.y + 0.6, r.p.z + sorte(-0.4, 0.4), 1, ARTES[r.arte].luz, { f: 0.1, tam: 0.07, vida: 1.2, sobe: 1.2, g: -0.2 }); } }
 }
