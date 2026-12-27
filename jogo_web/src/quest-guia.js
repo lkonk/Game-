@@ -20,6 +20,9 @@ const PASSOS = [
   { k: 'mapa', d: 'Abre o mapa. Toca no chão para deixares uma marca.', t: 'Abre o mapa com M. Clica no chão para deixares uma marca.', meta: 1, b: ['#bm'] },
 ];
 
+/** As mesmas lições para quem joga com comando; `g` dá o símbolo do botão. */
+const CMD = { anda: () => 'Anda com o analógico esquerdo.', olha: () => 'Mexe o analógico direito para olhares à volta.', salta: (g) => `Corre com ${g('correr')} e salta duas vezes com ${g('saltar')}.`, bate: (g) => `Bate três vezes no estafermo com ${g('golpe')}.`, forte: (g) => `Mantém ${g('golpe')} e larga: bate muito mais.`, defende: (g) => `Mantém ${g('defender')} para defender. No último instante, apara o golpe.`, esquiva: (g) => `Carrega em ${g('esquivar')} enquanto andas para te esquivares.`, mochila: (g) => `Abre a mochila com ${g('mochila')} e vê o que trazes vestido.`, cavalo: (g) => `Chama o cavalo com ${g('cavalo')} e monta com ${g('usar')}.`, mapa: (g) => `Abre o mapa com ${g('mapa')}.` };
+
 export class Guia {
   constructor(jogo) {
     this.j = jogo; this.liga = true; this.giro = 0; this.vg = 0; this.bate = 0; const C = jogo.cena, { x, z } = ESTAFERMO, y = (this.y = C.sol.alt(x, z)), r = semente(41), pe = new Obra(r); pe.em(x, y, z); pe.tubo(0.09, 0.12, 1.5, 0, 0.75, 0, 0x5c442c, 4, 8); for (const a of [0, 1]) pe.bloco(1.3, 0.12, 0.14, 0, 0.06, 0, 0x4d3826, 4, 0, a * 1.57); pe.fim(C); C.sol.por(x - 0.24, x + 0.24, y, y + 2, z - 0.24, z + 0.24, { cam: false });
@@ -47,6 +50,6 @@ export class Guia {
   }
   rumo() { const p = this.passoAtual; return p?.la ? { t: 'O estafermo do terreiro', ...ESTAFERMO } : null; }
   /** O que o ecrã mostra: texto, avanço e botões a acender. */
-  mostra(toque) { const p = this.passoAtual; return p && { t: toque ? p.d : p.t, i: this.G.i + 1, n: PASSOS.length, v: this.G.v / p.meta, b: toque ? p.b ?? [] : [] }; }
+  mostra(toque, cmd) { const p = this.passoAtual; return p && { t: toque ? p.d : cmd ? CMD[p.k]((a) => cmd.glifo(a)) : p.t, i: this.G.i + 1, n: PASSOS.length, v: this.G.v / p.meta, b: toque ? p.b ?? [] : [] }; }
   anima(dt) { this.m.rotation.y = this.giro; this.m.rotation.z = Math.sin(this.giro * 2) * Math.min(0.12, Math.abs(this.vg) * 0.012); }
 }

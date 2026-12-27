@@ -338,6 +338,21 @@ Pedido: cavalo com a física e o movimento de Shadow of the Colossus misturados 
 
 Verificado, sem erros na consola: os oito cantos contra bestas; as oito pedras ao alcance, com cena, mapa, roda e códice; travessia de 4,8 km a cavalo; um minuto a cavalo com barreiras sem ninguém preso; uma noite; duas cidades; partidas da versão anterior abertas no mundo, na cripta e na escola; ecrãs 772×257, 844×390 e 390×844. Peso na qualidade baixa: 155 a 230 mil triângulos (antes 153 a 284 mil).
 
+## Plano Mestre (26/12, 22:08)
+Só o que faltava; mapa, teleporte, cidades, heróis, poderes e saves ficaram como estavam.
+- **Relevo** (`terrainHeight.js`): fBm, cristas, esporões e terraços, função pura. Máscaras: estradas, água, cidades, lugares, recantos e Pedras Cantoras. Achados e bocas de masmorra têm as posições antigas gravadas em `core-recantos-fixos.js`: não os recalcular.
+- **Pedra** (`world-geologia.js`): falésia, esporão, laje, pedregulho e arco. Peças fechadas (`fuste`), nunca folhas soltas. Pivô: base ao centro, ao nível do chão, +y para cima, +z para fora, 1 = 1 m; é o contrato para trocar por .glb.
+- **Encosta a pique na diagonal** (`Solidos.limita`): o corpo e o cavalo deslizam pela curva de nível em vez de colar.
+- **Chão**: lama, erva, cascalho, pedra em camadas, cinza e neve por inclinação, altitude e região, com sombra de contacto.
+- **Luz**: névoa por altura e distância, menos clarão, curva de contraste, contraluz por região (`RIM`).
+- **Impacto** (`core-impacto.js`): na paragem o mundo anda a 4 %, câmara e HUD no tempo real. Tremor por ruído contínuo. Comandos guardados 0,36 s durante um gesto. Mira: Livre (de origem), Segue o alvo, Só marca. O corpo estica ao saltar e achata ao pousar.
+- **Aprumo do herói**: barra nova; enquanto há, as pancadas empurram menos; ao acabar, verga 0,42 s e volta cheio.
+- **HUD**: barras finas, anel de recarga à volta do nível, minimapa (`player-minimapa.js`, 10 vezes por segundo, meia folha em memória), chamada da caravana compacta (só os dois círculos e o texto recebem toque), conversa em página escura.
+- **Comando** (`core-comando.js`): Automático, Switch / GameSir, Xbox, PlayStation; zona morta redonda, trocar A com B, vibração, menus pela cruz, símbolos no HUD, guia e mapa.
+- **Gestos**: sem zoom, lupa, menu de premir nem seleção; só as caixas de texto os guardam.
+
+QA (Chromium sem placa gráfica): 60 s simulados a pé e a cavalo sem ficar preso; 4,8 km a cavalo sem cair do mundo; uma noite inteira; cidade em ensaio; partida antiga abre; ensaio não toca na partida; 844×390, 772×257 e 390×844 sem botões tapados; comando simulado; 0 erros na consola. Triângulos: até 257 mil na baixa. Por medir em aparelho verdadeiro: imagens por segundo, memória e um GameSir de verdade.
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.

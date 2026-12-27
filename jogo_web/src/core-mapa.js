@@ -1,5 +1,7 @@
 // core-mapa.js — a terra toda em números: relevo, estradas, lugares, ruas e bosque. A simulação e o desenho leem os mesmos valores.
 import { prende } from './core.js';
+import { terrainHeight, guardaChao } from './terrainHeight.js';
+import { BOCAS_FIXAS } from './core-recantos-fixos.js';
 
 /** Quadrado de 2048 m. +z é o norte; no ecrã do mapa o leste fica em -x. `celas` é a grelha de 32 m do que já se explorou. */
 export const MAPA = { x0: -1024, z0: -150, lado: 2048, passo: 4, n: 513, celas: 64, borda: 992, norte: 1864 };
@@ -163,11 +165,16 @@ export const ESTRADAS = TRILHOS.map((p, nr) => {
     // Vala: só longe dos lugares e com o chão bem acima da água.
     let f = VALA[nr] ?? 0; if (f) { f *= suave(0, 9, i - 2) * suave(0, 9, q.length - 3 - i) * suave(0.34, 0.5, ruido(i / 13 + nr, 6.3)) * suave(3, 6, s); for (const l of LUGARES) f *= suave(l.r + 4, l.r + 26, Math.hypot(x - l.x, z - l.z)); } return [x, z, s - f, f]; });
 });
+/** Chão das Pedras Cantoras: cada uma abre a sua clareira. */
+export const PEDRAS_CANTORAS = { vendaval: [21, 231], coro: [35, 62], corvos: [162, 270], lancas: [-231, 321], mare: [448, 69], sino: [-27, 389], cometa: [-96, 446], aurora: [-28, 566] };
+for (const k in PEDRAS_CANTORAS) guardaChao(...PEDRAS_CANTORAS[k], 9);
+/** Folga dos lugares e das cidades: 0 dentro deles, 1 em campo aberto. A geologia não lhes toca. */
+const folgaDe = (x, z) => { if (z < 84 && Math.abs(x) < 170) return 0; let m = z < 130 && Math.abs(x) < 200 ? suave(84, 130, z) : 1; for (const s of SITIOS) { const d = Math.max(Math.abs(x - s.x) - 142, s.z - 120 - z, z - s.z - 185); if (d < 24) m *= suave(0, 24, d); } for (const l of LUGARES) { const k = l.r * (l.sobe > 14 ? 2.5 : l.sobe > 5 ? 2.1 : 1.8), d = Math.hypot(x - l.x, z - l.z); if (d < k + 16) m *= suave(l.r * 1.1, k + 16, d); } return m; };
 const { x0: X0, z0: ZZ, passo: PS, n: NN } = MAPA, PONTOS = ESTRADAS.flat();
 export const ALT = new Float32Array(NN * NN), VIA = new Float32Array(NN * NN).fill(99), FUNDA = new Float32Array(NN * NN);
 { // Cada ponto de estrada só mexe nos nós à sua volta: a 50 m já não interessa quem está mais perto.
   const Y = new Float32Array(NN * NN), R = 12; for (const [px, pz, py, pf] of PONTOS) { const ci = Math.round((px - X0) / PS), ck = Math.round((pz - ZZ) / PS); for (let k = Math.max(0, ck - R); k <= Math.min(NN - 1, ck + R); k++) for (let i = Math.max(0, ci - R); i <= Math.min(NN - 1, ci + R); i++) { const d = Math.hypot(X0 + i * PS - px, ZZ + k * PS - pz), o = k * NN + i; if (d < VIA[o]) { VIA[o] = d; Y[o] = py; FUNDA[o] = pf; } } }
-  for (let k = 0; k < NN; k++) for (let i = 0; i < NN; i++) { const x = X0 + i * PS, z = ZZ + k * PS, o = k * NN + i; let h = comLugares(x, z); const f = FUNDA[o], m = VIA[o] < 24 ? Math.max(muralha(x, z), suave(0, 40, orla(x, z))) : 0, larga = 11 + m * 12; if ((z > 72 || Math.abs(x) > 400) && VIA[o] < larga) { h = mist(f > 0.3 ? h + 0.9 * f / 3 * (1 - suave(7, 15, VIA[o])) : h, Y[o], 1 - (f > 0.3 ? suave(3.2, 7.6 + m * 9, VIA[o]) : suave(3 + m * 2, larga, VIA[o]))); } if (VIA[o] > 9) FUNDA[o] = 0; ALT[o] = h; }
+  for (let k = 0; k < NN; k++) for (let i = 0; i < NN; i++) { const x = X0 + i * PS, z = ZZ + k * PS, o = k * NN + i; let h = terrainHeight(x, z, comLugares(x, z), VIA[o], folgaDe(x, z)); const f = FUNDA[o], m = VIA[o] < 24 ? Math.max(muralha(x, z), suave(0, 40, orla(x, z))) : 0, larga = 11 + m * 12; if ((z > 72 || Math.abs(x) > 400) && VIA[o] < larga) { h = mist(f > 0.3 ? h + 0.9 * f / 3 * (1 - suave(7, 15, VIA[o])) : h, Y[o], 1 - (f > 0.3 ? suave(3.2, 7.6 + m * 9, VIA[o]) : suave(3 + m * 2, larga, VIA[o]))); } if (VIA[o] > 9) FUNDA[o] = 0; ALT[o] = h; }
 }
 const le = (A, x, z) => { const u = prende((x - X0) / PS, 0, NN - 1.001), v = prende((z - ZZ) / PS, 0, NN - 1.001), i = u | 0, k = v | 0, f = u - i, g = v - k, o = k * NN + i, a = A[o], b = A[o + 1], c = A[o + NN], d = A[o + NN + 1]; return f + g <= 1 ? a + f * (b - a) + g * (c - a) : d + (1 - f) * (c - d) + (1 - g) * (b - d); };
 /** Altura do terreno, exatamente sobre os triângulos que se veem. */
@@ -194,8 +201,6 @@ export function regiao(x, z) {
   if (d('lancas') < 72 || d('valas') < 46) return 'lancas'; if (d('abadia') < 66) return 'cinza'; if (d('torre') < 60 || d('dentes') < 52) return 'serra'; return 'ermo';
 }
 const MATA = { roxo: (x, z) => 0.05 + 0.3 * suave(0.58, 0.76, ruido(x / 50, z / 50)), papoila: (x, z) => 0.012 + 0.34 * suave(0.7, 0.8, ruido(x / 46 + 3, z / 46)), azul: (x, z) => 0.26 + 0.5 * suave(0.35, 0.65, ruido(x / 40, z / 40)), lua: (x, z) => 0.02 + 0.3 * suave(0.66, 0.78, ruido(x / 44, z / 44 + 6)), outono: (x, z) => 0.2 + 0.4 * suave(0.4, 0.66, ruido(x / 48 + 8, z / 48)) };
-/** Chão das Pedras Cantoras: cada uma abre a sua clareira. */
-export const PEDRAS_CANTORAS = { vendaval: [21, 231], coro: [35, 62], corvos: [162, 270], lancas: [-231, 321], mare: [448, 69], sino: [-27, 389], cometa: [-96, 446], aurora: [-28, 566] };
 /** Densidade de árvores, 0 a 1. */
 export function bosque(x, z) {
   if (!noMiolo(x, z)) return x > CAVE.x ? 0 : FORA.bosque(x, z); if (alt(x, z) < 0.35 || aEstrada(x, z) < 5.5 || naCidade(x, z) || sitio(x, z, 2)) return 0; for (const k in PEDRAS_CANTORAS) if (Math.hypot(x - PEDRAS_CANTORAS[k][0], z - PEDRAS_CANTORAS[k][1]) < 10) return 0; for (const l of LUGARES) if (Math.hypot(x - l.x, z - l.z) < l.r * 1.05) return 0; for (const k in BOCAS) if (Math.abs(x - BOCAS[k].x) < 7 && Math.abs(z - BOCAS[k].z) < 7) return 0;
@@ -204,13 +209,7 @@ export function bosque(x, z) {
 }
 export const eBreu = breu;
 /** Bocas dos fundos secretos: um sítio liso e longe de tudo por terra, sempre o mesmo, com espaço à volta. */
-export const BOCAS = (() => {
-  const v = {}, r = semente(4711); for (let z = -40; z < 1780; z += 11) for (let x = -930; x < 930; x += 11) {
-    const px = x + r() * 6, pz = z + r() * 6, h = alt(px, pz), re = regiao(px, pz); if (re !== 'paul' && !FECHAVEIS.includes(re)) continue; if (re === 'paul' ? h < 0.3 || Math.abs(px) < 16 || pz < 12 : h < 1) continue; const e = aEstrada(px, pz); if (re !== 'paul' && (e < 26 || e > 70)) continue; if (muralha(px, pz) > 0.02 || sitio(px, pz, 40)) continue;
-    let d = 0; for (const [a, b] of [[4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, -3]]) d = Math.max(d, Math.abs(alt(px + a, pz + b) - h)); if (d > (re === 'paul' ? 0.75 : 1.1)) continue; let l = 1e9; for (const q of LUGARES) l = Math.min(l, Math.hypot(q.x - px, q.z - pz) - q.r); if (l < (re === 'paul' ? 8 : 24)) continue;
-    const n = d * 2 + Math.abs(e - 40) * 0.03 + r() * 1.6; if (!v[re] || n < v[re].n) v[re] = { x: px, z: pz, y: h, n, ry: r() * 6.28 };
-  } return v;
-})();
+export const BOCAS = BOCAS_FIXAS;
 
 /** Ruas da Portagem: nós e ligações por onde a gente anda. */
 export const RUAS = (() => {

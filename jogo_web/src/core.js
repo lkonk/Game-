@@ -1,4 +1,5 @@
 // core.js — regras base sem gráficos: números do jogo, colisão por caixas, entrada e utilidades.
+import { BOTAO, Comando } from './core-comando.js';
 
 /** Metros e segundos. Afinar aqui; os outros módulos não têm números de equilíbrio. */
 export const N = {
@@ -112,7 +113,11 @@ export class Solidos {
   /** Trava quem tenta subir encostas a pique, entrar no mar fundo ou sair do mapa. Devolve verdadeiro se travou. */
   limita(p, ax, az, fundo = -1.75) {
     const mau = (x, z) => { const h = this.alt(x, z), d = Math.hypot(x - ax, z - az); return (x < 7400 && (Math.abs(x) > 3034 || z > 5444)) || this.veda?.(x, z, ax, az) || (h < fundo && h < this.alt(ax, az)) || (d > 1e-4 && p.y - h < 1.5 && (h - this.alt(ax, az)) / d > 1.15); };
-    if (!mau(p.x, p.z)) return false; if (!mau(p.x, az)) p.z = az; else if (!mau(ax, p.z)) p.x = ax; else { p.x = ax; p.z = az; } return true;
+    if (!mau(p.x, p.z)) return false; if (!mau(p.x, az)) p.z = az; else if (!mau(ax, p.z)) p.x = ax; else {
+      // Canto a pique na diagonal: desliza pela curva de nível em vez de colar.
+      const e = 0.4, gx = this.alt(ax + e, az) - this.alt(ax - e, az), gz = this.alt(ax, az + e) - this.alt(ax, az - e), g = Math.hypot(gx, gz) || 1, tx = -gz / g, tz = gx / g, dx = p.x - ax, dz = p.z - az, m = dx * tx + dz * tz, k = Math.sign(m || 1) * Math.max(Math.abs(m), Math.hypot(dx, dz) * 0.35); p.x = ax; p.z = az;
+      for (const [q, f] of [[k, 0], [k, 0.45], [-k, 0], [-k, 0.45]]) { const x = ax + tx * q - (gx / g) * Math.abs(q) * f, z = az + tz * q - (gz / g) * Math.abs(q) * f; if (!mau(x, z)) { p.x = x; p.z = z; break; } }
+    } return true;
   }
   chao(p) { let h = this.alt(p.x, p.z); for (const c of this.perto(p.x, p.x, p.z, p.z)) if (c.on && c.y1 > h && c.y1 <= p.y + 0.7 && p.x >= c.x0 && p.x <= c.x1 && p.z >= c.z0 && p.z <= c.z1) h = c.y1; return h; }
   /** Fração desimpedida do segmento a→b (câmara). */
@@ -133,7 +138,6 @@ export class Solidos {
 }
 
 const TECLA = { KeyJ: 'golpe', KeyV: 'defender', KeyL: 'defender', KeyT: 'alvo', ControlLeft: 'defender', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyZ: 'feitico', KeyN: 'trocar', KeyU: 'dom', KeyY: 'dom', KeyR: 'curar', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
-const BOTAO = { 0: 'usar', 1: 'esquivar', 2: 'golpe', 3: 'saltar', 4: 'defender', 5: 'habil', 6: 'empurrar', 8: 'mapa', 9: 'pausa', 10: 'cavalo', 11: 'alvo', 12: 'curar', 13: 'mochila', 14: 'cruzE', 15: 'cruzD' };
 /** Pedidos que também contam enquanto se mantém o botão carregado. */
 const MANTEM = new Set(['golpe', 'defender', 'trocar', 'cruzD']);
 /** Quanto se tem de puxar o manípulo do ecrã para correr sem carregar no botão. */
@@ -142,12 +146,12 @@ const PUXA = 82;
 /** Teclado, rato, toque e comando reduzidos a: andar (x,z), correr, olhar (ox,oy) e pedidos de ação. */
 export class Entrada {
   constructor(tela) {
-    this.tela = tela; this.t = new Set(); this.pedidos = new Set(); this.segura = new Set(); this.sens = 1; this.antes = {}; this.x = this.z = this.ox = this.oy = 0; this.pau = null; this.dedo = null; this.corre = this.trancaCorre = false;
+    this.tela = tela; this.t = new Set(); this.pedidos = new Set(); this.segura = new Set(); this.sens = 1; this.antes = {}; this.x = this.z = this.ox = this.oy = 0; this.pau = null; this.dedo = null; this.corre = this.trancaCorre = false; this.comando = new Comando();
     this.toque = matchMedia('(pointer:coarse)').matches; this.aoSoltar = () => {};
-    addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat && TECLA[e.code]) this.carrega(TECLA[e.code]); this.t.add(e.code); });
+    addEventListener('keydown', (e) => { this.comando.ativa(false); if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat && TECLA[e.code]) this.carrega(TECLA[e.code]); this.t.add(e.code); });
     addEventListener('keyup', (e) => { this.t.delete(e.code); if (TECLA[e.code]) this.segura.delete(TECLA[e.code]); });
     addEventListener('blur', () => { this.t.clear(); this.segura.clear(); this.trancaCorre = false; this.pau = this.dedo = null; });
-    addEventListener('pointerdown', (e) => { this.toque = e.pointerType === 'touch'; }, true);
+    addEventListener('pointerdown', (e) => { this.toque = e.pointerType === 'touch'; this.comando.ativa(false); }, true);
     tela.addEventListener('contextmenu', (e) => e.preventDefault());
     tela.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') { this.carrega(e.button === 2 ? 'defender' : e.button === 1 ? 'alvo' : 'golpe'); if (!this.preso) { this.dedo = { id: e.pointerId, x: e.clientX, y: e.clientY }; this.prender(); } return; }
@@ -169,11 +173,9 @@ export class Entrada {
     const k = (...c) => (c.some((v) => this.t.has(v)) ? 1 : 0); let x = k('KeyD') - k('KeyA'), z = k('KeyW') - k('KeyS');
     this.ox += (k('ArrowRight') - k('ArrowLeft')) * dt * 2.2; this.oy += (k('ArrowDown') - k('ArrowUp')) * dt * 1.4;
     if (this.pau) { x += this.pau.dx; z -= this.pau.dy; } let corre = !!k('ShiftLeft', 'ShiftRight') || !!this.pau?.longe;
-    const g = [...(navigator.getGamepads?.() ?? [])].find((c) => c?.connected);
-    if (g) {
-      corre ||= !!g.buttons[7]?.pressed;
-      const e = (i) => (Math.abs(g.axes[i] ?? 0) > 0.18 ? g.axes[i] : 0); x += e(0); z -= e(1); this.ox += e(2) * dt * 2.8 * this.sens; this.oy += e(3) * dt * 1.8 * this.sens;
-      for (const [i, a] of Object.entries(BOTAO)) { const on = !!g.buttons[i]?.pressed; if (on && !this.antes[i]) { this.carrega(a === 'habil' && this.segura.has('defender') ? 'dom' : a); if (a === 'usar') this.pedidos.add('ok'); } else if (!on && this.antes[i]) this.segura.delete(a); this.antes[i] = on; }
+    const g = this.comando.le(); if (g) {
+      corre ||= g.b[7]; x += g.lx; z -= g.ly; this.ox += g.rx * dt * 2.8 * this.sens; this.oy += g.ry * dt * 1.8 * this.sens;
+      for (const i in BOTAO) { const a = BOTAO[i]; if (a === 'correr') continue; if (g.novo(i)) { this.carrega(a === 'habil' && this.segura.has('defender') ? 'dom' : a); if (a === 'usar') this.pedidos.add('ok'); } else if (g.largou(i)) this.segura.delete(a); }
     }
     const m = Math.max(1, Math.hypot(x, z)); this.x = x / m; this.z = z / m; if (Math.hypot(x, z) < 0.2) this.parou = (this.parou ?? 0) + dt; else this.parou = 0; if (this.parou > 0.6) this.trancaCorre = false; this.corre = corre || this.trancaCorre;
   }

@@ -44,7 +44,7 @@ export const CONTRALUZ = { value: new T.Color(0, 0, 0) };
 export const AR = { arS: { value: new T.Vector3(0, 0.3, 1) }, arL: { value: new T.Color(0, 0, 0) }, arN: { value: new T.Vector4(0, 0.16, 0, 0) }, molha: { value: 0 }, chove: { value: 0 }, ini: { value: 0 }, nuv: { value: new T.Vector3(0, 0, 0) }, sopra: { value: 0 }, ceuC: { value: new T.Color(0.3, 0.3, 0.3) } };
 export const AR_GLSL = `uniform vec3 arS,arL,nuv,ceuC;uniform vec4 arN;uniform float molha,ini,chove;
 vec4 arNevoa(vec3 v,float dens,vec3 cor){float D=length(v),L=max(0.,D-ini);vec3 w=normalize((vec4(v,0.)*viewMatrix).xyz);float f=dens*L,dy=w.y*D*arN.y,q=arN.z*exp(-clamp(cameraPosition.y-arN.x,-3.,60.)*arN.y)*(abs(dy)>.002?(1.-exp(-dy))/dy:1.)*L;
-f=(1.-exp(-f*f-clamp(q,0.,9.)))*(ini>1.?.8:1.);float s=max(dot(w,arS),0.);return vec4(cor+arL*(pow(s,5.)*.5+pow(s,40.)*.7)*arN.w,f);}`;
+if(ini>1.){float hy=cameraPosition.y+w.y*D;f*=mix(.42,1.,exp(-max(0.,hy-arN.x-9.)*.013));cor=mix(vec3(dot(cor,vec3(.3,.6,.1))),cor,1.22)*mix(.97,.84,smoothstep(120.,900.,D));}f=(1.-exp(-f*f-clamp(q,0.,9.)))*(ini>1.?.74:1.);float s=max(dot(w,arS),0.);return vec4(cor+arL*(pow(s,6.)*.34+pow(s,40.)*.6)*arN.w,f);}`;
 /** Liga um material ao ar: troca a névoa simples do three por uma que se deita no chão e se acende contra o sol. */
 /** Relevo fino: inclina a normal pela altura `h` do próprio padrão. É o que dá aresta à pedra e à casca sem mais triângulos. */
 const RELEVO = `float qd(float x){return x*x;}

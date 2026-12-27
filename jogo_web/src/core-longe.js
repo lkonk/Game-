@@ -1,6 +1,7 @@
 // core-longe.js — as terras de fora do miolo: treze biomas, estradas, lugares LOC_041+ e a janela de alturas que anda com quem joga. Só números; o desenho está em world-terra.js e world-longe.js.
 import { prende } from './core.js';
 import { MAPA, MUNDO, FORA, LUGARES, LUGAR, SAIDAS, ALT, VIA, ESTRADAS, noMiolo, bruto, orla, suave, ruido } from './core-mapa.js';
+import { terrainHeight } from './terrainHeight.js';
 
 const { x0: X0, z0: Z0, passo: PS, n: NN } = MAPA, mist = (a, b, t) => a + (b - a) * t, crista = (u, v) => 1 - Math.abs(2 * ruido(u, v) - 1);
 const degrau = (v, a = 0.62, b = 0.9) => { const q = Math.floor(v); return q + suave(a, b, v - q); };
@@ -116,10 +117,12 @@ export const VIAS = []; for (const p of RUMOS) VIAS.push(((p) => {
 for (const v of VIAS) for (const p of v) for (const i of new Set([Math.floor((p[0] - 44 - X0) / 128), Math.floor((p[0] + 44 - X0) / 128)])) for (const k of new Set([Math.floor((p[1] - 44 - Z0) / 128), Math.floor((p[1] + 44 - Z0) / 128)])) mete(naVia, i, k, p);
 export const viasDe = (i, k) => naVia.get(casa(i, k)) ?? NADA, lugaresDe = (i, k) => noLugar.get(casa(i, k)) ?? NADA;
 
+/** Folga dos lugares: 0 dentro deles, 1 em campo aberto. */
+const livre = (x, z) => { let m = 1; for (const l of noLugar.get(casa(Math.floor((x - X0) / 128), Math.floor((z - Z0) / 128))) ?? NADA) { const d = Math.hypot(x - l.x, z - l.z); const f = folga(l); if (d < f) m *= suave(l.r * 1.02, f, d); } return m; };
 /** Um nó da grelha de 4 m: altura, distância à estrada e bioma. */
 const No = { h: 0, v: 99, b: 0 };
 function no(i, k) {
-  const x = X0 + i * PS, z = Z0 + k * PS; let h = comLugares(x, z), v = 99, y = 0; for (const p of naVia.get(casa(i >> 5, k >> 5)) ?? NADA) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < v) { v = d; y = p[2]; } } const m = suave(3, 14, Math.abs(h - y)), larga = 12 + m * 13; if (v < larga) h = mist(h, y, 1 - suave(3.6 + m, larga, v)); No.h = h; No.v = v; No.b = bioma(x, z).a; return No;
+  const x = X0 + i * PS, z = Z0 + k * PS; let h = comLugares(x, z), v = 99, y = 0; for (const p of naVia.get(casa(i >> 5, k >> 5)) ?? NADA) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < v) { v = d; y = p[2]; } } h = terrainHeight(x, z, h, v, livre(x, z)); const m = suave(3, 14, Math.abs(h - y)), larga = 12 + m * 13; if (v < larga) h = mist(h, y, 1 - suave(3.6 + m, larga, v)); No.h = h; No.v = v; No.b = bioma(x, z).a; return No;
 }
 
 /** Janela de 2048 m que anda com quem joga. As arrumações dão a volta (nó módulo 512), por isso andar 128 m só refaz uma fila de setores. */
