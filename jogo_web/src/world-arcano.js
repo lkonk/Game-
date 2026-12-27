@@ -104,7 +104,7 @@ export class Arcano {
   cristal(p, h, inc = [0, 0], dur = 1.4, at = 0) { if (this.cr.length >= NC) this.cr.shift(); this.cr.push({ x: p.x, y: p.y, z: p.z, h, e: h * sorte(0.75, 1.15), ix: inc[0], iz: inc[1], g: sorte(0, 6.28), t: -at, d: dur, saiu: false }); }
 
   /** O ar treme à volta de um ponto: a lente lê esta lista e dobra a imagem. */
-  abana(p, r = 3, k = 1, dur = 0.4) { let e = this.treme[0]; for (const q of this.treme) if (q.t < e.t) e = q; e.t = e.d = dur; e.x = p.x; e.y = p.y; e.z = p.z; e.r = r; e.k = k; }
+  abana(p, r = 3, k = 1, dur = 0.4) { this.cena.campo?.empurra(p, r * 1.15, k * 1.05); let e = this.treme[0]; for (const q of this.treme) if (q.t < e.t) e = q; e.t = e.d = dur; e.x = p.x; e.y = p.y; e.z = p.z; e.r = r; e.k = k; }
 
   // ---------- Frases feitas: vários desenhos num só gesto ----------
   /** Ferro em carne: clarão, talho a atravessar o corpo e o jorro do lado de lá. */

@@ -10,6 +10,7 @@ import { hera, lanterna } from './world-casas.js';
 import { Rastos } from './world-rastos.js';
 import { Efeitos } from './world-efeitos.js';
 import { Clima } from './world-clima.js';
+import { Campo } from './world-campo.js';
 import { Vento } from './world-vento.js';
 import { ergue } from './world-lugares.js';
 import { ergueTerras } from './world-terras.js';
@@ -90,7 +91,7 @@ export class Cena {
     this.u = { t: { value: 0 }, fogos: { value: FOGOS.map((f) => new T.Vector4(f.x, f.z, 0, 0)) }, nev: { value: new T.Color() }, alto: { value: new T.Color() }, baixo: { value: new T.Color() }, dens: { value: 0.6 }, olho: { value: new T.Vector3() }, sol: { value: new T.Vector3(0, 0.2, 1) }, luzc: { value: new T.Color() }, astro: { value: 1 }, veu: { value: 0.01 }, ini: AR.ini, ruT: RUT, noite: { value: 0 }, nub: { value: 0 }, fla: { value: 0 }, lua: { value: 0 }, cum: { value: 0.5 }, olhos: { value: 0 }, buraco: { value: 0 }, buraD: { value: new T.Vector2(1, 0) }, altT: { value: null }, chu: AR.molha, antC: { value: null }, antZ: { value: null }, antVP: { value: new T.Matrix4() }, tel: { value: new T.Vector2(1, 1) }, ref: { value: 0 } }; this.uf = { esc: { value: 600 }, t: this.u.t }; this.fechado = false; this.brilho = 1;
     this.pal = { alto: new T.Color(), baixo: new T.Color(), luz: new T.Color(), nev: new T.Color(), forca: 1, amb: 1, chuva: 0, veu: 0.01, astro: 1, dir: new T.Vector3(0, 0.2, 1), foco: new T.Vector3(1, 2, 0) }; this.paleta('entardecer', true);
     this.s.fog = new T.FogExp2(0x888888, 0.02);
-    this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); ergueTerras(this); ergueRecantos(this); ergueLonge(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.rastos = new Rastos(this); this.clima = new Clima(this); this.brisa = new Vento(this); this.quem = { vx: 0, vz: 0, yaw: 0, rumo: 0, cav: 0 }; this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
+    this.#luzes(); this.#ceu(); this.#agua(); this.#portagem(); this.#patio(); this.#calcada(); this.#paul(); this.#terreiro(); this.terra = new Terra(this); this.cidade = new Cidade(this); ergue(this); ergueTerras(this); ergueRecantos(this); ergueLonge(this); this.#fogueiras(); this.#tochas(); this.#nevoeiro(); this.efe = new Efeitos(this); this.rastos = new Rastos(this); this.clima = new Clima(this); this.brisa = new Vento(this); this.campo = new Campo(this); this.quem = { vx: 0, vz: 0, yaw: 0, rumo: 0, cav: 0 }; this.u.altT.value = this.clima.uS.altT.value = this.terra.u.altT.value;
   }
   /** Bruma da escola em que se está. */
   brumaDaCasa(casa) { TINTA.escola[1] = NEV_CASA[casa] ?? NEV_CASA[0]; }
@@ -268,7 +269,7 @@ export class Cena {
   }
   /** -1 mínima, 0 baixa, 1 média, 2 alta: camadas de névoa, erva, distância das árvores e sombras. */
   qualidade(n) {
-    this.camadas.forEach((m, i) => { m.visible = i < [1, 2, 3, 5][n + 1]; }); this.terra.qualidade(n); this.cidade.qualidade(n); this.clima.qualidade(n); this.brisa.qualidade(n); if (this.efe) this.efe.densa = [0.45, 0.75, 1, 1][n + 1]; this.sombraCada = [5, 3, 2, 1][n + 1]; const m = [512, 768, 1024, 2048][n + 1]; if (this.luz.shadow.mapSize.x !== m) { this.luz.shadow.mapSize.set(m, m); this.luz.shadow.map?.dispose(); this.luz.shadow.map = null; }
+    this.camadas.forEach((m, i) => { m.visible = i < [1, 2, 3, 5][n + 1]; }); this.terra.qualidade(n); this.cidade.qualidade(n); this.clima.qualidade(n); this.brisa.qualidade(n); this.campo.qual = n; if (this.efe) this.efe.densa = [0.45, 0.75, 1, 1][n + 1]; this.sombraCada = [5, 3, 2, 1][n + 1]; const m = [512, 768, 1024, 2048][n + 1]; if (this.luz.shadow.mapSize.x !== m) { this.luz.shadow.mapSize.set(m, m); this.luz.shadow.map?.dispose(); this.luz.shadow.map = null; }
   }
   /** Névoa só ao longe: até `ini` metros o ar é limpo; daí em diante fecha devagar e só tapa onde o mundo deixa de ser desenhado. */
   #ar(cave, dia, veu, dentro) { const e = Math.max(0, veu); if (cave) { this.s.fog.density = e; AR.ini.value = 0; } else { AR.ini.value += ((dia ? prende(150 - e * 7000, 85, 140) : 45) - AR.ini.value) * 0.05; this.s.fog.density = dia ? 0.0019 + Math.min(0.0022, e * 0.2) : 0.0026 + Math.min(0.0035, e * 0.22) + this.u.dens.value * 0.002 * dentro; } this.u.veu.value = this.s.fog.density; }
@@ -302,7 +303,7 @@ export class Cena {
     SINOS.value = p.ermo?.sinos.length ?? 0; this.agua.position.y += ((p.fase === 'noite' && ceuDe(p.noite) === 3 ? -0.24 : -0.75) - this.agua.position.y) * Math.min(1, dt * 0.2);
     this.grade.position.y = p.gradeAlt * (ALTO - 0.35) + (this.tremor > 0 ? Math.sin(t * 70) * 0.05 * this.tremor : 0); this.grade.rotation.x = p.gradeHp <= 0 ? 0.22 : 0; this.tremor = Math.max(0, this.tremor - dt * 4); this.roda.rotation.x = p.gradeAlt * 14;
     this.torroes.count = Math.min(60, p.turfa);
-    this.brisa.passo(dt, cam, foco, p, reg, this.quem); this.efe.passo(dt); this.rastos.passo(dt);
+    this.brisa.passo(dt, cam, foco, p, reg, this.quem); this.campo.passo(dt, foco); this.efe.passo(dt); this.rastos.passo(dt);
   }
   /** Em que se pisa aqui: é o que escolhe o som e o pó dos passos. */
   piso(p, alto = false) {

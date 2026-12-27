@@ -13,6 +13,7 @@ export const OPCOES = {
   inverte: { g: 'Câmara', t: 'Inverter vertical', liga: 1, v: false },
   mira: { g: 'Câmara', t: 'Câmara com a mira presa', lista: [['suave', 'Livre'], ['firme', 'Segue o alvo'], ['marca', 'Só marca']], v: 'suave', diz: (v) => ({ suave: 'Você manda na câmera; ela só acompanha quando o alvo sai da vista.', firme: 'O alvo fica sempre no centro.', marca: 'A câmera nunca vira sozinha.' })[v] },
   treme: { g: 'Câmara', t: 'Tremor nos golpes', faixa: 1, v: 100 },
+  cenas: { g: 'Câmara', t: 'Cenas dos poderes', lista: [['sempre', 'Completas'], ['curtas', 'Curtas'], ['nunca', 'Desligadas']], v: 'sempre', diz: (v) => ({ sempre: 'Cada Arte abre com uma cena de até três segundos. Toque na tela para saltar.', curtas: 'Só um instante antes e depois de soltar.', nunca: 'A Arte sai logo, sem mudar a câmera.' })[v] },
   comando: { g: 'Controle', t: 'Símbolos', lista: [['auto', 'Automático'], ['switch', 'Switch / GameSir'], ['xbox', 'Xbox'], ['ps', 'PlayStation']], v: 'auto', diz: (v) => ({ auto: 'Reconhece o controle pelo nome.', switch: 'Nintendo Switch e GameSir Nova Lite.', xbox: 'A, B, X, Y com LB e RB.', ps: 'Cruz, bola, quadrado e triângulo.' })[v] },
   troca: { g: 'Controle', t: 'Trocar A com B e X com Y', liga: 1, v: false },
   zona: { g: 'Controle', t: 'Zona morta dos analógicos', faixa: 1, v: 35 },

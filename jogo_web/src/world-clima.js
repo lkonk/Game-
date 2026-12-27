@@ -3,6 +3,7 @@ import * as T from 'three';
 import { N, ceuDe, prende, sorte } from './core.js';
 import { CAVE, MAPA } from './core-mapa.js';
 import { AR, RUIDO } from './world-oficina.js';
+import { ARRASTA, CAMPO } from './world-campo.js';
 
 const { x0: X0, z0: Z0, passo: PS, n: NN } = MAPA;
 /** O que anda no ar: queda e deriva (m/s), tamanho, duas cores, quantos têm a segunda, brilho a piscar e opacidade. */
@@ -26,17 +27,17 @@ export class Clima {
   }
   #noAr() {
     const n = 520, r = new Float32Array(n * 3), q = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) { r[i] = Math.random(); q[i] = Math.random(); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(r, 3)); g.setAttribute('q', new T.BufferAttribute(q, 3));
-    this.uA = { t: this.cena.u.t, cam: { value: new T.Vector3() }, vel: { value: new T.Vector3() } /* caminho já andado, não velocidade */, tam: { value: 0.05 }, ca: { value: new T.Color() }, cb: { value: new T.Color() }, k: { value: new T.Vector4(0.5, 1, 0, 0) }, esc: this.cena.uf.esc };
-    this.ar = new T.Points(g, new T.ShaderMaterial({ uniforms: this.uA, transparent: true, depthWrite: false, vertexShader: `attribute vec3 q;uniform vec3 cam,vel,ca,cb;uniform float t,tam,esc;uniform vec4 k;varying vec4 c;
-      void main(){vec3 B=vec3(26.,13.,26.);vec3 p=position*B+vel*(14.+floor(q.x*12.99))/20.+vec3(sin(t*.9+q.y*40.),sin(t*.7+q.z*40.)*.4,cos(t*.8+q.x*40.))*.45;p=mod(p-cam,B)-B*.5+cam;vec4 m=viewMatrix*vec4(p,1.);float b=step(q.x,k.x),pi=k.z>0.?.35+.65*pow(.5+.5*sin(t*k.z+q.y*50.),3.):1.;
+    this.uA = { t: this.cena.u.t, cam: { value: new T.Vector3() }, vel: { value: new T.Vector3() } /* caminho já andado, não velocidade */, tam: { value: 0.05 }, ca: { value: new T.Color() }, cb: { value: new T.Color() }, k: { value: new T.Vector4(0.5, 1, 0, 0) }, esc: this.cena.uf.esc, fcA: CAMPO.fcA, fcB: CAMPO.fcB };
+    this.ar = new T.Points(g, new T.ShaderMaterial({ uniforms: this.uA, transparent: true, depthWrite: false, vertexShader: `attribute vec3 q;uniform vec3 cam,vel,ca,cb;uniform float t,tam,esc;uniform vec4 k;varying vec4 c;${ARRASTA}
+      void main(){vec3 B=vec3(26.,13.,26.);vec3 p=position*B+vel*(14.+floor(q.x*12.99))/20.+vec3(sin(t*.9+q.y*40.),sin(t*.7+q.z*40.)*.4,cos(t*.8+q.x*40.))*.45;p=arrasta(mod(p-cam,B)-B*.5+cam,q.x,t);vec4 m=viewMatrix*vec4(p,1.);float b=step(q.x,k.x),pi=k.z>0.?.35+.65*pow(.5+.5*sin(t*k.z+q.y*50.),3.):1.;
       c=vec4(b>.5?cb*(k.y>2.?k.y*pi:k.y):ca*(k.y>2.&&k.x>.35?k.y*pi:1.),k.w*smoothstep(13.,8.5,length(p-cam))*smoothstep(.5,1.6,-m.z));gl_PointSize=max(1.4,tam*(.6+.8*q.z)*esc/max(.4,-m.z));gl_Position=projectionMatrix*m;}`,
       fragmentShader: 'varying vec4 c;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.3,d)*c.a;if(a<.02)discard;gl_FragColor=vec4(c.rgb,a);\n#include <colorspace_fragment>\n}' })); this.ar.frustumCulled = false; this.ar.renderOrder = 9; this.cena.s.add(this.ar);
   }
   /** Fios de chuva presos ao mundo: `des` é o caminho já caído, somado quadro a quadro, para o vento poder mudar sem os arrastar. */
   #chuva() {
     const n = 2600, r = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; r.set(a, i * 6); r.set(a, i * 6 + 3); e[i * 2 + 1] = 1; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(r, 3)); g.setAttribute('e', new T.BufferAttribute(e, 1)); this.nG = n;
-    this.uC = { des: { value: new T.Vector3() }, cam: this.uA.cam, vt: { value: new T.Vector3(1.4, -18, 0.6) }, o: { value: 0 }, cor: { value: new T.Color(0xaab8d0) } };
-    this.gotas = new T.LineSegments(g, new T.ShaderMaterial({ uniforms: this.uC, transparent: true, depthWrite: false, vertexShader: `attribute float e;uniform vec3 cam,vt,des;varying float a;void main(){vec3 B=vec3(${CAIXA.join('.,')}.);float k=(17.+floor(fract(position.x*17.)*7.))/20.;vec3 p=mod(position*B+des*k-cam,B)-B*.5+cam;a=smoothstep(13.,6.,length((p-cam).xz))*(.45+.55*fract(position.y*29.))*(1.-e);p+=vt*k*(.02+.026*fract(position.z*13.))*e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    this.uC = { des: { value: new T.Vector3() }, cam: this.uA.cam, vt: { value: new T.Vector3(1.4, -18, 0.6) }, o: { value: 0 }, cor: { value: new T.Color(0xaab8d0) }, t: this.cena.u.t, fcA: CAMPO.fcA, fcB: CAMPO.fcB };
+    this.gotas = new T.LineSegments(g, new T.ShaderMaterial({ uniforms: this.uC, transparent: true, depthWrite: false, vertexShader: `attribute float e;uniform vec3 cam,vt,des;uniform float t;varying float a;${ARRASTA}void main(){vec3 B=vec3(${CAIXA.join('.,')}.);float k=(17.+floor(fract(position.x*17.)*7.))/20.;vec3 p=mod(position*B+des*k-cam,B)-B*.5+cam;a=smoothstep(13.,6.,length((p-cam).xz))*(.45+.55*fract(position.y*29.))*(1.-e);p=arrasta(p,fract(position.z*13.),t);p+=vt*k*(.02+.026*fract(position.z*13.))*e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader: 'varying float a;uniform float o;uniform vec3 cor;void main(){gl_FragColor=vec4(cor,a*o);\n#include <colorspace_fragment>\n}' })); this.gotas.frustumCulled = false; this.gotas.renderOrder = 9; this.gotas.visible = false; this.cena.s.add(this.gotas);
   }
   /** Coroas de água onde as gotas batem: cada uma nasce e morre no mesmo ponto do mundo, ande o herói para onde andar. Os anéis só existem na água (poças e paul), dentro do material delas. */

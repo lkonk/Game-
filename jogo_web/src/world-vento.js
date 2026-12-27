@@ -3,6 +3,7 @@ import * as T from 'three';
 import { prende, sorte } from './core.js';
 import { CAVE, MAPA, alt, aEstrada } from './core-mapa.js';
 import { AR, RUIDO } from './world-oficina.js';
+import { ARRASTA, CAMPO } from './world-campo.js';
 
 const { x0: X0, z0: Z0, passo: PS } = MAPA, { sin, cos, max, min, hypot, atan2, exp, PI } = Math;
 /** Para onde sopra: o mesmo rumo a que a erva, as árvores e a chuva já se inclinam. */
@@ -35,12 +36,12 @@ export class Vento {
   #folhas() {
     const n = 340, g = new T.InstancedBufferGeometry(), q = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) q[i] = Math.random();
     const V = [[0, 0, -0.5], [-0.2, 0.06, -0.16], [-0.19, 0.07, 0.14], [0, 0, 0.52], [0.2, 0.06, -0.16], [0.17, 0.07, 0.16]], I = [0, 1, 2, 0, 2, 3, 0, 3, 5, 0, 5, 4]; g.setAttribute('position', new T.Float32BufferAttribute(I.flatMap((i) => V[i]), 3)); g.setAttribute('q', new T.InstancedBufferAttribute(q, 4));
-    this.uF = { altT: { value: null }, foco: { value: new T.Vector3() }, cam: { value: new T.Vector3() }, des: { value: new T.Vector2() }, gira: { value: 0 }, sopro: { value: 0 }, lev: { value: 1 }, tam: { value: 0.1 }, k: { value: 1 }, ca: { value: new T.Color() }, cb: { value: new T.Color() }, luz: this.uL, t: this.cena.u.t };
-    this.folhas = new T.Mesh(g, new T.ShaderMaterial({ uniforms: this.uF, side: T.DoubleSide, vertexShader: `attribute vec4 q;uniform vec3 foco,cam,ca,cb,luz;uniform vec2 des;uniform float gira,sopro,lev,tam,k,t;varying vec3 c;${ALTURA}
+    this.uF = { altT: { value: null }, foco: { value: new T.Vector3() }, cam: { value: new T.Vector3() }, des: { value: new T.Vector2() }, gira: { value: 0 }, sopro: { value: 0 }, lev: { value: 1 }, tam: { value: 0.1 }, k: { value: 1 }, ca: { value: new T.Color() }, cb: { value: new T.Color() }, luz: this.uL, t: this.cena.u.t, fcA: CAMPO.fcA, fcB: CAMPO.fcB };
+    this.folhas = new T.Mesh(g, new T.ShaderMaterial({ uniforms: this.uF, side: T.DoubleSide, vertexShader: `attribute vec4 q;uniform vec3 foco,cam,ca,cb,luz;uniform vec2 des;uniform float gira,sopro,lev,tam,k,t;varying vec3 c;${ARRASTA}${ALTURA}
       void main(){float L=26.,sp=(12.+floor(q.w*15.99))/20.;vec2 o=mod(q.xy*L+des*sp-foco.xz,L)-L*.5+foco.xz;o+=vec2(sin(t*.7+q.z*40.),cos(t*.6+q.x*40.))*.35*sopro;
       float h=altura(o),R=length(o-foco.xz)/(L*.5),alto=pow(q.z,1.4)*lev*(.2+5.*sopro)*step(.22,q.w+sopro),bal=abs(sin(gira*(1.+q.x)+q.y*30.))*.35*sopro;float y=alto*(.6+.4*sin(t*(.8+q.x)+q.y*20.))+bal+.035;float ar=smoothstep(.06,.4,y);
       float a=q.x*31.+gira*(1.2+q.y*2.)*(q.w>.5?1.:-1.),b=ar*(gira*(1.8+q.w*2.)+sin(t*2.+q.z*30.)*.8);vec3 p=position*tam*1.5*(.6+.8*q.y)*(1.-smoothstep(.82,1.,R))*k;float cb0=cos(b),sb=sin(b);p.yz=mat2(cb0,sb,-sb,cb0)*p.yz;float ca0=cos(a),sa=sin(a);p.xz=mat2(ca0,sa,-sa,ca0)*p.xz;
-      vec3 P=vec3(o.x,h+y,o.y)+p;if(h<-.72)P.y=max(P.y,-.7);P=mix(P,vec3(0.,-99.,0.),step(distance(cam,P),.9));vec3 N=normalize(vec3(sa*sb,cb0,ca0*sb)+1e-3);c=mix(ca,cb,fract(q.x*7.+q.w*3.))*luz*(.62+.5*abs(N.y))*(.7+.6*q.z);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
+      vec3 P=vec3(o.x,h+y,o.y)+p;if(h<-.72)P.y=max(P.y,-.7);P=arrasta(P,q.z,t);P=mix(P,vec3(0.,-99.,0.),step(distance(cam,P),.9));vec3 N=normalize(vec3(sa*sb,cb0,ca0*sb)+1e-3);c=mix(ca,cb,fract(q.x*7.+q.w*3.))*luz*(.62+.5*abs(N.y))*(.7+.6*q.z);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
       fragmentShader: 'varying vec3 c;void main(){gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' })); this.folhas.frustumCulled = false; this.cena.s.add(this.folhas); this.nF = n;
   }
   // ---------- Riscos de ar ----------

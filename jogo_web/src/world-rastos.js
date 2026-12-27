@@ -24,6 +24,7 @@ export class Rastos {
   }
   /** Marca o chão. `cor` pinta a brasa das fendas, o sangue ou a runa. */
   poe(p, r, tipo = 'fenda', dur = 14, cor = [2.2, 0.8, 0.2]) {
+    const K = this.cena.campo; K?.marca(p, r, tipo, dur); if (r > 1.4 && (tipo === 'fenda' || (tipo === 'queimado' && r > 2.4))) K?.estilhaca(p, r, Math.min(20, r * 3.2), Math.min(1.35, 0.7 + r * 0.09));
     const e = this.l[(this.i = (this.i + 1) % this.l.length)], P = e.m.geometry.attributes.position, sol = this.cena.sol, y0 = (p.y ?? 0) + 0.6, g = Math.random() * 6.28, s = Math.sin(g), c = Math.cos(g), q = { x: 0, y: y0, z: 0 };
     for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) { const u = (b / (N - 1)) * 2 - 1, w = (a / (N - 1)) * 2 - 1; q.x = p.x + (u * c - w * s) * r; q.z = p.z + (u * s + w * c) * r; let y = sol.chao(q); if (Math.abs(y - (p.y ?? 0)) > 0.9) y = p.y ?? 0; P.setXYZ(a * N + b, q.x, y + 0.035, q.z); }
     P.needsUpdate = true; e.t = e.d = dur; e.u.o.value.set(0, 1, TIPOS[tipo], Math.random()); e.u.cor.value.set(...cor); e.m.visible = true; return e;

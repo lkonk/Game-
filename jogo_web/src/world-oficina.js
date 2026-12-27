@@ -1,6 +1,7 @@
 // world-oficina.js — bancada: pintar, fundir e moldar geometrias, materiais com grão e o construtor de obras de pedra e madeira.
 import * as T from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CAMPO, DOBRA } from './world-campo.js';
 
 const cor = new T.Color();
 /** Pinta uma geometria com uma cor por vértice e devolve-a pronta a fundir. */
@@ -133,14 +134,20 @@ const FIG_LUZ = `outgoingLight+=fulgor*olhoG*2.6;vec3 Vv=normalize(vViewPosition
 export function materia({ figura = false, vento = 0, folhas = false, ...o } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, ...o }); if (figura) { m.userData.est = { value: new T.Vector4(0, 0, 0, 0) }; m.userData.cara = { olho: { value: new T.Vector4(1, 0, 1, 0) }, labio: { value: new T.Vector4(0.3, 0.1, 0.08, 1) }, iris: { value: new T.Color(0x3a2616) }, pelo: { value: new T.Color(0x2a1c12) }, boca: { value: 0 }, fulgor: { value: new T.Color(0, 0, 0) } }; }
   m.onBeforeCompile = (s) => {
-    s.uniforms.cl = CONTRALUZ; s.uniforms.ruT = RUT; s.uniforms.tv = TEMPO; if (vento) s.uniforms.sopra = AR.sopra; if (folhas) s.uniforms.ramoT = RAMOS; if (figura) { s.uniforms.est = m.userData.est; Object.assign(s.uniforms, m.userData.cara); }
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform float tv;${vento ? 'uniform float sopra;' : ''}${figura ? 'attribute vec4 mt;attribute vec4 pd;varying vec4 vMt;varying vec3 vPd;' : ''}${folhas ? 'attribute float pad;varying vec3 vF;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.cl = CONTRALUZ; s.uniforms.ruT = RUT; s.uniforms.tv = TEMPO; if (vento) { s.uniforms.sopra = AR.sopra; if (vento > 0.001) { s.uniforms.fcA = CAMPO.fcA; s.uniforms.fcB = CAMPO.fcB; } } if (folhas) s.uniforms.ramoT = RAMOS; if (figura) { s.uniforms.est = m.userData.est; Object.assign(s.uniforms, m.userData.cara); }
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform float tv;${vento ? 'uniform float sopra;' : ''}${vento > 0.001 ? DOBRA : ''}${figura ? 'attribute vec4 mt;attribute vec4 pd;varying vec4 vMt;varying vec3 vPd;' : ''}${folhas ? 'attribute float pad;varying vec3 vF;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 gG=vec4(position,1.);
       #ifdef USE_INSTANCING
       gG=instanceMatrix*gG;
       #endif
       ${figura ? 'vG=position;vMt=mt;vPd=vec3(pd.xy*.0005,pd.z);' : 'vG=(modelMatrix*gG).xyz;'}${folhas ? 'vF=vec3(uv,pad);' : ''}
-      ${vento ? `float ve=max(position.y,0.)*${vento.toFixed(3)}*(1.+sopra*2.2);transformed.x+=(sin(tv*1.7+vG.x*.35+vG.z*.5)+sopra*(1.1+.5*sin(tv*6.+vG.z)))*ve;transformed.z+=sin(tv*1.3+vG.z*.4)*ve*.6;` : ''}`);
+      ${vento ? `float ve=max(position.y,0.)*${vento.toFixed(3)}*(1.+sopra*2.2);transformed.x+=(sin(tv*1.7+vG.x*.35+vG.z*.5)+sopra*(1.1+.5*sin(tv*6.+vG.z)))*ve;transformed.z+=sin(tv*1.3+vG.z*.4)*ve*.6;` : ''}${vento > 0.001 ? `{float al=max(position.y,0.);vec3 fo=dobra(vG,min(al*al*.016,1.9),tv);if(dot(fo,fo)>1e-6){
+#ifdef USE_INSTANCING
+mat3 im=mat3(instanceMatrix);transformed+=(fo*im)/max(dot(im[1],im[1]),1e-3);
+#else
+transformed+=fo*mat3(modelMatrix);
+#endif
+}}` : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;uniform vec3 cl;uniform float tv;${figura ? 'uniform vec4 est,olho,labio;uniform vec3 iris,pelo;uniform float boca;uniform vec3 fulgor;float olhoG=0.;varying vec4 vMt;varying vec3 vPd;float lustro=0.,ferro=0.,veludo=0.;vec3 oC;float dn;' : ''}${folhas ? 'varying vec3 vF;uniform sampler2D ramoT;' : ''}${RUIDO_T}`).replace('#include <color_fragment>', `#include <color_fragment>
       ${folhas ? 'if(vF.z>.5){vec2 fo=texture2D(ramoT,vF.xy).rg;if(fo.g<mix(.5,.3,smoothstep(8.,60.,length(vViewPosition))))discard;diffuseColor.rgb*=fo.r*2.7;}' : ''}${figura ? FIG_COR
       : 'float gr=(rd(vG.xz*5.+vG.y*3.)+rd(vG.xy*5.7+vG.z*2.))*.5,gm=rd(vG.xz*.55+vG.y*.4);float gf=(rd(vG.xz*23.)+rd(vG.xy*23.))*.5;diffuseColor.rgb*=.5+.42*gr+.34*gf+.24*gm;diffuseColor.rgb*=1.-.3*molha;altF=gr*.6+gf*.4;altK=.07*(1.-smoothstep(14.,46.,length(vViewPosition)));brilhaF=.05*gf;'}`)
