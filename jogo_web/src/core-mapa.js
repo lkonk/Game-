@@ -219,3 +219,5 @@ export const RUAS = (() => {
   for (const [s, u, v] of [[-1, a, k], [1, b, m]]) { liga(col[24 * s][1], u); liga(u, v); liga(col[24 * s][1], col[44 * s][1]); liga(col[24 * s][3], col[44 * s][3]); liga(col[24 * s][4], col[44 * s][4]); liga(col[24 * s][4], i); }
   liga(a, c); liga(c, b); liga(c, d); liga(d, e); liga(d, f); liga(e, g); liga(f, h); liga(g, i); liga(h, i); liga(e, col[-24][3]); liga(f, col[24][3]); const viz = n.map(() => []); for (const [x, y] of l) { viz[x].push(y); viz[y].push(x); } return { n, viz };
 })();
+/** Onde se passou a noite de cada um: a encenação usa os mesmos pontos. */
+export const LUGARES_FIO = { PAUL: [-78, 104], VALA: [LUGAR.valas.x - 9, LUGAR.valas.z + 6], FORJA: [LUGAR.brasal.x + 7, LUGAR.brasal.z + 9] };
