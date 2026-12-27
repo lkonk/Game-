@@ -12,7 +12,7 @@ export class Rastos {
       void main(){float r=length(v),k=o.x,q=o.y,s=o.w,a=atan(v.y,v.x);if(r>1.)discard;vec2 p=v*3.+s*13.;float n=rd(p*1.3),m=rd(p*4.1+3.);float borda=smoothstep(1.,.45,r+(n-.5)*.55);vec3 c=vec3(0.);float al=0.;
       if(o.z<.5){float raio=abs(sin(a*3.5+n*5.+s*9.))*.35;float g=gretas(p*1.5);float f=smoothstep(.11+.08*(1.-r),.015,g)*smoothstep(1.,.2,r+raio);c=mix(vec3(.018,.014,.012),cor*2.6,f*q*q*(.7+.3*sin(t*5.+n*20.)));al=max(f*.95,borda*.32*smoothstep(.7,.1,r));}
       else if(o.z<1.5){float e=smoothstep(.62,.7,m)*q;c=mix(vec3(.016,.012,.01),vec3(3.,.75,.12)*(.6+.4*sin(t*7.+m*30.)),e);al=borda*(.78+.2*m);}
-      else if(o.z<2.5){float g=gretas(p*2.2);c=mix(vec3(.42,.58,.7),vec3(.85,1.,1.15),smoothstep(.12,.0,g));al=borda*(.45+.45*m);}
+      else if(o.z<2.5){float g=gretas(p*2.2);c=mix(vec3(.07,.12,.18),vec3(.34,.52,.68),smoothstep(.1,.0,g)*.8+m*.12);al=borda*(.4+.4*m);}
       else if(o.z<3.5){float b=smoothstep(.52,.6,n*.75+(1.-r)*.55+.04);c=cor*(.55+.5*m);al=b*.86;}
       else if(o.z<4.5){float an=smoothstep(.035,.0,abs(r-.93))+smoothstep(.02,.0,abs(r-.8))+smoothstep(.03,.0,abs(r-.42));float se=floor((a+3.1416)/6.2832*12.+t*.12),lo=fract((a+3.1416)/6.2832*12.+t*.12);float gx=floor((lo-.24)/.52*4.),gy=floor((r-.822)/.086*5.);float gl=step(.46,h2(vec2(se*7.+min(gx,3.-gx),gy+floor(s*50.))))*step(.822,r)*step(r,.908)*step(.24,lo)*step(lo,.76);float es=smoothstep(.03,.0,abs(sin(a*3.+t*.3)*.42-r+.3))*step(r,.8);c=cor*(.62+.16*sin(t*3.))*(.75+.5*n);al=clamp(an*.8+gl*.85+es*.5,0.,1.)*q*(.7+.5*m);}
       else{float g=rd(p*2.+t*.1);c=mix(cor*.35,cor,smoothstep(.45,.7,g));al=borda*(.5+.4*g);}

@@ -1,15 +1,16 @@
 // world-efeitos.js — o que voa e brilha: partículas com forma, avisos no chão, projéteis e fumo. Os desenhos grandes vêm de world-arcano.js.
 import * as T from 'three';
-import { prende, sorte } from './core.js';
+import { sorte } from './core.js';
 import { RUIDO } from './world-oficina.js';
 import { Arcano } from './world-arcano.js';
+import { Magia } from './world-magia.js';
 
 const EX = new T.Vector3();
 /** `forma` das partículas: 0 bola macia, 1 faísca esticada na direção em que voa, 2 fumo, 3 pedaço sólido. */
 export class Efeitos {
   /** `cota` é quantas partículas novas cabem num quadro; `sobra`, as que ainda restam neste. */
   cota = 320; sobra = 320;
-  constructor(cena) { this.cena = cena; this.densa = 1; this.arc = cena.arc = new Arcano(cena); this.#particulas(); this.#ondas(); this.#projeteis(); this.#linhas(); }
+  constructor(cena) { this.cena = cena; this.densa = 1; this.arc = cena.arc = new Arcano(cena); this.mag = cena.mag = new Magia(cena); this.#particulas(); this.#ondas(); this.#projeteis(); this.#linhas(); }
   #particulas() {
     const n = (this.n = 1500), g = (this.g = new T.BufferGeometry()); this.P = new Float32Array(n * 3); this.V = new Float32Array(n * 3); this.C = new Float32Array(n * 4); this.L = new Float32Array(n * 4); this.G = new Float32Array(n * 3); this.i = 0; for (const [k, a, t] of [['position', this.P, 3], ['vel', this.V, 3], ['c', this.C, 4], ['l', this.L, 4]]) g.setAttribute(k, new T.BufferAttribute(a, t).setUsage(T.DynamicDrawUsage));
     const m = new T.Points(g, new T.ShaderMaterial({ uniforms: this.cena.uf, transparent: true, depthWrite: false, vertexShader: `attribute vec4 c,l;attribute vec3 vel;varying vec4 v;varying vec3 f;uniform float esc;
@@ -37,7 +38,7 @@ export class Efeitos {
   }
   #disco(p, r, dur, cor, tipo) { const d = this.discos.find((q) => q.t <= 0) ?? this.discos[0]; d.t = d.d = dur; d.tipo = tipo; d.u.tipo.value = tipo; d.u.cor.value.set(...cor, 1); d.u.k.value = 0; d.m.scale.setScalar(r); d.m.position.set(p.x, (p.y ?? 0) + 0.09, p.z); d.m.rotation.y = Math.random() * 6.28; d.m.visible = true; return d; }
   /** Onda que se abre: uma parede baixa de luz a correr pelo chão, com o rasto por dentro. As grandes fazem tremer o ar. */
-  onda(p, r, cor = [2, 1.3, 0.6], dur = 0.5) { this.arc.parede(p, r, 0.16 + Math.min(1.5, r * 0.13), cor, dur, 0); if (r > 4) this.arc.abana({ x: p.x, y: (p.y ?? 0) + 0.5, z: p.z }, r, Math.min(1, r * 0.1), dur); return this.#disco(p, r, dur, cor.map((v) => v * 0.6), 0); }
+  onda(p, r, cor = [2, 1.3, 0.6], dur = 0.5) { this.arc.parede(p, r, 0.16 + Math.min(1.5, r * 0.13), cor, dur, 0); if (r > 4) this.arc.abana({ x: p.x, y: (p.y ?? 0) + 0.5, z: p.z }, r, Math.min(1, r * 0.1), dur); return this.#disco(p, r, dur, cor.map((v) => v * 0.34), 0); }
   /** Círculo que se enche: é ali que vai cair o golpe. */
   avisa(p, r, dur, cor = [1.6, 0.35, 0.12]) { return this.#disco(p, r, dur, cor, 1); }
 
@@ -70,7 +71,7 @@ export class Efeitos {
   risca(a, b, cor, w = 0.06, dur = 0.2) { this.arc.q('talho', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, { w: w * 9, h: Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 1.25, dir: [b.x - a.x, b.y - a.y, b.z - a.z], cor, dur: dur * 1.3, x: 0.12, g0: 0.8 }); }
   passo(dt) {
     this.sobra = this.cota;
-    for (const m of this.voa) if (m.position.y > -400) this.arc.leva(m.userData.f, m.position.x, m.position.y, m.position.z); this.arc.passo(dt);
+    for (const m of this.voa) if (m.position.y > -400) this.arc.leva(m.userData.f, m.position.x, m.position.y, m.position.z); this.arc.passo(dt); this.mag.passo(dt);
     for (const l of this.linhas) if (l.t > 0 && (l.t -= dt) <= 0) { l.m.visible = false; l.chave = null; }
     const { P, V, L, G } = this; for (let i = 0; i < this.n; i++) if (L[i * 4] > 0) { const j = i * 3; L[i * 4] -= dt; V[j + 1] -= G[i * 3] * dt; const f = G[i * 3 + 1] ? Math.exp(-G[i * 3 + 1] * dt) : 1; if (G[i * 3 + 2]) { const q = G[i * 3 + 2] * 7 * dt, x = P[j] * 1.9, y = P[j + 1] * 1.7, z = P[j + 2] * 1.9, w = this.cena.t * 1.3; V[j] += (Math.sin(y * 1.3 + w) + Math.cos(z * 0.9 - w)) * q; V[j + 1] += Math.sin(x * 0.8 + z + w) * q * 0.6; V[j + 2] += (Math.cos(y * 1.1 - w) + Math.sin(x * 1.2 + w)) * q; } for (let c = 0; c < 3; c++) { V[j + c] *= f; P[j + c] += V[j + c] * dt; } } for (const k of ['position', 'vel', 'c', 'l']) this.g.attributes[k].needsUpdate = true;
     for (const d of this.discos) if (d.t > 0) { d.t -= dt; const q = 1 - Math.max(0, d.t) / d.d; d.u.k.value = d.tipo ? q : 1 - (1 - q) ** 2.4; if (d.t <= 0) d.m.visible = false; }

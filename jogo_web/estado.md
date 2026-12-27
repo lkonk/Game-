@@ -404,6 +404,16 @@ Pedido dele: "Pode fazer tudo, tanto o que falta e as coisas novas" (lista de pe
 - **Verificado** (Chromium sem GPU, 0 erros): quatro heróis pelo botão Começar; partida da versão anterior aberta no campo, na escola e na cripta; 36 pontes nos dois sentidos, a pé e a cavalo; 394 trilhos a pé; 26 mil rochas, nenhuma no caminho; 60 baús ao alcance; as 13 provas; as aulas das cinco cidades; as missões das Ilhas e da loba; guardar com montada. Triângulos e chamadas iguais ou abaixo da versão anterior.
 - **Por medir**: iPhone 12 verdadeiro (fluidez, memória), som ouvido por uma pessoa, dificuldade das provas.
 
+## Poderes refeitos (27/12, 12:41)
+Pedido dele: "Refaça cada poderes e mande um vídeos de showcase". Os 43 poderes (8 feitiços, 11 dons, 8 cantos, 10 artes, 6 artes maiores) têm imagem nova; dano, alcance, custo e duração não mudaram.
+- **A forja** (`world-magia.js`, `cena.mag`): formas 3D (pétala, tubo, esfera, crescente, anel, onda, jato, asa, cristal, hélice, lâmina), matérias (energia, fogo, água, gelo, sombra, raio, ouro, vento, casca, luz), fios, faíscas, destroços, fumo aceso e marcas no chão. Uma malha por espécie, feita à partida; o movimento corre na placa gráfica. `mag.ato(k, X)` lança uma coreografia.
+- **As coreografias** (`world-poderes.js`, `ATOS`): cada poder em cinco tempos (junta, avisa, cala-se, rebenta, arrefece), com silhueta e cor próprias. Só imagem: quem fere é quem lança.
+- **De noite** a lente abre-se; `abre()` desconta essa abertura para a cor não queimar. Junto da câmara as formas desfazem-se (`Pe`).
+- **Regra**: vários passos podem correr entre dois desenhos. O que se sobe para a placa junta-se (`Molho.passo`), nunca se apaga antes de ser desenhado; apagar escondia metade das formas.
+- **Aparelhos fracos**: `qualidade(n)` corta grãos e fumo; as formas grandes ficam. `prefers-reduced-motion` tira os clarões.
+- **Verificado** (Chromium sem GPU, 0 erros): os 43 de noite e de dia; os 43 pela partida verdadeira (botão Começar), seguidos, sem limpar; cinco a cavalo; qualidade mais baixa; partida antiga. Pico de 187 chamadas de desenho com tudo empilhado.
+- **Por medir**: iPhone 12 verdadeiro.
+
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.
 - O salvamento na conta dentro do claude.ai verdadeiro, no iPhone.

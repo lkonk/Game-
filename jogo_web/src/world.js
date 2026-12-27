@@ -274,7 +274,7 @@ export class Cena {
   }
   /** -1 mínima, 0 baixa, 1 média, 2 alta: camadas de névoa, erva, distância das árvores e sombras. */
   qualidade(n) {
-    this.camadas.forEach((m, i) => { m.visible = i < [1, 2, 3, 5][n + 1]; }); this.terra.qualidade(n); this.cidade.qualidade(n); this.clima.qualidade(n); this.brisa.qualidade(n); this.campo.qual = n; if (this.efe) this.efe.densa = [0.45, 0.75, 1, 1][n + 1]; this.sombraCada = [5, 3, 2, 1][n + 1]; const m = [512, 768, 1024, 2048][n + 1]; if (this.luz.shadow.mapSize.x !== m) { this.luz.shadow.mapSize.set(m, m); this.luz.shadow.map?.dispose(); this.luz.shadow.map = null; }
+    this.camadas.forEach((m, i) => { m.visible = i < [1, 2, 3, 5][n + 1]; }); this.terra.qualidade(n); this.cidade.qualidade(n); this.clima.qualidade(n); this.brisa.qualidade(n); this.campo.qual = n; if (this.efe) { this.efe.densa = [0.45, 0.75, 1, 1][n + 1]; this.mag.qualidade(n); } this.sombraCada = [5, 3, 2, 1][n + 1]; const m = [512, 768, 1024, 2048][n + 1]; if (this.luz.shadow.mapSize.x !== m) { this.luz.shadow.mapSize.set(m, m); this.luz.shadow.map?.dispose(); this.luz.shadow.map = null; }
   }
   /** Névoa só ao longe: até `ini` metros o ar é limpo; daí em diante fecha devagar e só tapa onde o mundo deixa de ser desenhado. */
   #ar(cave, dia, veu, dentro) { const e = Math.max(0, veu); if (cave) { this.s.fog.density = e; AR.ini.value = 0; } else { AR.ini.value += ((dia ? prende(150 - e * 7000, 85, 140) : 45) - AR.ini.value) * 0.05; this.s.fog.density = dia ? 0.0019 + Math.min(0.0022, e * 0.2) : 0.0026 + Math.min(0.0035, e * 0.22) + this.u.dens.value * 0.002 * dentro; } this.u.veu.value = this.s.fog.density; }
@@ -320,7 +320,7 @@ export class Cena {
   refaz() { if (this.fechado) { this.#fecha(false); this.#fecha(true); } }
   #fecha(sim) { this.fechado = sim; if (sim) { this.foraDeCena = this.s.children.filter((o) => o.visible && (o === this.ceu || o === this.agua || o === this.rios || this.mundo.has(o))); for (const o of this.foraDeCena) o.visible = false; } else { for (const o of this.foraDeCena ?? []) o.visible = true; } }
   /** Tudo o que a cena já tem é mundo de fora; o que vier depois (figuras, cripta) fica sempre. */
-  sela() { this.mundo = new Set(this.s.children.filter((o) => o.isMesh || o.isPoints || o.isInstancedMesh)); for (const o of [...this.arc.malhas, ...this.efe.discos.map((d) => d.m)]) this.mundo.delete(o); this.s.traverse((o) => { if (o === this.clima.ar || (o.isPoints && o.material.uniforms === this.uf && o.geometry === this.efe.g)) this.mundo.delete(o); }); }
+  sela() { this.mundo = new Set(this.s.children.filter((o) => o.isMesh || o.isPoints || o.isInstancedMesh)); for (const o of [...this.arc.malhas, ...this.mag.malhas, ...this.efe.discos.map((d) => d.m)]) this.mundo.delete(o); this.s.traverse((o) => { if (o === this.clima.ar || (o.isPoints && o.material.uniforms === this.uf && o.geometry === this.efe.g)) this.mundo.delete(o); }); }
   /** Entrega as luzes às chamas mais próximas; quem muda de dono apaga-se primeiro. */
   #reparte(dt, o) {
     if ((this.focoT -= dt) <= 0) { this.focoT = 0.3; for (const b of this.brasas) b.d = Math.hypot(b.x - o.x, b.z - o.z) - b.forca * 0.12 + (b.f() > 0.02 ? 0 : 1e4); this.eleitas = [...this.brasas].sort((a, b) => a.d - b.d).slice(0, this.focos.length).filter((b) => b.d < 70); }
