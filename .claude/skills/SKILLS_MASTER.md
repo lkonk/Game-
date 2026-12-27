@@ -21,3 +21,23 @@ Os números 1 a 4 do pacote ainda não estão no repositório.
 | [find-skills](find-skills/SKILL.md) | Procurar novas skills (instalar só com o “sim” do William) |
 
 Origem e versão de cada uma: `skills-lock.json`. O jogo não tem passo de compilação: ignorar nelas o que pedir Vite, npm ou TypeScript. Os guiões e modelos de projeto dessas skills ficaram de fora de propósito.
+
+## Por parte do jogo (27/12; MIT ou Apache-2.0, só texto)
+
+| Parte | Skills |
+|---|---|
+| Fluidez e carregamento | [gamedev-craft-frame-pacing](gamedev-craft-frame-pacing/SKILL.md), [gamedev-craft-loading](gamedev-craft-loading/SKILL.md) |
+| Efeitos e visual | [gamedev-craft-visual-readability](gamedev-craft-visual-readability/SKILL.md) |
+| Combate | [gamedev-craft-encounters](gamedev-craft-encounters/SKILL.md), [gamedev-craft-feedback](gamedev-craft-feedback/SKILL.md) |
+| Movimento e câmera | [gamedev-craft-movement](gamedev-craft-movement/SKILL.md), [game-camera-systems](game-camera-systems/SKILL.md) |
+| Animação | [ik-foot-locking](ik-foot-locking/SKILL.md) |
+| Inimigos | [game-ai](game-ai/SKILL.md) |
+| Mundo | [gamedev-craft-level-design](gamedev-craft-level-design/SKILL.md), [open-world-streaming](open-world-streaming/SKILL.md), [3d-vegetation-grass-instancing](3d-vegetation-grass-instancing/SKILL.md) |
+| História e missões | [quest-graph](quest-graph/SKILL.md), [cutscene-handoff](cutscene-handoff/SKILL.md) |
+| RPG e saques | [rpg](rpg/SKILL.md), [gamedev-craft-loot](gamedev-craft-loot/SKILL.md) |
+| Interface e controles | [game-ui-ux](game-ui-ux/SKILL.md), [gamedev-craft-controls](gamedev-craft-controls/SKILL.md), [gamedev-craft-onboarding](gamedev-craft-onboarding/SKILL.md) |
+| Som | [gamedev-craft-audio](gamedev-craft-audio/SKILL.md) |
+| Saves | [save-systems](save-systems/SKILL.md) |
+| Testes | [gamedev-craft-audit](gamedev-craft-audit/SKILL.md), [gamedev-craft-playtesting](gamedev-craft-playtesting/SKILL.md) |
+
+As regras do projeto (CLAUDE.md, estado.md) valem mais que as skills. Ignorar nelas o que pedir outro motor, passo de compilação ou guiões que não foram copiados.

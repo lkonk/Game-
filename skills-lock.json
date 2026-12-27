@@ -1,5 +1,19 @@
 {
   "skills": {
+    "3d-vegetation-grass-instancing": {
+      "commit": "01e4063c7985fcf48d4a9d18e85cd843c8ebfdab",
+      "computedHash": "6cf937a2102ac29f9ca7d98da7b458c96870da1e222e0913cf64192c9380dd6e",
+      "skillPath": "skills/3d-vegetation-grass-instancing/SKILL.md",
+      "source": "caoni9087-bit/game-dev-skills",
+      "sourceType": "github"
+    },
+    "cutscene-handoff": {
+      "commit": "cdd133e8fd71b45fb519c49cd3532b1bed3ec83c",
+      "computedHash": "bdb4c433a4f06a16549cab6f73d8ea60c4b2f0556ad7084ec9367232d49b52da",
+      "skillPath": "skills/disciplines/cutscene-handoff/SKILL.md",
+      "source": "jammyfu/open-game-skills",
+      "sourceType": "github"
+    },
     "find-skills": {
       "commit": "cf40f6eb937e8ec9212250622e95d59b276f6802",
       "computedHash": "f9b871b279ed2af6400435f7f1ed4168e8e2db9f86b94c4baba0a50a235c09a6",
@@ -7,11 +21,158 @@
       "source": "vercel-labs/skills",
       "sourceType": "github"
     },
+    "game-ai": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "0303d199f01a35c7a27ad1bb4212f76a44b3a1f338f4f0953f1835ebe500d388",
+      "skillPath": "skills/disciplines/game-ai/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "game-camera-systems": {
+      "commit": "01e4063c7985fcf48d4a9d18e85cd843c8ebfdab",
+      "computedHash": "013e0e8c623cc50315adff8b608c2ecd35f4ad358dc3245eb666ca8a330648dc",
+      "skillPath": "skills/game-camera-systems/SKILL.md",
+      "source": "caoni9087-bit/game-dev-skills",
+      "sourceType": "github"
+    },
+    "game-ui-ux": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "094467853b1f376d26530e548da134835eee2cfc26d283938dc6540c2cf62260",
+      "skillPath": "skills/disciplines/game-ui-ux/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
     "game-vfx": {
       "commit": "3d64af1a97872cceaec6016eed1efb4cd1474a7c",
       "computedHash": "04d7ce9846c78d323a8e0533e07eb295deac8886d64556ca1857d3be3d1d6f74",
       "skillPath": ".agent-skills/game-vfx/SKILL.md",
       "source": "akillness/jeo-skills",
+      "sourceType": "github"
+    },
+    "gamedev-craft-audio": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "e8f983d4352fc44d249aacaafbbe93636736e748ebc9239e7bf924ecb70bc887",
+      "skillPath": "skills/gamedev-craft-audio/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-audit": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "4a182f2d3426e2d16c9463c3d0de0ba2ad412e8d8b2da5a1208a366ea4abe7b5",
+      "skillPath": "skills/gamedev-craft-audit/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-controls": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "b3943a0481b4f623c88b4c15f89fa926b07275941714379267ba39839e3468c8",
+      "skillPath": "skills/gamedev-craft-controls/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-encounters": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "c777a564829aef077ff7b129582cf216bf51aece2f3899781326c6a9c98f9288",
+      "skillPath": "skills/gamedev-craft-encounters/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-feedback": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "02ddf17dd60526b49b29b1ae79c05072eaf8c467a654ffe1ec3ee4ce3c4e36f1",
+      "skillPath": "skills/gamedev-craft-feedback/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-frame-pacing": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "59d2f1a6a0e4b308de0a1ddd476ef4361e16f7734d0f3402462d3c7964ddf16c",
+      "skillPath": "skills/gamedev-craft-frame-pacing/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-level-design": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "2c63123e937941fb7f4c846c9a56b417017588c05c13ef97184640225f2618cc",
+      "skillPath": "skills/gamedev-craft-level-design/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-loading": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "8dc02854123f64acf15e6b8ae5be73745acf5d023a9d9ee7eee9bde27f0178de",
+      "skillPath": "skills/gamedev-craft-loading/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-loot": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "f4025558139503bcaa967c333e7f669da64441192291c87e4921c75d93be5f1a",
+      "skillPath": "skills/gamedev-craft-loot/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-movement": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "c453cdaa4634786129e0810611218e00db329bcc6d0d041735a8e9d4ba560b01",
+      "skillPath": "skills/gamedev-craft-movement/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-onboarding": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "9622853b26df3606ab1f3b5aee11e937a4cb9738c7be8d9bd0b28ae6afa1a545",
+      "skillPath": "skills/gamedev-craft-onboarding/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-playtesting": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "625e367545af39ff70c90471e879f2048b943be74e6e398ffb97e18d37771fd4",
+      "skillPath": "skills/gamedev-craft-playtesting/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "gamedev-craft-visual-readability": {
+      "commit": "9902ae20f9b7e4fd9680a1e79219818158b66f2e",
+      "computedHash": "6d06b46bf6e206fbd3e452b6ddbc085aff947d271554b62ded09984fb735c079",
+      "skillPath": "skills/gamedev-craft-visual-readability/SKILL.md",
+      "source": "ndragun92/gamedev-craft",
+      "sourceType": "github"
+    },
+    "ik-foot-locking": {
+      "commit": "cdd133e8fd71b45fb519c49cd3532b1bed3ec83c",
+      "computedHash": "609413a055653d9e855a6ec3becb5f90e5685c41700f45937417e688f7ebda9f",
+      "skillPath": "skills/disciplines/ik-foot-locking/SKILL.md",
+      "source": "jammyfu/open-game-skills",
+      "sourceType": "github"
+    },
+    "open-world-streaming": {
+      "commit": "01e4063c7985fcf48d4a9d18e85cd843c8ebfdab",
+      "computedHash": "44717cc95801393c9aec64b0caa7641d921e0be3fbbfe97de817759c84fe8f51",
+      "skillPath": "skills/open-world-streaming/SKILL.md",
+      "source": "caoni9087-bit/game-dev-skills",
+      "sourceType": "github"
+    },
+    "quest-graph": {
+      "commit": "cdd133e8fd71b45fb519c49cd3532b1bed3ec83c",
+      "computedHash": "1e1028bcb2e23f389ad10c5fa31dcc865e5413f8f8c6b00d2ed988436a8e0d38",
+      "skillPath": "skills/disciplines/quest-graph/SKILL.md",
+      "source": "jammyfu/open-game-skills",
+      "sourceType": "github"
+    },
+    "rpg": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "d62e3327dba436b697bfbecf34e7af022e54d3eca451d9fea5d814fe6f791caa",
+      "skillPath": "skills/genres/rpg/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "save-systems": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "7525a845565b7f23ab553c71a0eaaf27121dd1cf080beb3d7e663d738b3c4954",
+      "skillPath": "skills/disciplines/save-systems/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "sourceType": "github"
     },
     "sound-effects": {
