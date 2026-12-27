@@ -1,6 +1,7 @@
 // player-oficio.js — o que distingue cada Sentinela e cada arma: a mecânica própria de quem luta e o rasto, o som e o remate de cada ferro.
 import { longe, prende, sorte } from './core.js';
 import { CORES } from './entities-magia.js';
+import { LIVRES } from './player-armas.js';
 
 const OURO = [2.4, 1.6, 0.5], FORJA = [3, 1.05, 0.2], PAUL = [0.5, 1.7, 0.75], LUME = [2.6, 1.5, 0.5], PO = [0.42, 0.37, 0.29], LASCA = [0.5, 0.36, 0.2];
 const frente = (h, dx, dz, k, y = 1) => ({ x: h.p.x + dx * k, y: h.p.y + y, z: h.p.z + dz * k });
@@ -66,6 +67,10 @@ export const OFICIOS = {
  * Cada arma: cor e desenho do rasto (`fita`: 0 fio limpo, 1 fio duplo, 2 pano largo, 3 rasgão, 4 só a cabeça, 5 chama), duração, som do balanço e da pancada, e `remate`, o que faz o terceiro golpe.
  */
 export const GUMES = {
+  foice: { cor: [0.95, 0.75, 1.5], fita: 2, dura: 0.26, vento: [240, 1700, 0.4, 1.3], bate: ['metal', 380, 0.2], remate(h, q) { const j = h.jogo; for (let i = -7; i <= 7; i++) { const a = Math.atan2(q.dx, q.dz) + i * 0.2; j.cena.solta(h.p.x + Math.sin(a) * 2.8, h.p.y + 0.3, h.p.z + Math.cos(a) * 2.8, 2, [1.1, 0.7, 2], { f: 1.2, tam: 0.08, forma: 1, sobe: 1.2, vida: 0.45 }); } } },
+  adagas: { cor: [1.5, 0.75, 0.75], fita: 1, dura: 0.1, vento: [1700, 6200, 0.11, 3], bate: ['fura', 1900, 0.2], remate(h, q) { for (const b of q.l) if (b.hp > 0) b.sangra = 2.4; } },
+  arco: { cor: [0.9, 0.8, 0.6], fita: 0, dura: 0.01, vento: [500, 1500, 0.12, 1.2], bate: ['fura', 900, 0.2], remate() {} },
+  vara: { cor: [0.8, 1.4, 2.4], fita: 5, dura: 0.2, vento: [600, 2400, 0.2, 1.4], bate: ['chama', 0, 0.2], remate(h, q) { h.jogo.cena.efe.onda({ ...frente(h, q.dx, q.dz, 1.6, 0.9) }, 1.8, [0.8, 1.4, 2.5], 0.3); } },
   espada: { cor: [0.9, 1, 1.15], fita: 1, dura: 0.15, vento: [900, 4200, 0.2, 2.6], bate: ['metal', 760, 0.1], remate(h, q) { const j = h.jogo, a = Math.atan2(q.dx, q.dz); for (const s of [-1, 1]) { const c = frente(h, q.dx, q.dz, 1.8, 1.1), e = 1.1; j.cena.efe.risca({ x: c.x + Math.cos(a) * e * s, y: c.y + 0.7, z: c.z - Math.sin(a) * e * s }, { x: c.x - Math.cos(a) * e * s, y: c.y - 0.6, z: c.z + Math.sin(a) * e * s }, [1.2, 1.5, 1.9], 0.07, 0.2); } for (const b of q.l) if (b.hp > 0) b.sangra = 3; } },
   montante: { cor: [1.1, 1.05, 0.95], fita: 2, dura: 0.24, vento: [180, 1500, 0.42, 1.2], bate: ['metal', 300, 0.22], remate(h, q) { const j = h.jogo; for (let i = -5; i <= 5; i++) { const a = Math.atan2(q.dx, q.dz) + i * 0.24, x = h.p.x + Math.sin(a) * 2.7, z = h.p.z + Math.cos(a) * 2.7; j.cena.solta(x, h.p.y + 0.1, z, 3, [2.4, 1.7, 0.8], { f: 3, tam: 0.06, forma: 1, sobe: 1.4, vida: 0.35 }); } } },
   machado: { cor: [1.5, 0.75, 0.45], fita: 3, dura: 0.17, vento: [320, 1900, 0.28, 1.6], bate: ['racha', 210, 0.4], remate(h, q) { for (const b of q.l) if (b.hp > 0 && !b.c.nome) { b.aberta = Math.max(b.aberta ?? 0, 0.9); h.jogo.cena.solta(b.p.x, b.p.y + b.c.h * 0.6, b.p.z, 12, LASCA, { f: 5, tam: 0.1, forma: 3, g: 13, rumo: [q.dx, q.dz] }); } } },
@@ -77,6 +82,6 @@ export const GUMES = {
 };
 
 /** Cor do rasto: runa, depois o ofício cheio, depois o ferro da própria arma. */
-export function corDoRasto(h, forte) { const g = GUMES[h.arma] ?? GUMES.espada, e = h.a.elem; if (e) return CORES[e]; const o = OFICIOS[h.quem], k = prende(h.brio / o.max, 0, 1), q = h.quem === 'mecia' ? 0 : k * k; const c = forte ? [2, 1.25, 0.55] : g.cor; return c.map((v, i) => v + (o.luz[i] - v) * q); }
+export function corDoRasto(h, forte) { const g = GUMES[h.arma] ?? GUMES.espada, e = h.a.elem; if (e) return CORES[e]; const o = h.oficio, k = prende(h.brio / o.max, 0, 1), q = h.quem === 'mecia' && !h.segunda ? 0 : k * k; const c = forte ? [2, 1.25, 0.55] : g.cor; return c.map((v, i) => v + (o.luz[i] - v) * q); }
 /** Sangrar é da espada: dano miúdo a cada meio segundo. */
 export function sangra(B, dt) { for (const b of B.vivas) if (b.sangra > 0) { const a = Math.floor(b.sangra * 2); b.sangra -= dt; if (Math.floor(b.sangra * 2) < a) { b.hp -= 0.12; b.visto = 3; B.jogo.cena.solta(b.p.x, b.p.y + b.c.h * 0.55, b.p.z, 2, [0.3, 0.05, 0.05], { f: 0.6, tam: 0.07, g: 9 }); if (b.hp <= 0) { b.hp = 0.01; B.fere(b, 0.1, { x: b.p.x, z: b.p.z + 1 }, 0, 'golpe'); } } } }

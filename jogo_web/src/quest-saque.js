@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { N, longe, sorte } from './core.js';
 import { alt } from './core-mapa.js';
-import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, TESOUROS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO, RUNA_DE, valor, paraMao } from './quest-itens.js';
+import { gera, tesouro, atributos, melhor, falta, rpgNovo, TIPOS, TESOUROS, RARIDADES, SACO, REFORCO, XP, ENCOMENDAS, PERIGO, RUNA_DE, valor, paraMao, casaDe } from './quest-itens.js';
 import { funde, macio } from './world.js';
 import { podeAprender, RUNAS } from './quest-talentos.js';
 import { LINHAGENS, CUSTO_LINHAGEM } from './quest-linhagens.js';
@@ -56,8 +56,8 @@ export class Saque {
   }
   #funde(i) { const f = RARIDADES[i.r].ferro + i.m; this.j.p.ermo.ferro += f; return f; }
   desmancha(id) { const R = this.R, k = R.saco.findIndex((i) => i.id === id); if (k < 0) return 0; const [i] = R.saco.splice(k, 1); this.j.diz('desmancha', {}); return this.#funde(i); }
-  equipa(id) { const R = this.R, k = R.saco.findIndex((i) => i.id === id); if (k < 0) return; const [i] = R.saco.splice(k, 1), s = TIPOS[i.t].s, velho = R.eq[s]; if (velho) R.saco.splice(k, 0, velho); R.eq[s] = i; this.j.heroi.recalcula(); this.j.diz('equipa', { item: i }); }
-  despe(s) { const R = this.R; if (s === 'arma' || !R.eq[s] || R.saco.length >= SACO) return; R.saco.push(R.eq[s]); R.eq[s] = null; this.j.heroi.recalcula(); this.j.diz('equipa', {}); }
+  equipa(id) { const R = this.R, k = R.saco.findIndex((i) => i.id === id); if (k < 0) return; const [i] = R.saco.splice(k, 1), s = casaDe(R, i), velho = R.eq[s]; if (velho) R.saco.splice(k, 0, velho); R.eq[s] = i; this.j.heroi.recalcula(); this.j.diz('equipa', { item: i }); }
+  despe(s) { const R = this.R; if (s === 'arma' || (s === 'seg' && !R.eq.seg?.g) || !R.eq[s] || R.saco.length >= SACO) return; R.saco.push(R.eq[s]); R.eq[s] = null; this.j.heroi.recalcula(); this.j.diz('equipa', {}); }
   /** Veste de uma vez o melhor que há na mochila. */
   melhorConjunto() { const R = this.R, h = this.j.heroi; let n = 0; for (let v = 0; v < 8; v++) { const i = R.saco.filter((x) => melhor(h.quem, R, this.j.p.melhorias, x)).sort((a, b) => b.r - a.r || b.nv - a.nv)[0]; if (!i) break; this.equipa(i.id); n++; } return n; }
   /** Peças comuns e raras que já não servem para nada. */

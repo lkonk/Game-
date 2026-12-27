@@ -1,5 +1,5 @@
 // core-recantos.js — onde ficam os recantos: pequenos achados ao longo de todas as estradas. Só contas; as peças estão em world-recantos.js. A semente é fixa, por isso o mundo é igual em todas as partidas.
-import { regiao } from './core-mapa.js';
+import { regiao, terreno } from './core-mapa.js';
 import './core-longe.js';
 import { RECANTOS_FIXOS } from './core-recantos-fixos.js';
 
@@ -11,7 +11,7 @@ const SECOS = new Set(['brasa', 'ossario', 'olhos', 'penedia', 'cinza', 'lancas'
 const ARCA = { torre: [0, -1.6], casa: [1.2, -1.2], carvalho: [3.1, -2.4], queda: [-4.6, 1.5], runa: [0.1, -3.4] };
 
 /** Já escolhidos: a lista vem de core-recantos-fixos.js, para o relevo poder mudar sem mexer nas arcas. */
-export const RECANTOS = RECANTOS_FIXOS.map(([k, x, z, ry, y], n) => { const re = regiao(x, z), o = { k, x, z, ry, y, r: RAIO[k], re, neve: re === 'neve' || re === 'geada', seco: SECOS.has(re), n }, A = ARCA[k]; if (A) { const cs = Math.cos(ry), sn = Math.sin(ry); o.arca = [x + A[0] * cs + A[1] * sn, z - A[0] * sn + A[1] * cs]; } return o; });
+export const RECANTOS = RECANTOS_FIXOS.map(([k, x, z, ry], n) => { const y = terreno(x, z), re = regiao(x, z), o = { k, x, z, ry, y, r: RAIO[k], re, neve: re === 'neve' || re === 'geada', seco: SECOS.has(re), n }, A = ARCA[k]; if (A) { const cs = Math.cos(ry), sn = Math.sin(ry); o.arca = [x + A[0] * cs + A[1] * sn, z - A[0] * sn + A[1] * cs]; } return o; });
 const CASAS = new Map(); for (const o of RECANTOS) for (let i = Math.floor((o.x - o.r) / 32); i <= Math.floor((o.x + o.r) / 32); i++) for (let k = Math.floor((o.z - o.r) / 32); k <= Math.floor((o.z + o.r) / 32); k++) { const c = i * 8192 + k; (CASAS.get(c) ?? CASAS.set(c, []).get(c)).push(o); }
 /** O recanto que ocupa este ponto, se houver: aí não nascem árvores. */
 export const recantoEm = (x, z) => { for (const o of CASAS.get(Math.floor(x / 32) * 8192 + Math.floor(z / 32)) ?? []) if (Math.hypot(o.x - x, o.z - z) < o.r * (o.k === 'aqueduto' ? 0.4 : 1)) return o; return null; };

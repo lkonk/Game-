@@ -5,12 +5,13 @@ import { RECANTOS } from './core-recantos.js';
 import { copa } from './world-terra.js';
 import { curva, vara, estatua, cogumelo } from './world-lugares.js';
 import { Kit } from './world-longe.js';
+import { molda } from './world-oficina.js';
 import { coberta, hera, lanterna, ramalhete, tralha } from './world-casas.js';
 
 const PI = Math.PI, PEDRA = 0x918b79, CLARA = 0xa49c84, PAU = 0x453020, TABUA = 0x75553a, FERRO = 0x34383a, OSSO = 0xc0b698, PANO = [0x7a2420, 0x2c4a56, 0x7a5a24, 0x4a2c52, 0x36502c], PETALA = [0xc8443a, 0xe0a83a, 0xd67a9a, 0xe8e0c8, 0x8a5ab0];
 
 /** Ajudas de um recanto. As medidas são locais: +z olha para a estrada; cada peça assenta na altura do chão que tem por baixo. */
-class Recanto extends Kit {
+export class Recanto extends Kit {
   constructor(C, o, q) { super(C, o, q); this.q = q; this.r = semente(q.n * 131 + 7); this.pad = q.neve ? 13 : 1; this.c = q.neve ? 0x8c9298 : q.re === 'brasa' || q.re === 'olhos' ? 0x5e4c46 : q.re === 'ossario' || q.re === 'penedia' ? 0xa07c5c : PEDRA; this.verde = !q.seco && !q.neve; this.cs = Math.cos(q.ry); this.sn = Math.sin(q.ry); }
   /** Ponto local em coordenadas do mundo. */
   la(x, z) { return [this.q.x + x * this.cs + z * this.sn, this.q.z - x * this.sn + z * this.cs]; }
@@ -21,7 +22,8 @@ class Recanto extends Kit {
   luz(x, y, z, k = 0.6) { const [X, Z] = this.la(x, z); this.C.tocha(X, alt(X, Z) + y, Z, k); }
   hera(x, y, z, w, h, ry = 0) { if (this.verde) hera(this.o, x, y, z, w, h, ry, this.q.re === 'outono' ? 0x8a4a22 : this.q.re === 'azul' || this.q.re === 'prumo' ? 0x2f6a5c : 0x4c6a2a); }
   gelo(x, y, z, w) { if (this.q.neve) for (let i = 0; i < 6; i++) { if (this.o.oca) { this.o.forma(); continue; } this.o.forma(new T.ConeGeometry(0.07, 0.5 + ((i * 7) % 5) * 0.16, 5).rotateX(PI).translate(x + (i / 5 - 0.5) * w, y - 0.3, z), 0xc0dcec, 9); } }
-  pedra(x, z, e) { this.p(x, z, this.r() * 6); this.o.bloco(e, e * 0.7, e * 0.8, 0, e * 0.22, 0, this.c, this.pad, (this.r() - 0.5) * 0.7, 0, (this.r() - 0.5) * 0.6); }
+  /** Pedra solta: um seixo partido em facetas, meio enterrado. */
+  pedra(x, z, e) { this.p(x, z, this.r() * 6); const f = this.r() * 9; this.o.forma(molda(new T.IcosahedronGeometry(e * 0.62, 1), (v) => { const k = 1 + 0.3 * Math.sin(v.x * 5 / e + f) * Math.cos(v.z * 4 / e + f * 2) + 0.16 * Math.sin(v.y * 7 / e + f); v.multiplyScalar(k); v.y = Math.max(-e * 0.3, v.y * 0.76); }).translate(0, e * 0.16, 0), this.c, this.pad); }
   flores(x, z, n = 4) { if (this.verde) for (let i = 0; i < n; i++) { this.p(x + (this.r() - 0.5) * 1.6, z + (this.r() - 0.5) * 1.2, this.r() * 6); ramalhete(this.o, 0, 0.08, 0, 0.5, this.um(PETALA), 4); } }
 }
 /** Arco de aduelas entre dois pegões, com a fiada por cima; `falta` deixa cair pedras. */

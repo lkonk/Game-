@@ -25,7 +25,7 @@ export class Passada {
 
 /** Tempo de cada parte do golpe, por peso: preparar, bater, recompor. Acima de 1 passa depressa. */
 const PESO = { leve: [0.98, 1.75, 0.95], media: [0.86, 2, 0.94], pesada: [0.7, 2.35, 0.84] };
-const DE = { espada: 'leve', lanca: 'leve', cajado: 'media', alabarda: 'media', machado: 'media', maca: 'media', montante: 'pesada', martelo: 'pesada' };
+const DE = { espada: 'leve', lanca: 'leve', cajado: 'media', alabarda: 'media', machado: 'media', foice: 'pesada', adagas: 'leve', arco: 'media', vara: 'leve', maca: 'media', montante: 'pesada', martelo: 'pesada' };
 /** A que passo corre o relógio de um golpe no instante `k`: a arma demora a subir, cai num repente e custa a voltar. */
 export function ritmo(arma, feitio, k) { const p = PESO[feitio === 'leve' ? 'leve' : feitio === 'pesada' ? 'pesada' : DE[arma] ?? 'media']; return k < 0.3 ? p[0] : k < 0.5 ? p[1] : p[2]; }
 /** Instantes em que o golpe já não se larga: o corpo está lançado. O que se carregar entretanto fica guardado e sai logo a seguir. */

@@ -112,7 +112,9 @@ export class Solidos {
   }
   /** Trava quem tenta subir encostas a pique, entrar no mar fundo ou sair do mapa. Devolve verdadeiro se travou. */
   limita(p, ax, az, fundo = -1.75) {
-    const mau = (x, z) => { const h = this.alt(x, z), d = Math.hypot(x - ax, z - az); return (x < 7400 && (Math.abs(x) > 3034 || z > 5444)) || this.veda?.(x, z, ax, az) || (h < fundo && h < this.alt(ax, az)) || (d > 1e-4 && p.y - h < 1.5 && (h - this.alt(ax, az)) / d > 1.15); };
+    // Um degrau baixo com chão manso logo a seguir (a entrada de uma ponte, uma laje) sobe-se a andar.
+    const lancil = (x, z, h, d) => { const b = this.alt(ax, az); return h - b < 0.55 && this.alt(ax + ((x - ax) / d) * 0.9, az + ((z - az) / d) * 0.9) - b < 0.8; };
+    const mau = (x, z) => { const h = this.alt(x, z), d = Math.hypot(x - ax, z - az); return (x < 7400 && (Math.abs(x) > 3034 || z > 5444)) || this.veda?.(x, z, ax, az) || this.guarda?.(x, z, ax, az, p.y) || (h < fundo && h < this.alt(ax, az)) || (d > 1e-4 && p.y - h < 1.5 && (h - this.alt(ax, az)) / d > 1.15 && !lancil(x, z, h, d)); };
     if (!mau(p.x, p.z)) return false; if (!mau(p.x, az)) p.z = az; else if (!mau(ax, p.z)) p.x = ax; else {
       // Canto a pique na diagonal: desliza pela curva de nível em vez de colar.
       const e = 0.4, gx = this.alt(ax + e, az) - this.alt(ax - e, az), gz = this.alt(ax, az + e) - this.alt(ax, az - e), g = Math.hypot(gx, gz) || 1, tx = -gz / g, tz = gx / g, dx = p.x - ax, dz = p.z - az, m = dx * tx + dz * tz, k = Math.sign(m || 1) * Math.max(Math.abs(m), Math.hypot(dx, dz) * 0.35); p.x = ax; p.z = az;
@@ -137,7 +139,7 @@ export class Solidos {
   }
 }
 
-const TECLA = { KeyJ: 'golpe', KeyV: 'defender', KeyL: 'defender', KeyT: 'alvo', ControlLeft: 'defender', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyZ: 'feitico', KeyN: 'trocar', KeyU: 'dom', KeyY: 'dom', KeyR: 'curar', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
+const TECLA = { KeyJ: 'golpe', KeyV: 'defender', KeyL: 'defender', KeyT: 'alvo', ControlLeft: 'defender', KeyK: 'empurrar', Space: 'saltar', KeyQ: 'esquivar', KeyF: 'habil', KeyZ: 'feitico', KeyN: 'trocar', KeyU: 'dom', KeyY: 'dom', KeyR: 'curar', KeyO: 'segunda', Digit1: 'segunda', KeyI: 'mochila', KeyB: 'mochila', KeyE: 'usar', KeyG: 'grade', KeyC: 'chamar', KeyX: 'recusar', KeyP: 'pausa', KeyM: 'mapa', Tab: 'mapa', KeyH: 'assobio', Escape: 'pausa', Enter: 'ok' };
 /** Pedidos que também contam enquanto se mantém o botão carregado. */
 const MANTEM = new Set(['golpe', 'defender', 'trocar', 'cruzD']);
 /** Quanto se tem de puxar o manípulo do ecrã para correr sem carregar no botão. */
@@ -175,7 +177,7 @@ export class Entrada {
     if (this.pau) { x += this.pau.dx; z -= this.pau.dy; } let corre = !!k('ShiftLeft', 'ShiftRight') || !!this.pau?.longe;
     const g = this.comando.le(); if (g) {
       corre ||= g.b[7]; x += g.lx; z -= g.ly; this.ox += g.rx * dt * 2.8 * this.sens; this.oy += g.ry * dt * 1.8 * this.sens;
-      for (const i in BOTAO) { const a = BOTAO[i]; if (a === 'correr') continue; if (g.novo(i)) { this.carrega(a === 'habil' && this.segura.has('defender') ? 'dom' : a); if (a === 'usar') this.pedidos.add('ok'); } else if (g.largou(i)) this.segura.delete(a); }
+      for (const i in BOTAO) { const a = BOTAO[i]; if (a === 'correr') continue; if (g.novo(i)) { this.carrega(this.segura.has('defender') ? { habil: 'dom', cruzD: 'segunda' }[a] ?? a : a); if (a === 'usar') this.pedidos.add('ok'); } else if (g.largou(i)) this.segura.delete(a); }
     }
     const m = Math.max(1, Math.hypot(x, z)); this.x = x / m; this.z = z / m; if (Math.hypot(x, z) < 0.2) this.parou = (this.parou ?? 0) + dt; else this.parou = 0; if (this.parou > 0.6) this.trancaCorre = false; this.corre = corre || this.trancaCorre;
   }

@@ -80,9 +80,24 @@ export class Materias {
   de(k) { if (!FAZ[k]) return null; const l = (this.b[k] ??= []); if (!l.length) this.uma(k); let i = (Math.random() * l.length) | 0; if (l.length > 1 && i === this.ult[k]) i = (i + 1) % l.length; this.ult[k] = i; if (l.length < QUANTAS[k] && !this.fila.includes(k)) { this.fila.push(k); if (this.fila.length === 1) setTimeout(() => this.vaza(), 60); } return l[i]; }
 }
 
+const larga = () => new Promise((f) => setTimeout(f, 30));
+/** Devolve a função que enche um laço estéreo aos bocados, sem prender o jogo, e o põe a um nível certo. */
+const fazedor = (c) => { const n = c.sampleRate, faz = async (seg, f) => { const b = c.createBuffer(2, n * seg, n); for (let q = 0; q < 2; q++) { await larga(); await f(b.getChannelData(q), q); } await larga(); let m = 0; for (let q = 0; q < 2; q++) for (const v of b.getChannelData(q)) m += v * v; const k = 0.1 / Math.sqrt(m / (2 * b.length)); for (let q = 0; q < 2; q++) { const d = b.getChannelData(q); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); } return b; }; return faz; };
+/** Água que corre, em dois laços: `corrente`, o sopro grave do caudal, e `borbulho`, as bolhas que rebentam entre as pedras, cada uma um assobio curto que sobe. */
+export async function ribeira(c) {
+  const n = c.sampleRate, faz = fazedor(c);
+  const corrente = await faz(6.7, (d) => {
+    const N = d.length, x = (n * 0.7) | 0, w = new Float32Array(N + x); let a = 0, b = 0, e = 0, g = 0; for (let i = 0; i < w.length; i++) { const r = Math.random() * 2 - 1, t = i / N; a += (r - a) * 0.12; b += (a - b) * 0.14; e += (b - e) * 0.006; g += (r - g) * 0.4; w[i] = (b - e) * 3 * (0.8 + 0.2 * Math.sin(t * PI2 * 3) * Math.sin(t * PI2 * 7 + 1)) + (g - a) * 0.16 * (0.6 + 0.4 * Math.sin(t * PI2 * 4 + 2)); }
+    for (let i = 0; i < N; i++) d[i] = w[i + x]; for (let i = 0; i < x; i++) { const k = i / x; d[N - x + i] = w[N + i] * Math.cos((k * Math.PI) / 2) + w[i] * Math.sin((k * Math.PI) / 2); }
+  });
+  const borbulho = await faz(7.9, async (d, q) => {
+    const N = d.length; for (let k = 0; k < 900; k++) { if (k % 150 === 149) await larga(); const t = (Math.random() * N) | 0, g = Math.random() ** 2.4, f = 300 + 1500 * (1 - g) * Math.random() + 160 * Math.random(), m = ((0.018 + 0.075 * g) * n) | 0, v = (0.12 + g * 0.8) * (0.3 + 0.7 * (q ? Math.random() : 1 - Math.random())), sobe = 0.15 + Math.random() * 0.5; let fa = 0; for (let i = 0; i < m; i++) { const u = i / m; fa += (PI2 * f * (1 + sobe * u * u)) / n; d[(t + i) % N] += Math.sin(fa) * Math.exp(-5 * u) * Math.min(1, i / 50) * v; } }
+  });
+  return { corrente, borbulho };
+}
 /** Chuva feita gota a gota, em estéreo e sem emenda, calculada aos bocados para o quadro não parar. `cortina` é a que cai ao longe, um rumor grave e largo; `gotas` são as de perto: folha, terra, pedra e poça, cada uma com o seu corpo. */
 export async function chuva(c) {
-  const larga = () => new Promise((f) => setTimeout(f, 30)), n = c.sampleRate, faz = async (seg, f) => { const b = c.createBuffer(2, n * seg, n); for (let q = 0; q < 2; q++) { await larga(); await f(b.getChannelData(q), q); } await larga(); let m = 0; for (let q = 0; q < 2; q++) for (const v of b.getChannelData(q)) m += v * v; const k = 0.1 / Math.sqrt(m / (2 * b.length)); for (let q = 0; q < 2; q++) { const d = b.getChannelData(q); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); } return b; };
+  const n = c.sampleRate, faz = fazedor(c);
   const cortina = await faz(5.3, (d) => {
     // Muitas gotas longe já não se distinguem: ruído com o agudo comido pelo ar, a ondular devagar, e a ponta cosida ao princípio.
     const N = d.length, x = (n * 0.6) | 0; let a = 0, b = 0, e = 0; const w = new Float32Array(N + x); for (let i = 0; i < w.length; i++) { const r = Math.random() * 2 - 1; a += (r - a) * 0.22; b += (a - b) * 0.3; e += (b - e) * 0.018; w[i] = (b - e) * 2.4 * (0.86 + 0.14 * Math.sin((i / N) * PI2 * 2 + 1.3) * Math.sin((i / N) * PI2 * 5)); }

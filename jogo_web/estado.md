@@ -198,6 +198,13 @@ Pedido do William (26/12, 04:53): os modelos estavam simples e feios ao lado do 
 | `src/world-cidade.js`, `src/world-lugares.js` | cidade e construções dos lugares |
 | `src/world-terras.js` | construções das terras novas, véus e portais |
 | `src/world-carta.js` | desenho do mapa em pergaminho |
+| `src/core-rios.js`, `src/core-rios-fixos.js`, `src/world-rios.js` | rios, vaus e pontes |
+| `src/core-trilhos.js` | carreiros até às estruturas |
+| `src/world-flora.js`, `src/world-soltos.js` | árvores de cada terra; objetos que empurram e partem |
+| `src/world-ceu.js`, `src/quest-ceu.js` | Contrapeso, a vila das Ilhas Suspensas |
+| `src/world-colegios.js`, `src/core-colegios.js`, `src/world-campos.js`, `src/quest-colegios.js` | escolas das cidades e colégios de campo |
+| `src/player-armas.js` | a segunda arma |
+| `src/entities-barda.js`, `src/entities-lobo.js`, `src/core-toca.js`, `src/world-toca.js`, `src/quest-loba.js` | bardas, a loba e a toca |
 | `src/world-escola.js` | a Casa do Fundo e o Coro Submerso |
 | `src/core-filme.js` | cenas filmadas, legendas e abertura |
 | `src/world-cripta.js` | planta sorteada e construção da cripta |
@@ -380,6 +387,22 @@ Seis poderes a partir dos vídeos de referência dele (só o ritmo e a escala, n
 - O estado vive em `p.cron` (`i`, `n`, `feito`, `segue`); partidas antigas não precisam de conversão.
 - **Corrigido**: a câmara ficava sem posição (tela preta) ao começar uma partida sem passar pelo ensaio, na versão das 00:40. Causa: `CenaArte.sai` sem valor inicial. Testar sempre também pelo botão Começar, e não só pelo ensaio.
 - Verificado (Chromium sem GPU): as sete histórias do primeiro ao último passo, partida da versão anterior abre e continua, 0 erros. Por fazer: dificuldade das escoltas com pessoas.
+
+## Mundo novo: geografia, montarias e armas (27/12, 02:22)
+Pedido dele: "Pode fazer tudo, tanto o que falta e as coisas novas" (lista de pendências mais 23 imagens, só como referência).
+- **Relevo por região** (`core-longe.js`, `terrainHeight.js`): cada bioma tem a sua forma (dunas, mesas e desfiladeiros, colinas, socalcos, colunas, planície gelada). `geo` e `h` de cada um mandam.
+- **Rios** (`core-rios.js`, `core-rios-fixos.js`, `world-rios.js`): traçado gravado; o leito escava-se no terreno (`leito`), com praia, margem e vale. Estradas passam por vau (rio estreito) ou ponte (largo ou lava). Aparecem no mapa e no minimapa e têm som próprio (`audio-materia.js`, `ribeira`).
+- **Pontes**: 36. A ponta assenta fora do leito (`poePontes`), a margem abre-se à face do tabuleiro e o tabuleiro acaba na ponta. `PASSA.y` é a altura de quem anda: **tem de ser atualizada também a cavalo**, senão atravessa-se a ponte e cai-se.
+- **Entroncamentos**: a estrada que nasce noutra começa à altura dela. `Solidos.limita` sobe sozinho um degrau até 0,55 m se o chão a seguir for manso (`lancil`).
+- **Trilhos** (`core-trilhos.js`): cada estrutura isolada tem um carreiro até à estrada mais próxima; evita rios, paredes e pontes. Pedra, árvore e mato respeitam `trilhoEm`.
+- **Pedra e flora por bioma** (`world-geologia.js`, `world-flora.js`): a rocha só nasce no pé ou na crista de uma parede, nunca numa estrada ou trilho; a erva some em encosta a pique.
+- **Objetos soltos** (`world-soltos.js`): pipas, caixotes, sacos, potes e barris de breu empurram-se, rolam e partem-se; o breu arde.
+- **O Contrapeso** (`quest-ceu.js`, `world-ceu.js`): história e missão das Ilhas Suspensas, a vila que subiu quando a outra se afundou; sobe-se na barca de pedra do Cais do Céu.
+- **Escolas** (`world-colegios.js`): as cinco cidades com interior próprio. **Colégios de campo** (`core-colegios.js`, `world-campos.js`, `quest-colegios.js`): treze, um por bioma, cada um com planta, mestre, prova, lição e arma.
+- **Segunda arma** (`player-armas.js`): espada, montante, machado, foice, adagas, arco e vara; troca-se com O ou 1. A arma do ofício continua fixa.
+- **Montarias** (`entities-barda.js`, `entities-lobo.js`, `quest-loba.js`): barda de couro, malha ou placas; Geada, a loba, amansa-se numa toca a nascente de Penhalta. Escolhe-se na Mochila, separador Montada. Estado em `p.mont`.
+- **Verificado** (Chromium sem GPU, 0 erros): quatro heróis pelo botão Começar; partida da versão anterior aberta no campo, na escola e na cripta; 36 pontes nos dois sentidos, a pé e a cavalo; 394 trilhos a pé; 26 mil rochas, nenhuma no caminho; 60 baús ao alcance; as 13 provas; as aulas das cinco cidades; as missões das Ilhas e da loba; guardar com montada. Triângulos e chamadas iguais ou abaixo da versão anterior.
+- **Por medir**: iPhone 12 verdadeiro (fluidez, memória), som ouvido por uma pessoa, dificuldade das provas.
 
 ## Por verificar
 - Fluidez num telemóvel real, com e sem gravação de ecrã (a gravação só foi simulada: 30 quadros por segundo certos ao fim de poucos segundos). A qualidade automática baixa sozinha se faltar velocidade.

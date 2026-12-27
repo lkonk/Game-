@@ -12,19 +12,19 @@ export const AULAS = {
   brasa: { nome: 'Brasa', x: -1, z: -9, cor: 0xff8a3c, pano: 0x7a2a1c }, geada: { nome: 'Geada', x: 1, z: -9, cor: 0x9fdcff, pano: 0x3a6a8a },
   fundo: { nome: 'Fundo', x: -1, z: 8, cor: 0x3fe0b8, pano: 0x1c5a4c }, luar: { nome: 'Luar', x: 1, z: 8, cor: 0xe4e6ff, pano: 0x5a5a78 },
 };
-const LINHAS = `${RUIDO_T}
+export const LINHAS = `${RUIDO_T}
 float ri(vec2 p){return 1.-abs(2.*rd(p)-1.);}
 float cau(vec2 p,float t){float a=ri(p*.9+vec2(t*.05,-t*.04)+rd(p*.7-t*.03)*.9),b=ri(p*1.27-vec2(t*.045,t*.05)+rd(p*.9+t*.02+5.)*.9);return pow(a*b,3.4)*1.25+pow(max(a,b),12.)*.12;}`;
 /** Tom da água, das janelas e dos feixes: muda de escola para escola. */
-const TOM = { value: new T.Vector3(1, 1, 1) };
+export const TOM = { value: new T.Vector3(1, 1, 1) };
 const VP = 'varying vec3 w;varying vec2 v;void main(){v=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}', FIM = '\ngl_FragColor.rgb*=tom;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
-const mat = (C, f, o = {}, u = {}) => new T.ShaderMaterial({ uniforms: { t: C.u.t, ruT: RUT, tom: TOM, ...u }, vertexShader: VP, fragmentShader: 'uniform vec3 tom;' + f, ...o });
+export const mat = (C, f, o = {}, u = {}) => new T.ShaderMaterial({ uniforms: { t: C.u.t, ruT: RUT, tom: TOM, ...u }, vertexShader: VP, fragmentShader: 'uniform vec3 tom;' + f, ...o });
 const soma = { transparent: true, depthWrite: false, blending: T.AdditiveBlending };
 /** Sino de bronze em torno, com a boca para baixo. */
 export const sino = (r) => new T.LatheGeometry([[0.02, 1.62], [0.3, 1.6], [0.42, 1.5], [0.5, 1.2], [0.56, 0.8], [0.66, 0.42], [0.86, 0.12], [1, 0], [0.96, -0.04], [0.82, 0.1], [0.6, 0.42], [0.5, 0.8], [0.4, 1.3]].map(([x, y]) => new T.Vector2(x * r, y * r)), 26);
 
 /** Junta o que é preciso para levantar e desmontar um sítio debaixo de água. */
-function estaleiro(C, sem) {
+export function estaleiro(C, sem) {
   const o = new Obra(semente(sem)), sol = [], malhas = [], brasas = [], tochas = [];
   return { o, tochas, parede: (x0, x1, y0, y1, z0, z1, op) => { sol.push(C.sol.por(Math.min(x0, x1), Math.max(x0, x1), y0, y1, Math.min(z0, z1), Math.max(z0, z1), op)); }, malha: (g, m, x = 0, y = 0, z = 0) => { const q = new T.Mesh(g, m); q.position.set(x, y, z); C.s.add(q); malhas.push(q); return q; }, junta: (m) => { malhas.push(m); return m; }, luz: (x, y, z, c, f, r, k) => brasas.push(C.poeBrasa(x, y, z, c, f, r, k ?? (() => 0.88 + 0.12 * Math.sin(C.t * 7 + x * 3) * Math.sin(C.t * 4.1 + z)))),
     desfaz() { for (const c of sol) C.sol.tira(c); for (const m of malhas) { m.removeFromParent(); m.geometry.dispose(); if (m.material !== Obra.mat) m.material.dispose?.(); } const q = new Set(brasas); C.brasas = C.brasas.filter((b) => !q.has(b)); C.focoT = 0; } };
