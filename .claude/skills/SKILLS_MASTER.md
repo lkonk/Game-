@@ -2,9 +2,13 @@
 
 | Nº | Skill | Papel |
 |----|-------|-------|
+| 1 | [calcada-arquiteto](calcada-arquiteto/SKILL.md) | Estrutura, gravação, comandos e ensaio (Godot) |
+| 2 | [calcada-relevo-3d](calcada-relevo-3d/SKILL.md) | Terreno, rio, estradas, construções e carregamento (Godot) |
+| 3 | [calcada-ui-mobile](calcada-ui-mobile/SKILL.md) | HUD, menus, toque, controle e mapa (Godot) |
+| 4 | [calcada-combate-vfx](calcada-combate-vfx/SKILL.md) | Golpes, inimigos, câmera, impacto e poderes (Godot) |
 | 5 | [calcada-audio-sfx](calcada-audio-sfx/SKILL.md) | SFX procedural/leve, mixagem por barramentos e sincronia com combate e clima |
 
-Os números 1 a 4 do pacote ainda não estão no repositório.
+As skills 1 a 4 são do jogo em Godot (`lkonk/oakhaven-mundo-vfx`, pasta `calcada/`). Estão resumidas a partir do pacote de 30/12.
 
 ## De fora (licença MIT, só texto; sem serviços pagos)
 
