@@ -1,6 +1,6 @@
 ---
 name: calcada-audio-sfx
-description: Usar ao criar ou mexer em sons, mixagem ou sincronia de áudio de A Calçada dos Afogados, na web (jogo_web/) ou em Godot (calcada/).
+description: Usar ao criar ou mexer em sons, mixagem ou sincronia de áudio de A Calçada dos Afogados, na web (jogo_web/) ou em Godot.
 ---
 
 # Áudio e SFX — A Calçada dos Afogados
@@ -18,7 +18,10 @@ Código: `jogo_web/src/audio.js`.
 
 ## Em Godot (`lkonk/oakhaven-mundo-vfx`)
 
-- Código: `calcada/jogo/sons_calcada.gd`. Sons novos: `ferramentas/sons_calcada.py` gera `calcada/sons/*.ogg`.
-- Mesmos princípios: barramentos à parte, descanso por evento, limite de vozes e variação de tom.
-- Música por fase: dia, tarde, noite, chefe. Alvo perto de -15 LUFS; toques curtos nunca acima de -10.
-- Passo conforme o chão (terra, pedra, água, madeira). Som do poder no quadro do efeito.
+- Tudo toca por `AudioBusManager.toca(nome, onde, dB, tom)`. Barramentos: `combate`, `passos`, `ambiente`, `ui`, `narrativa`, ligados aos volumes das Opções.
+- Cada som tem descanso próprio (ms), há um teto de vozes por barramento conforme o perfil, e o tom e o volume variam um pouco. Som novo repetido: dar-lhe descanso.
+- Poder: `p_<escola>` ao lançar, `aviso` onde vai cair, `i_<escola>` ao acertar, no quadro do efeito.
+- Sons novos em `ferramentas/sons_calcada.py`, que escreve `assets/sons/*.ogg`. Pico até 0,8.
+- Música por fase: dia, tarde, noite, chefe. Alvo perto de -15 LUFS.
+- Passo conforme o chão (terra, pedra, água, madeira).
+- Medir não é ouvir: dizer sempre que falta o ouvido de uma pessoa.

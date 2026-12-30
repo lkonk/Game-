@@ -5,15 +5,19 @@ description: Usar ao mexer em golpes, inimigos, chefes, câmera, impacto ou pode
 
 # Combate e efeitos
 
-O jogo em Godot vive em `lkonk/oakhaven-mundo-vfx`, pasta `calcada/`. Só Godot 4 (GDScript tipado, renderizador Mobile): nada de código web.
+O jogo é este repositório (`lkonk/oakhaven-mundo-vfx`). Só Godot 4 (GDScript tipado, renderizador Mobile): nada de código web.
 
-- Golpe: preparo, janela de acerto, recuperação. O comando dado cedo fica guardado e sai a seguir.
+- Estados em `combat/CombatFSM.gd` (`IDLE`, `MOVE`, `ATTACK`, `DODGE`, `PARRY`, `STAGGER`, `CAST`). O comando dado cedo fica guardado e sai a seguir. O laço dá 7% por elo ao alternar arma e feitiço, até 5.
 - O inimigo avisa sempre antes de ferir (olho aceso e pose). O mestre deixa atacar poucos de cada vez.
-- Pausa de impacto por `pausa_golpe()`: para o combate, nunca o HUD. Tremor suave e desligável.
+- Pausa de impacto só por `HitstopController.para()`: tempo real, nunca o HUD. Tremor por `abana()`, suave e desligável.
 - A mira presa é opcional e a câmera nunca é arrancada da mão do jogador.
-- Quem leva: clarão na figura, recuo e som do material. Rasto só na lâmina.
-- Poder novo: silhueta própria no chão ou no ar, três camadas, começo, impacto e resto. Não é um círculo recolorido. Sai de `VfxLancador`, com `aquece()` feito no carregamento.
-- À noite as figuras têm um contorno leve (`figura.recorta`): mantê-lo discreto.
-- Som ligado ao mesmo instante do efeito; ver `calcada-audio-sfx`.
+- Quem leva: clarão na figura, recuo e som do material, no mesmo quadro.
 
-Medir depois: uma noite com cada herói e os três chefes, com vida mínima e tempo de luta anotados.
+## Poderes (43)
+- Números, textos, custo, onde se aprende e o que faz: `PowersRegistry.LISTA`. A execução está em `magia_calcada.gd`; não escrever dano fora dali.
+- Imagem: uma função por poder em `coreografias.gd`, com quatro fases (preparo, aviso, impacto, resto) e três camadas (malha, partículas, luz) tiradas do `PoolManager` por `VfxRig3D`.
+- Silhueta própria. Não é um círculo recolorido. Poucas cores claras: a crista brilha, o corpo é escuro. Nada chapado, nada branco.
+- Só mudar valores de partículas em jogo: mexer em opções do material recompila o shader e trava.
+- Os 12 primeiros são cenas em `mundo_vfx/vfx/` e reservam até meia reserva.
+
+Medir depois: `prova.gd -- poderes` (dano, estados, sobras), `-- orcamento` (reserva por perfil), `-- chefes HEROI`.

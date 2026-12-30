@@ -8,7 +8,7 @@
 | 4 | [calcada-combate-vfx](calcada-combate-vfx/SKILL.md) | Golpes, inimigos, câmera, impacto e poderes (Godot) |
 | 5 | [calcada-audio-sfx](calcada-audio-sfx/SKILL.md) | SFX procedural/leve, mixagem por barramentos e sincronia com combate e clima |
 
-As skills 1 a 4 são do jogo em Godot (`lkonk/oakhaven-mundo-vfx`, pasta `calcada/`). Estão resumidas a partir do pacote de 30/12.
+As skills 1 a 4 são do jogo em Godot (`lkonk/oakhaven-mundo-vfx`, onde estão as cópias que mandam). Estão resumidas a partir do pacote de 30/12.
 
 ## De fora (licença MIT, só texto; sem serviços pagos)
 
