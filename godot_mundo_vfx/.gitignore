@@ -1,0 +1,6 @@
+.godot/
+# O Godot refaz estes ao abrir
+mundo_vfx/modelos/*.import
+mundo_vfx/modelos/*.webp
+mundo_vfx/personagens/*.import
+mundo_vfx/personagens/*.webp

@@ -1,0 +1,30 @@
+// world-toca.js — a toca de Geada: lajes caídas umas sobre as outras, o acampamento frio dos caçadores e o ferro que a prende.
+import * as T from 'three';
+import { alt, ruido } from './core-mapa.js';
+import { TOCA } from './core-toca.js';
+import { Recanto } from './world-recantos.js';
+import { vara } from './world-lugares.js';
+import { funde, molda } from './world-oficina.js';
+
+const PI = Math.PI, ROCHA = 0x66727f, ROCHA2 = 0x4e5966, PAU = 0x453020, FERRO = 0x3c4042, OSSO = 0xb9b098, COURO = 0x4a2f1c;
+export function ergueToca(cena) {
+  const C = cena.cidade, q = { ...TOCA, y: alt(TOCA.x, TOCA.z), n: 990, neve: true, re: 'neve' }; C.obra((o) => {
+    const k = new Recanto(C, o, q), laje = (x, y, z, w, h, d, rx, ry, rz, c = ROCHA) => { k.p(x, z, ry); const f = k.r() * 40; o.forma(molda(new T.BoxGeometry(1, 1, 1, 5, 4, 5), (v) => { const e = Math.max(Math.abs(v.x), Math.abs(v.z)) * 2, m = 1 - 0.16 * e * e * (0.4 + Math.abs(v.y) * 2) + (ruido(v.x * 2.6 + f, v.z * 2.6 + v.y * 3) - 0.5) * 0.36; v.x *= m; v.z *= m; v.y = v.y * (0.92 + 0.3 * ruido(v.x * 2.2 + f, v.z * 2.2)) + (ruido(v.x * 5 + f, v.z * 5) - 0.5) * 0.1; v.set(v.x * w * 1.12, v.y * h * 1.06, v.z * d * 1.12); }).rotateX(rx).rotateZ(rz).translate(0, y, 0), c, 15); };
+    // A boca: duas pedras em pé, uma laje por cima e o monte que fecha atrás.
+    laje(-3.1, 1.3, -7.2, 2, 4.4, 3.4, 0.1, 0.25, 0.2); laje(3.2, 1.2, -7, 2.2, 4.2, 3.6, -0.06, -0.3, -0.24, ROCHA2); laje(0.1, 3.3, -7.6, 8, 1.3, 5, 0.14, 0.08, 0.05); laje(-0.8, 4.2, -9, 5.4, 1.2, 3.8, -0.1, 0.5, -0.12, ROCHA2); laje(0, 1.5, -10.6, 7, 4.8, 2.4, 0.2, 0, 0, ROCHA2); laje(-5.6, 0.7, -8.6, 2.6, 2.4, 3, 0.3, 0.8, 0.1); laje(5.8, 0.6, -9, 3, 2.2, 2.6, -0.2, 0.4, 0.2);
+    for (const [x, z, w, h] of [[-3.1, -7.2, 1.3, 3.6], [3.2, -7, 1.4, 3.4], [0, -10.6, 3, 4], [-5.6, -8.6, 1.4, 1.7], [5.8, -9, 1.5, 1.6]]) k.sl(x, z, w, h, -1.5); k.c = ROCHA; k.pad = 15; k.gelo(0, 3.1, -4.9, 5); for (const [x, z, e] of [[-5, -8.6, 4.6], [5.2, -8.8, 4.2], [-2.4, -12.4, 5.6], [2.8, -12.2, 5], [-6.8, -5.6, 2.4], [6.9, -5.4, 2.1]]) { k.pedra(x, z, e); if (e < 3) k.sl(x, z, e * 0.42, e * 0.5); } for (let i = 0; i < 9; i++) k.pedra((i % 2 ? 1 : -1) * (6.6 + k.r() * 2.4), -9 + i * 1.5, 0.35 + k.r() * 0.6);
+    // Ossos à porta e a sela velha numa travessa: alguém já a montou.
+    for (let i = 0; i < 10; i++) { k.p(-1.8 + k.r() * 3.6, -5.6 - k.r() * 1.6, k.r() * 6); vara(o, [0, 0.06, 0], [0.3 + k.r() * 0.3, 0.08, 0.06], 0.03, 0.022, OSSO); } k.p(4.4, -3.4, -0.5); for (const s of [-0.6, 0.6]) vara(o, [s, -0.3, 0], [s, 1.15, 0], 0.07, 0.06, PAU, 4); vara(o, [-0.8, 1.12, 0], [0.8, 1.12, 0], 0.06, 0.06, PAU, 4); o.forma(new T.SphereGeometry(0.3, 14, 8, 0, 6.3, 0, PI / 2).scale(1, 0.55, 1.2).translate(0, 1.12, 0), COURO, 0); for (const s of [-1, 1]) o.bloco(0.03, 0.6, 0.42, s * 0.29, 0.92, 0, COURO, 0, 0, 0, s * 0.12); k.sl(4.4, -3.4, 0.6, 1.2);
+    // Acampamento: uma tenda baixa, trenó com peles, fogueira apagada e laços de ferro pendurados.
+    k.p(-7.4, 1.6, 0.9); for (const s of [-1, 1]) { o.bloco(0.05, 2.7, 3.2, s * 0.86, 0.95, 0, 0x5c5548, 0, 0, 0, s * 0.72); vara(o, [s * 1.75, -0.2, 1.5], [-s * 0.14, 2.05, 1.5], 0.05, 0.04, PAU, 4); } vara(o, [0, 1.92, -1.7], [0, 1.92, 1.8], 0.05, 0.05, PAU, 4); k.sl(-7.4, 1.6, 1.3, 1.7); k.p(-3.4, 5.4, 0.3); for (let i = 0; i < 9; i++) { const a = i * 0.7; o.bloco(0.3, 0.24, 0.26, Math.sin(a) * 0.62, 0.06, Math.cos(a) * 0.62, ROCHA2, 15, 0, a); } for (let i = 0; i < 4; i++) vara(o, [Math.sin(i * 1.6) * 0.5, 0.05, Math.cos(i * 1.6) * 0.5], [Math.sin(i * 1.6 + 2.8) * 0.3, 0.26, Math.cos(i * 1.6 + 2.8) * 0.3], 0.06, 0.05, 0x1b1512, 7);
+    k.p(6.8, 3.6, -0.7); for (const s of [-0.5, 0.5]) { vara(o, [s, 0.16, -1.4], [s, 0.16, 1.2], 0.05, 0.05, PAU, 4); vara(o, [s, 0.16, 1.2], [s, 0.62, 1.75], 0.05, 0.04, PAU, 4); vara(o, [s, 0.16, -0.8], [s, 0.42, -0.8], 0.04, 0.04, PAU, 4); vara(o, [s, 0.16, 0.6], [s, 0.42, 0.6], 0.04, 0.04, PAU, 4); } for (let i = 0; i < 6; i++) o.bloco(1.2, 0.05, 0.36, 0, 0.44, -1.1 + i * 0.42, PAU, 4); for (let i = 0; i < 4; i++) o.bloco(0.95 - i * 0.08, 0.13, 1.5 - i * 0.14, 0.03 * i, 0.54 + i * 0.12, 0, [0x4a4038, 0x6d665c, 0x3a322c, 0x857b6c][i], 0, 0, i * 0.2); k.sl(6.8, 3.6, 0.9, 1);
+    k.p(2.6, 6.6, 0.2); vara(o, [-1.1, -0.3, 0], [-1.1, 2, 0], 0.06, 0.05, PAU, 4); vara(o, [1.1, -0.3, 0], [1.1, 2, 0], 0.06, 0.05, PAU, 4); vara(o, [-1.3, 1.92, 0], [1.3, 1.92, 0], 0.04, 0.04, PAU, 4); for (let i = 0; i < 4; i++) { vara(o, [-0.75 + i * 0.5, 1.9, 0], [-0.75 + i * 0.5, 1.5, 0], 0.012, 0.012, FERRO, 11); o.forma(new T.TorusGeometry(0.15, 0.022, 5, 14).translate(-0.75 + i * 0.5, 1.34, 0), FERRO, 11); } k.sl(1.5, 6.6, 0.1, 2); k.sl(3.7, 6.6, 0.1, 2);
+  }, q.x, q.z, 16, 420);
+}
+/** Ferro de dentes com a corrente e a estaca: peça solta, que se abre. `fecha` vai de 0 (aberto) a 1. */
+export function ferro() {
+  const no = new T.Group(), mat = new T.MeshStandardMaterial({ color: 0x3a3634, roughness: 0.62, metalness: 0.7 }), arco = () => { const l = [new T.TorusGeometry(0.2, 0.016, 6, 16, PI).toNonIndexed()]; for (let i = 1; i < 8; i++) { const a = (i / 8) * PI; l.push(new T.ConeGeometry(0.014, 0.055, 5).translate(0, -0.03, 0).rotateZ(a - PI / 2).translate(Math.cos(a) * 0.175, Math.sin(a) * 0.175, 0).toNonIndexed()); } for (const g of l) for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); return new T.Mesh(funde(l), mat); }, a = arco(), b = arco();
+  const base = new T.Mesh(new T.CylinderGeometry(0.09, 0.1, 0.03, 12), mat); no.add(a, b, base); for (let i = 0; i < 9; i++) { const e = new T.Mesh(ELO, mat); e.position.set(0.24 + i * 0.075, 0.02, Math.sin(i * 1.1) * 0.05); e.rotation.set(i % 2 ? PI / 2 : 0, 0, 0); no.add(e); } const es = new T.Mesh(new T.CylinderGeometry(0.03, 0.02, 0.5, 7), mat); es.position.set(0.95, 0.1, 0); es.rotation.z = -0.3; no.add(es); no.traverse((o) => (o.castShadow = true));
+  no.userData.poe = (fecha) => { a.rotation.x = PI / 2 - fecha * 1.15; b.rotation.x = -PI / 2 + fecha * 1.15; }; no.userData.poe(1); return no;
+}
+const ELO = new T.TorusGeometry(0.034, 0.009, 5, 10).scale(1.3, 0.8, 1);

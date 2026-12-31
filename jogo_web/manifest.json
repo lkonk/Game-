@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "A Calçada dos Afogados",
+  "short_name": "Calçada",
+  "description": "De dia, explora uma terra que se afunda. De noite, a porta é tua.",
+  "lang": "pt",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0d1f1f",
+  "theme_color": "#0d1f1f",
+  "categories": ["games"],
+  "icons": [
+    { "src": "app/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

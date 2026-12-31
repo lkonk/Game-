@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://mundo_vfx/shaders/terreno.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://mundo_vfx/texturas/ruido.png" id="2"]
+[ext_resource type="Texture2D" path="res://mundo_vfx/texturas/chao_grama_floresta.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://mundo_vfx/texturas/chao_cidadela_gotica.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://mundo_vfx/texturas/chao_lama_pedra.jpg" id="5"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/ruido = ExtResource("2")
+shader_parameter/relva = ExtResource("3")
+shader_parameter/calcada = ExtResource("4")
+shader_parameter/lama = ExtResource("5")
